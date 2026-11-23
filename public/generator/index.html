@@ -570,7 +570,7 @@
             </td>
           </tr>
         `;
-        if (pagin) pagin.innerHTML = '';
+        if (pagin) pagin.replaceChildren();
         lucide.createIcons();
         return;
       }

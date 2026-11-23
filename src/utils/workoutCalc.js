@@ -1097,7 +1097,7 @@ const getOrBuildRm10Index = (history, exLookup, gymProfiles, activeGymId, userPr
   const byExId = new Map();
   const eqConfCache = new WeakMap();
   const snap = buildHistoryWorkoutsSnapshot(history);
-  const sortedDates = [...snap.keys].sort();
+  const sortedDates = snap.keys.toSorted();
 
   for (let di = 0; di < sortedDates.length; di++) {
     const dateStr = sortedDates[di];

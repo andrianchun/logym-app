@@ -164,7 +164,7 @@ const ExerciseDetailModal = ({
     if (!historyData || historyData.length === 0 || initialExType !== 'weight') return [];
     const data = [];
     // historyData diurutkan dari baru ke lama, kita butuh lama ke baru untuk grafik
-    [...historyData].reverse().forEach(day => {
+    historyData.toReversed().forEach(day => {
       let max10RM = 0;
       day.sets.forEach(s => {
         const c = estimate10RM(s.total_w !== undefined ? s.total_w : s.w, s.r);

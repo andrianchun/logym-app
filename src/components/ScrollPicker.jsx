@@ -180,7 +180,7 @@ const ScrollPicker = ({
             setDraftValue(clean);
           }}
           onBlur={commitEdit}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.target.blur(); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.target.blur(); } }}
           className={`w-full text-center font-black text-2xl bg-transparent outline-none ${textAccentClass}`}
         />
       </div>

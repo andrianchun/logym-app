@@ -642,7 +642,7 @@ const WorkoutTab = ({
              const p = programs.find(p => p.id === w.programId || p.id === resolvedProgId);
              const baseExercises = w.overriddenExercises 
                ? [...w.overriddenExercises] 
-               : (p?.exercises ? JSON.parse(JSON.stringify(p.exercises)) : (w.exercises ? [...w.exercises] : []));
+               : (p?.exercises ? structuredClone(p.exercises) : (w.exercises ? [...w.exercises] : []));
              const exIdx = baseExercises.findIndex(matchesTarget);
              if (exIdx > -1) {
                 baseExercises[exIdx] = replacement;

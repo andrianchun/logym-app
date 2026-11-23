@@ -277,7 +277,7 @@ const ExerciseForm = ({ t, lang, formData, setFormData, originalData, onSave, on
           value={Array.isArray(formData.instructions) ? formData.instructions.join('\n') : (formData.instructions || '')}
           onChange={(e) => setFormData(prev => ({ ...prev, instructions: e.target.value.split('\n') }))}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
               const el = e.target;
               const val = el.value;
               const cursor = el.selectionStart;

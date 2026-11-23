@@ -2204,12 +2204,7 @@ const CalendarTab = ({
             <div className="space-y-3 max-h-64 overflow-y-auto pr-1 overscroll-contain touch-pan-y hide-scrollbar">
               {(() => {
                 const filtered = programs.filter(p => activePlanIds.includes(p.planId || 'custom'));
-                const grouped = filtered.reduce((acc, p) => {
-                  const key = p.planName || 'Kustom';
-                  if (!acc[key]) acc[key] = [];
-                  acc[key].push(p);
-                  return acc;
-                }, {});
+                const grouped = Object.groupBy(filtered, p => p.planName || 'Kustom');
                 return Object.entries(grouped).map(([gName, progs]) => (
                   <div key={gName}>
                     <p className={`text-xs font-black uppercase tracking-wider ${t.textMuted} mb-1.5 px-1`}>{gName}</p>

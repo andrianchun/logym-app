@@ -298,7 +298,7 @@ var fillMuscleData = function fillMuscleData(data) {
     }
 
     return acc;
-  }, JSON.parse(JSON.stringify(DEFAULT_MUSCLE_DATA)));
+  }, structuredClone(DEFAULT_MUSCLE_DATA));
 };
 
 /**

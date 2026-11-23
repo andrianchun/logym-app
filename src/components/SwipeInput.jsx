@@ -401,7 +401,7 @@ const SwipeInput = ({
           }}
           onBlur={commitBlurValue}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
+            if ((e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) || e.key === 'Escape') {
               e.currentTarget.blur();
             }
           }}

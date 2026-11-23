@@ -55,7 +55,7 @@
 
     window.runPatch = async () => {
       btn.disabled = true;
-      logEl.innerHTML = '';
+      logEl.replaceChildren();
 
       const user = auth.currentUser;
       if (!user) {

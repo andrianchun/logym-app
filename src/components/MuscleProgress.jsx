@@ -280,8 +280,7 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
             'calves'
         ];
 
-        return [...bodyData]
-            .sort((a, b) => orderedMuscles.indexOf(a.name) - orderedMuscles.indexOf(b.name))
+        return bodyData.toSorted((a, b) => orderedMuscles.indexOf(a.name) - orderedMuscles.indexOf(b.name))
             .map(item => ({
                 muscle: radarLabels[item.name]?.[lang?.id] || item.name,
                 score: item.score,

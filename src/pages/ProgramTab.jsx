@@ -23,7 +23,7 @@ const PlanNameInput = ({ initialValue, onSave, className, placeholder }) => {
       value={val}
       onChange={(e) => setVal(e.target.value)}
       onBlur={() => onSave(val)}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) e.target.blur(); }}
       className={className}
       placeholder={placeholder}
     />
@@ -686,7 +686,7 @@ const ProgramTab = ({
       if (setActivePlanIds) setActivePlanIds([...activePlanIds, newPlanId]);
       setExpandedRoutineId(newProg.id);
       // Snapshot BEFORE entering edit — for new plan, snapshot the pre-add state
-      setProgramsSnapshot(JSON.parse(JSON.stringify(programs)));
+      setProgramsSnapshot(structuredClone(programs));
       setEditingPlanId(newPlanId);
       
       setTimeout(() => {
@@ -892,7 +892,7 @@ const ProgramTab = ({
         onClick={() => {
           playSoundEffect('click', soundEnabled);
           setEditingPlanId(planId);
-          setProgramsSnapshot(JSON.parse(JSON.stringify(programs)));
+          setProgramsSnapshot(structuredClone(programs));
         }}
         className={`scroll-mt-24 rounded-[2rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.25)] overflow-hidden transition-colors duration-150 flex flex-col relative min-h-[350px] group/card bg-[#0c1427]/95 cursor-pointer hover:border-white/20`}
       >
@@ -1140,7 +1140,7 @@ const ProgramTab = ({
                           value={groupedPrograms[editingPlanId]?.planName || ''}
                           onChange={(e) => handleRenamePlan(editingPlanId, e.target.value)}
                           onBlur={(e) => handleFinalizePlanName(editingPlanId, e.target.value)}
-                          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }}
+                          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) e.target.blur(); }}
                           maxLength={35}
                           className="text-xl font-black text-white bg-transparent outline-none text-center border-b-2 border-white/20 focus:border-blue-500 transition-colors pb-0.5 w-full max-w-xs"
                           placeholder="Nama Program..."
@@ -1171,7 +1171,7 @@ const ProgramTab = ({
                                         value={routine.name}
                                         onChange={(e) => handleRenameRoutine(routine.id, e.target.value)}
                                         onBlur={(e) => { const trimmed = e.target.value.trim() || 'Rutinitas'; handleRenameRoutine(routine.id, trimmed); }}
-                                        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }}
+                                        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) e.target.blur(); }}
                                         className="flex-1 min-w-0 bg-transparent font-black text-xl text-white outline-none focus:border-blue-500/50 border-b-2 border-transparent transition-colors pb-1"
                                         placeholder="Nama Rutinitas..."
                                         maxLength={35}

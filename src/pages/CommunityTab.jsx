@@ -948,7 +948,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                   type="text"
                   value={commentInput[post.id] || ''}
                   onChange={e => setCommentInput(prev => ({ ...prev, [post.id]: e.target.value }))}
-                  onKeyDown={e => { if (e.key === 'Enter') handleSendComment(post); }}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) handleSendComment(post); }}
                   placeholder="Tulis komentar..."
                   className={`flex-1 text-xs bg-transparent outline-none ${isDark ? 'text-white placeholder-white/30' : 'text-black placeholder-black/30'}`}
                 />

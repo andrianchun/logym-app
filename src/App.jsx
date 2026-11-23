@@ -1515,6 +1515,8 @@ export default function App() {
     } else {
       document.documentElement.classList.remove('dark');
     }
+    const metaScheme = document.querySelector('meta[name="color-scheme"]');
+    if (metaScheme) metaScheme.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
 
     if (Capacitor.isNativePlatform()) {
       import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
@@ -3080,7 +3082,7 @@ export default function App() {
           const srcProg = programs.find(pr => pr.id === w.programId);
           if (!srcProg?.exercises?.length) return w;
           dayChanged = true;
-          return { ...w, overriddenExercises: JSON.parse(JSON.stringify(srcProg.exercises)) };
+          return { ...w, overriddenExercises: structuredClone(srcProg.exercises) };
         });
         if (dayChanged) {
           changed = true;
@@ -4016,7 +4018,7 @@ export default function App() {
                  }
               }
            }
-           setSessionSnapshot({ exerciseLogs: JSON.parse(JSON.stringify(exerciseLogs)), skippedExercises: JSON.parse(JSON.stringify(skippedExercises)), extraExercises: JSON.parse(JSON.stringify(extraExercises)) });
+           setSessionSnapshot({ exerciseLogs: structuredClone(exerciseLogs), skippedExercises: structuredClone(skippedExercises), extraExercises: structuredClone(extraExercises) });
            if (typeof window !== 'undefined') {
               window.logymCelebrated10RM = {};
            }
@@ -4498,11 +4500,11 @@ export default function App() {
     let sisaLogs = {};
     let sisaSkipped = {};
     try {
-      cleanLogs = JSON.parse(JSON.stringify(belah.milikSesi));
-      cleanSkipped = JSON.parse(JSON.stringify(belahSkip.milikSesi));
-      cleanExtra = JSON.parse(JSON.stringify(extraExercises || []));
-      sisaLogs = JSON.parse(JSON.stringify(belah.sisa));
-      sisaSkipped = JSON.parse(JSON.stringify(belahSkip.sisa));
+      cleanLogs = structuredClone(belah.milikSesi);
+      cleanSkipped = structuredClone(belahSkip.milikSesi);
+      cleanExtra = structuredClone(extraExercises || []);
+      sisaLogs = structuredClone(belah.sisa);
+      sisaSkipped = structuredClone(belahSkip.sisa);
     } catch (e) {
       console.warn("Failed to sanitize workout logs", e);
     }
@@ -4589,10 +4591,10 @@ export default function App() {
             let frozenExercises = w.overriddenExercises;
             if (!frozenExercises || frozenExercises.length === 0) {
               if (w.exercises && w.exercises.length > 0) {
-                frozenExercises = JSON.parse(JSON.stringify(w.exercises));
+                frozenExercises = structuredClone(w.exercises);
               } else {
                 const srcProg = programs.find(pr => pr.id === realProgramId);
-                if (srcProg?.exercises?.length > 0) frozenExercises = JSON.parse(JSON.stringify(srcProg.exercises));
+                if (srcProg?.exercises?.length > 0) frozenExercises = structuredClone(srcProg.exercises);
                 else frozenExercises = [];
               }
             }
@@ -4608,7 +4610,7 @@ export default function App() {
                   const ex = resolveLoggedExercise(k, lookup);
                   if (ex && !known.has(String(ex.id))) {
                     known.add(String(ex.id));
-                    frozenExercises = [...frozenExercises, JSON.parse(JSON.stringify(ex))];
+                    frozenExercises = [...frozenExercises, structuredClone(ex)];
                   }
                 }
               });
@@ -4666,7 +4668,7 @@ export default function App() {
               let frozenExercises = existingW.overriddenExercises;
               if (!frozenExercises || frozenExercises.length === 0) {
                 const srcProg = programs.find(pr => pr.id === realProgramId);
-                if (srcProg?.exercises?.length > 0) frozenExercises = JSON.parse(JSON.stringify(srcProg.exercises));
+                if (srcProg?.exercises?.length > 0) frozenExercises = structuredClone(srcProg.exercises);
                 else frozenExercises = [];
               }
               let existingSecs = 0;
@@ -4710,7 +4712,7 @@ export default function App() {
                  timestamp: endStamp,
                  startedAt: startedAtFor(finalSecs),
                  duration: formatDur(finalSecs),
-                 ...(p?.exercises?.length > 0 ? { overriddenExercises: JSON.parse(JSON.stringify(p.exercises)) } : {})
+                 ...(p?.exercises?.length > 0 ? { overriddenExercises: structuredClone(p.exercises) } : {})
               });
             }
         }
@@ -4831,9 +4833,9 @@ export default function App() {
       setExtraExercises(extraToLoad);
       
       setSessionSnapshot({
-          exerciseLogs: JSON.parse(JSON.stringify(logsToLoad)),
-          skippedExercises: JSON.parse(JSON.stringify(skippedToLoad)),
-          extraExercises: JSON.parse(JSON.stringify(extraToLoad))
+          exerciseLogs: structuredClone(logsToLoad),
+          skippedExercises: structuredClone(skippedToLoad),
+          extraExercises: structuredClone(extraToLoad)
       });
 
       setActiveTab('workout');

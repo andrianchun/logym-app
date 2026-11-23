@@ -326,7 +326,7 @@ export const groupByDay = (samples) => {
  * bersarang di dalamnya — bukan sebaliknya.
  */
 export const sumNonOverlapping = (list) => {
-  const urut = [...(list || [])].sort(
+  const urut = (list || []).toSorted(
     (a, b) => a.mulai - b.mulai || (b.selesai - b.mulai) - (a.selesai - a.mulai)
   );
   let batas = -Infinity;
@@ -584,7 +584,7 @@ export const deduplicateStepSamples = (samples = []) => {
 
   const dedupIntervals = (records) => {
     // Urutkan dari langkah terbesar (lalu durasi terpanjang) agar ringkasan utuh / sensor utama menang
-    const sorted = [...records].sort((a, b) => (b.val - a.val) || (b.durMs - a.durMs));
+    const sorted = records.toSorted((a, b) => (b.val - a.val) || (b.durMs - a.durMs));
     const acceptedByHourBucket = new Map();
     const accepted = [];
 
