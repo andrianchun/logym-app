@@ -41,3 +41,14 @@ scripts/translate-instructions.cjs
 scripts/bin/
 audit_*.json
 
+# Secrets & Credentials (WAJIB DILINDUNGI)
+.env
+.env.*
+!.env.example
+*-firebase-adminsdk-*.json
+service-account*.json
+users.json
+*.keystore
+*.jks
+keystore.properties
+

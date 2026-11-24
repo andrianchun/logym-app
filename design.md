@@ -64,9 +64,9 @@ $$\text{Tier 3 (Caption/Base)} \approx 13\text{px} \xrightarrow{\times 1.618} \t
 | **Tier 1: Display / Judul Layar** | `.h1` (`text-2xl` / `text-3xl`) | **2.0625rem** (~33–34px) | $\approx 21\text{px} \times 1.618$ | • Judul Halaman Utama & Header Layar |
 | **Tier 2: Judul Kartu & Angka Metrik** | `.h2`, `.body-lg` (`text-md` / `text-lg`) | **1.3125rem** (~21px) | $\approx 13\text{px} \times 1.618$ | • Nama Latihan, Angka Beban & Reps, Tombol Aksi Utama |
 | **Tier 3: Teks Isi & Label** | `.h3`, `.body-md` (`text-sm`) | **1.0000rem** (~16px) | Skala teks bacaan nyaman | • Instruksi Latihan, Label Section, Deskripsi, Status, Pesan |
-| **Subordinat: Caption & Unit** | `.caption` (`text-xs`) | **0.8125rem** (~13px) | Titik dasar ($\phi^0$) | • Unit suffix (kg, cm, %), Badge kecil, Legend, Keterangan ringkas |
+| **Subordinat: Caption & Unit** | `.caption` (`text-xs`) | **1.0000rem** (16px) | Baseline 16px APK (`src/index.css`) | • Unit suffix (kg, cm, %), Badge kecil, Legend, Keterangan ringkas |
 
-> 💡 **Prinsip Utama**: `text-xs` (13px) untuk elemen subordinat (unit suffix, caption, legend), `text-sm` (16px) untuk teks isi dan label penting. Dilarang keras memakai `text-[10px]` atau font kecil arbitrary agar tata letak tetap proporsional dan tidak pernah kerdil di APK.
+> 💡 **Prinsip Utama**: Lantai mutlak di seluruh aplikasi adalah **16px (`1rem`)** sesuai `src/index.css` & `tailwind.config.js` agar teks tetap terbaca jelas di APK ponsel. Dilarang keras memakai `text-[10px]` atau font kecil arbitrary.
 
 ---
 
@@ -108,4 +108,9 @@ style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 16px))' }}
 6. ❌ **Dilarang Mencampur Bahasa**: String UI harus 100% mengikuti setelan bahasa aktif (`lang.id` untuk Indonesia atau `lang.en` untuk English).
 
 ---
+## 6. Standar Ekosistem, Tokens, & Audit Layout Otomatis (`E:\CODING\DESIGN.md`)
+- **Tokens CSS & Komponen Baku:** Token warna & 5 skala tipografi dikunci di [`src/styles/tokens.css`](./src/styles/tokens.css). Tersedia fondasi `<Button>` (`src/components/ui/Button.jsx`) & `<Dialog>` (`src/components/ui/Dialog.jsx`).
+- **UpdaterAlert (Gold Standard Ekosistem):** Mode opsional memakai Solid Bottom Sheet (`rounded-t-3xl` di mobile, dialog di desktop) + backdrop gelap + crawler 60fps; mode wajib memakai fullscreen frost modal.
+- **Audit Layout Otomatis:** Wajib terverifikasi kontrasnya di **Mode Gelap (`#05070D`) & Terang (`#EEF3FB`)**, nol overflow di **HP (~375px) & PC (~1440px)**, serta 100% seragam mengikuti setelan bahasa (`ID`/`EN`).
+
 *Dokumen ini merupakan standar baku desain Logym App v1.2+.*

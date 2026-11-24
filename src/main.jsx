@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { CapacitorUpdater } from '@capgo/capacitor-updater'
 import App from './App.jsx'
 import './index.css'
+import './styles/tokens.css'
 
 // notifyAppReady() SENGAJA TIDAK DIPANGGIL DI SINI LAGI. Lihat App.jsx — sekarang dipanggil dari
 // useEffect, yaitu SESUDAH React berhasil merender sekali tanpa melempar.
