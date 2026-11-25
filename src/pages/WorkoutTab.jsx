@@ -574,9 +574,10 @@ const WorkoutTab = ({
              w = currentWorkouts[wIdx];
           }
 
-          // Buang properti sementara pencarian & scoring sebelum masuk ke state workout
+          // Buang properti sementara pencarian, scoring, & instruksi besar sebelum masuk ke state workout
           const {
             _nameNorm, _nameColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
+            instructions, instructions_id, instructions_en, rm10, rm10Best, lastWeight,
             ...cleanEx
           } = newEx;
 

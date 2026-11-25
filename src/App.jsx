@@ -63,10 +63,10 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import UpdaterAlert from './components/UpdaterAlert';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import { getLocalYMD, resolveProjectedProgramId, isLomealOwned, resolveLoggedExercise, splitSessionLogs, buildLogymSyncPayload, defaultMasterExercises, defaultPrograms, defaultWarmupVideos, defaultCooldownVideos, getDayWorkouts, countMissedScheduledDays, canonicalizeExercise, findMatchingMasterExercise } from './data/constants';
-import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory } from './utils/historySync';
+import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory, compactExerciseSnapshot, compactWorkout, buildBioDataWirePayload, buildServerCompactionPatch, buildEmergencyYearCompactPatch, estimateFirestoreBytes, isDocSizeLimitError, formatCloudErrorToast } from './utils/historySync';
 import { useBleManager } from './hooks/useBleManager';
 import { bolehSync, gabungAntrean } from './utils/hcSchedule';
-import { Loader2, Download, X, RotateCcw } from 'lucide-react';
+import { Loader2, Download, X, RotateCcw, CloudOff, AlertCircle } from 'lucide-react';
 
 // Kalau device ini baru aja nulis lokal (dalam LOCAL_WRITE_GUARD_MS terakhir), skip snapshot
 // yang masuk SEKALI SAJA — jangan diretry. Tulisan lokal yang masih pending bakal ke-upload
@@ -2003,9 +2003,17 @@ export default function App() {
   const pendingHistorySaveRef = useRef(null);
   const hasSyncedMainRef = useRef(false);
   const hasSyncedHistoryRef = useRef(false);
-  const legacyMigrationRan = useRef(false); 
+  const legacyMigrationRan = useRef(false);
+  const serverCompactionRanRef = useRef(new Set());
   const [cloudSaveError, setCloudSaveError] = useState(null);
-  const [syncStatus, setSyncStatus] = useState('synced'); 
+  const [syncStatus, setSyncStatus] = useState('synced');
+
+  const cloudErrorToast = useMemo(() => formatCloudErrorToast(cloudSaveError), [cloudSaveError]);
+  useEffect(() => {
+    if (!cloudErrorToast || !cloudErrorToast.autoDismissMs) return;
+    const timer = setTimeout(() => setCloudSaveError(null), cloudErrorToast.autoDismissMs);
+    return () => clearTimeout(timer);
+  }, [cloudSaveError, cloudErrorToast]);
 
   const mainBaselineRef = useRef(null);
   const takeServer = (key, prev) => {
@@ -2247,6 +2255,32 @@ export default function App() {
            try {
              const data = docSnap.data();
 
+             // Self-healing server compaction: pindai snapshot MENTAH dari server SEBELUM
+             // reconcileHistory merampingkannya di memori. Tanpa ini, log intraday >14 hari
+             // dan instructions* di overriddenExercises menumpuk di Firestore sampai >1 MiB.
+             if (!docSnap.metadata.fromCache) {
+               const compactKey = `${activeUid}:${docSnap.id}:${getLocalYMD(new Date())}`;
+               if (!serverCompactionRanRef.current.has(compactKey)) {
+                 const { patch, affectedDates, staleBioDates, bloatedWorkoutDates, rawBytes } = buildServerCompactionPatch(
+                   data,
+                   deleteField(),
+                   { maxLogAgeDays: 14 }
+                 );
+                 if (affectedDates.length > 0) {
+                   serverCompactionRanRef.current.add(compactKey);
+                   console.log(
+                     `[Auto-Compact Server] history_years/${docSnap.id} (~${Math.round(rawBytes / 1024)} KB): meringkas ${staleBioDates.length} hari bioLog lama & ${bloatedWorkoutDates.length} hari latihan.`
+                   );
+                   setDoc(historyDocRef, cleanFirestoreData(patch), { merge: true })
+                     .then(() => console.log(`[Auto-Compact Server] history_years/${docSnap.id} berhasil dirampingkan.`))
+                     .catch(err => {
+                       serverCompactionRanRef.current.delete(compactKey);
+                       console.warn(`[Auto-Compact Server] Gagal merampingkan history_years/${docSnap.id}:`, err);
+                     });
+                 }
+               }
+             }
+
              setHistory(prev => {
                 const { next, baseline, kept, blockedDeletes } = reconcileHistory(prev, data, lastSavedHistoryJson.current, docSnap.id);
                 setHistoryBaseline(baseline);
@@ -2469,16 +2503,19 @@ export default function App() {
                deletedDates.push(dateStr);
            } else if (history[dateStr] && typeof history[dateStr] === 'object') {
                const { _activeSession, ...dayData } = history[dateStr];
+               const slimWorkouts = Array.isArray(dayData.workouts)
+                 ? dayData.workouts.map(compactWorkout)
+                 : dayData.workouts;
                dirtyByYear[year][dateStr] = {
                   ...dayData,
-                  ...(dayData.workouts !== undefined ? {
+                  ...(slimWorkouts !== undefined ? {
                      workouts: workoutsToMap(
-                        dayData.workouts,
+                        slimWorkouts,
                         workoutIdsFromBaseline(baseline[dateStr]),
                         deleteField()
                      )
                   } : {}),
-                  ...(dayData.bioData ? { bioData: compactDayBioData(stripLomealOwned(dayData.bioData), dateStr) } : {}),
+                  ...(dayData.bioData ? { bioData: buildBioDataWirePayload(stripLomealOwned(dayData.bioData), dateStr, deleteField()) } : {}),
                   _activeSession: deleteField()
                };
            } else {
@@ -2493,12 +2530,12 @@ export default function App() {
         dirtyYears.forEach(year => {
            let yearBytes = Object.keys(history)
               .filter(d => d.startsWith(year))
-              .reduce((n, d) => n + serializeDay(history[d]).length, 0);
+              .reduce((n, d) => n + estimateFirestoreBytes(history[d]), 0);
 
-           // Self-healing Auto-Compaction: Jika ukuran data tahun ini mendekati batas (> 700 KB),
-           // ringkas log intraday menit lama secara otomatis agar dokumen Firestore tetap ramping (< 300 KB)
-           if (yearBytes > 700_000) {
-              console.log(`[Auto-Compact] history_years/${year} mencapai ${Math.round(yearBytes / 1024)} KB — memadatkan log lama otomatis...`);
+           // Self-healing Auto-Compaction: Jika ukuran data tahun ini mendekati batas (> 650 KB),
+           // ringkas log intraday lama + snapshot latihan secara otomatis dengan deleteField() nyata.
+           if (yearBytes > 650_000) {
+              console.log(`[Auto-Compact] history_years/${year} mencapai ~${Math.round(yearBytes / 1024)} KB — memadatkan data otomatis...`);
               const { nextHistory, changedDates, totalBytes } = compactYearHistory(history, year, { maxLogAgeDays: 14 });
               if (changedDates.length > 0) {
                  yearBytes = totalBytes;
@@ -2513,19 +2550,19 @@ export default function App() {
                              deleteField()
                           )
                        } : {}),
-                       bioData: dayData.bioData,
+                       ...(dayData.bioData ? { bioData: buildBioDataWirePayload(stripLomealOwned(dayData.bioData), d, deleteField()) } : {}),
                        _activeSession: deleteField()
                     };
                     newBaseline[d] = dayFingerprint(nextHistory[d]);
                  });
                  setHistory(nextHistory);
-                 console.log(`[Auto-Compact] Sukses meringkas ${changedDates.length} tanggal di ${year}. Ukuran baru: ${Math.round(yearBytes / 1024)} KB.`);
+                 console.log(`[Auto-Compact] Sukses meringkas ${changedDates.length} tanggal di ${year}. Ukuran baru: ~${Math.round(yearBytes / 1024)} KB.`);
               }
            }
 
            if (yearBytes > 950_000) {
               console.warn(`[Ukuran] history_years/${year} ≈ ${Math.round(yearBytes / 1024)} KB — mendekati batas 1 MiB Firestore.`);
-              setCloudSaveError(`Kapasitas data tahun ${year} hampir penuh (${Math.round(yearBytes / 1024)} KB / 1 MB). Hubungi pengembang untuk pemisahan arsip.`);
+              setCloudSaveError(`Kapasitas data tahun ${year} hampir penuh (${Math.round(yearBytes / 1024)} KB / 1 MB).`);
            }
         });
 
@@ -2533,6 +2570,34 @@ export default function App() {
            const base = { ...(lastSavedHistoryJson.current || {}) };
            Object.keys(dirtyByYear[year]).forEach(d => { base[d] = newBaseline[d]; });
            setHistoryBaseline(base);
+        };
+
+        const mergeEmergencyWithDirty = (emergencyPatch, dirtyYearPayload) => {
+           const merged = { ...emergencyPatch };
+           Object.keys(dirtyYearPayload || {}).forEach((d) => {
+              const eDay = merged[d];
+              const dDay = dirtyYearPayload[d];
+              if (
+                 eDay && typeof eDay === 'object' && !eDay._methodName &&
+                 dDay && typeof dDay === 'object' && !dDay._methodName
+              ) {
+                 const mergedDay = { ...eDay, ...dDay };
+                 if (eDay.bioData && dDay.bioData && typeof eDay.bioData === 'object' && typeof dDay.bioData === 'object') {
+                    mergedDay.bioData = { ...dDay.bioData, ...eDay.bioData };
+                 }
+                 if (
+                    eDay.workouts && dDay.workouts &&
+                    typeof eDay.workouts === 'object' && !Array.isArray(eDay.workouts) &&
+                    typeof dDay.workouts === 'object' && !Array.isArray(dDay.workouts)
+                 ) {
+                    mergedDay.workouts = { ...eDay.workouts, ...dDay.workouts };
+                 }
+                 merged[d] = mergedDay;
+              } else {
+                 merged[d] = dDay;
+              }
+           });
+           return cleanFirestoreData(merged);
         };
 
         setSyncStatus('syncing');
@@ -2543,6 +2608,12 @@ export default function App() {
         const failedYears = new Set();
         const writes = dirtyYears.map(year => {
            const yearRef = doc(db, "logym_users", user.uid, "history_years", year);
+           const onSuccess = () => {
+              clearTimeout(pendingWarn);
+              commitBaselineFor(year);
+              setCloudSaveError(null);
+              setSyncStatus('synced');
+           };
            const onFail = (err, label) => {
               failedYears.add(year);
               console.error(`Auto-save History ${year} gagal${label}:`, err);
@@ -2552,13 +2623,39 @@ export default function App() {
            try {
               const safeYearData = cleanFirestoreData(dirtyByYear[year]);
               return setDoc(yearRef, safeYearData, { merge: true })
-                 .then(() => {
-                    clearTimeout(pendingWarn);
-                    commitBaselineFor(year); 
-                    setCloudSaveError(null);
-                    setSyncStatus('synced');
-                 })
-                 .catch(err => onFail(err, ''));
+                 .then(onSuccess)
+                 .catch(async (err) => {
+                    // Self-healing darurat: jika dokumen server sudah melebihi 1 MiB,
+                    // gabungkan patch pemadatan penuh (deleteField log lama + slim latihan)
+                    // dalam satu setDoc atomik sehingga ukuran akhir turun jauh di bawah 1 MiB.
+                    if (isDocSizeLimitError(err)) {
+                       console.warn(`[Auto-Compact Darurat] history_years/${year} melebihi 1 MiB — mencoba pemadatan otomatis (7 hari)...`);
+                       try {
+                          const patch7 = buildEmergencyYearCompactPatch(history, year, deleteField(), { maxLogAgeDays: 7 });
+                          await setDoc(yearRef, mergeEmergencyWithDirty(patch7, safeYearData), { merge: true });
+                          console.log(`[Auto-Compact Darurat] history_years/${year} pulih & tersimpan.`);
+                          onSuccess();
+                          return;
+                       } catch (err7) {
+                          if (isDocSizeLimitError(err7)) {
+                             console.warn(`[Auto-Compact Darurat] Masih >1 MiB, mencoba mode ketat (2 hari)...`);
+                             try {
+                                const patch2 = buildEmergencyYearCompactPatch(history, year, deleteField(), { maxLogAgeDays: 2 });
+                                await setDoc(yearRef, mergeEmergencyWithDirty(patch2, safeYearData), { merge: true });
+                                console.log(`[Auto-Compact Darurat] history_years/${year} pulih (mode 2 hari) & tersimpan.`);
+                                onSuccess();
+                                return;
+                             } catch (err2) {
+                                onFail(err2, ' (darurat-2h)');
+                                return;
+                             }
+                          }
+                          onFail(err7, ' (darurat-7h)');
+                          return;
+                       }
+                    }
+                    onFail(err, '');
+                 });
            } catch (err) {
               onFail(err, ' (sync)');
               return Promise.resolve();
@@ -2579,10 +2676,40 @@ export default function App() {
                 const backupKey = `${todayStr}:${sesiSelesai}:${todayFingerprint}`;
                 const memoKey = `lyfit_last_backup_key_${user.uid}`;
                 if (localStorage.getItem(memoKey) !== backupKey && Object.keys(snapshotHistory).length > 0 && sesiSelesai > 0) {
+                  // Padatkan snapshot backup agar selalu muat di bawah batas 1 MiB Firestore
+                  const compactBackup = {};
+                  Object.keys(snapshotHistory).forEach((d) => {
+                    const day = snapshotHistory[d];
+                    if (!day || typeof day !== 'object' || day._delete) return;
+                    const { _activeSession, ...rest } = day;
+                    compactBackup[d] = {
+                      ...rest,
+                      ...(Array.isArray(rest.workouts) ? { workouts: rest.workouts.map(compactWorkout) } : {}),
+                      ...(rest.bioData ? { bioData: compactDayBioData(rest.bioData, d, { maxLogAgeDays: 14 }) } : {}),
+                    };
+                  });
+                  let payloadStr = JSON.stringify(compactBackup);
+                  if (payloadStr.length > 900_000) {
+                    const curYr = todayStr.substring(0, 4);
+                    const prevYr = String(Number(curYr) - 1);
+                    const recentOnly = {};
+                    Object.keys(compactBackup).forEach((d) => {
+                      if (d.startsWith(curYr) || d.startsWith(prevYr)) recentOnly[d] = compactBackup[d];
+                    });
+                    payloadStr = JSON.stringify(recentOnly);
+                  }
+                  if (payloadStr.length > 980_000) {
+                    const curYr = todayStr.substring(0, 4);
+                    const curOnly = {};
+                    Object.keys(compactBackup).forEach((d) => {
+                      if (d.startsWith(curYr)) curOnly[d] = compactBackup[d];
+                    });
+                    payloadStr = JSON.stringify(curOnly);
+                  }
                   const backupDocId = `${todayStr}_${Date.now()}`;
                   const backupRef = doc(db, 'logym_users', user.uid, 'history_backups', backupDocId);
                   setDoc(backupRef, {
-                    payload: JSON.stringify(snapshotHistory),
+                    payload: payloadStr,
                     timestamp: Date.now(),
                     sessions: sesiSelesai,
                     expireAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
@@ -3082,7 +3209,7 @@ export default function App() {
           const srcProg = programs.find(pr => pr.id === w.programId);
           if (!srcProg?.exercises?.length) return w;
           dayChanged = true;
-          return { ...w, overriddenExercises: structuredClone(srcProg.exercises) };
+          return { ...w, overriddenExercises: srcProg.exercises.map(compactExerciseSnapshot) };
         });
         if (dayChanged) {
           changed = true;
@@ -4591,12 +4718,14 @@ export default function App() {
             let frozenExercises = w.overriddenExercises;
             if (!frozenExercises || frozenExercises.length === 0) {
               if (w.exercises && w.exercises.length > 0) {
-                frozenExercises = structuredClone(w.exercises);
+                frozenExercises = w.exercises.map(compactExerciseSnapshot);
               } else {
                 const srcProg = programs.find(pr => pr.id === realProgramId);
-                if (srcProg?.exercises?.length > 0) frozenExercises = structuredClone(srcProg.exercises);
+                if (srcProg?.exercises?.length > 0) frozenExercises = srcProg.exercises.map(compactExerciseSnapshot);
                 else frozenExercises = [];
               }
+            } else {
+              frozenExercises = frozenExercises.map(compactExerciseSnapshot);
             }
             {
               const known = new Set(frozenExercises.map(ex => String(ex.id)));
@@ -4610,7 +4739,7 @@ export default function App() {
                   const ex = resolveLoggedExercise(k, lookup);
                   if (ex && !known.has(String(ex.id))) {
                     known.add(String(ex.id));
-                    frozenExercises = [...frozenExercises, structuredClone(ex)];
+                    frozenExercises = [...frozenExercises, compactExerciseSnapshot(ex)];
                   }
                 }
               });
@@ -4668,8 +4797,10 @@ export default function App() {
               let frozenExercises = existingW.overriddenExercises;
               if (!frozenExercises || frozenExercises.length === 0) {
                 const srcProg = programs.find(pr => pr.id === realProgramId);
-                if (srcProg?.exercises?.length > 0) frozenExercises = structuredClone(srcProg.exercises);
+                if (srcProg?.exercises?.length > 0) frozenExercises = srcProg.exercises.map(compactExerciseSnapshot);
                 else frozenExercises = [];
+              } else {
+                frozenExercises = frozenExercises.map(compactExerciseSnapshot);
               }
               let existingSecs = 0;
               if (existingW.duration) {
@@ -4712,7 +4843,7 @@ export default function App() {
                  timestamp: endStamp,
                  startedAt: startedAtFor(finalSecs),
                  duration: formatDur(finalSecs),
-                 ...(p?.exercises?.length > 0 ? { overriddenExercises: structuredClone(p.exercises) } : {})
+                 ...(p?.exercises?.length > 0 ? { overriddenExercises: p.exercises.map(compactExerciseSnapshot) } : {})
               });
             }
         }
@@ -4875,9 +5006,16 @@ export default function App() {
       playSoundEffect('click', soundEnabled);
       saveStateToHistory(); 
       
+      // Buang properti sementara indeks pencarian & teks instruksi besar agar tidak menggemukkan program/histori
+      const {
+        _nameNorm, _nameColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
+        instructions, instructions_id, instructions_en, rm10, rm10Best, lastWeight,
+        ...cleanEx
+      } = ex || {};
+
       let defaultSets = 3; let defaultReps = 10; let defaultDuration = 10;
-      if (ex.type === 'time') { defaultSets = 1; defaultReps = 0; defaultDuration = resolveDefaultExerciseDuration(ex); }
-      else if (ex.type === 'reps') { defaultSets = 3; defaultReps = ex.reps || 15; defaultDuration = 0; }
+      if (cleanEx.type === 'time') { defaultSets = 1; defaultReps = 0; defaultDuration = resolveDefaultExerciseDuration(cleanEx); }
+      else if (cleanEx.type === 'reps') { defaultSets = 3; defaultReps = cleanEx.reps || 15; defaultDuration = 0; }
 
       const generateId = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
         ? crypto.randomUUID()
@@ -4892,15 +5030,15 @@ export default function App() {
             ...p,
             exercises: [
               ...curExercises,
-              { ...ex, id: generateId(), sets: defaultSets, reps: defaultReps, duration: defaultDuration }
+              { ...cleanEx, id: generateId(), sets: defaultSets, reps: defaultReps, duration: defaultDuration }
             ]
           };
         }));
       } else if (activeAddModalTarget.type === 'adhoc') { 
         setExtraExercises(prev => {
-          const cleanTargetName = (ex.name || '').toLowerCase().trim();
-          const targetId = String(ex.id || '');
-          const targetOrigId = String(ex.originalId || '');
+          const cleanTargetName = (cleanEx.name || '').toLowerCase().trim();
+          const targetId = String(cleanEx.id || '');
+          const targetOrigId = String(cleanEx.originalId || '');
           const isDuplicate = prev.some(existing => {
             const cleanExistingName = (existing.name || '').toLowerCase().trim();
             const existingId = String(existing.id || '');
@@ -4910,7 +5048,7 @@ export default function App() {
             return isSameName || isSameId;
           });
           if (isDuplicate) return prev;
-          return [...prev, { ...ex, id: `${ex.id}-${Date.now()}`, sets: defaultSets, reps: defaultReps, duration: defaultDuration }];
+          return [...prev, { ...compactExerciseSnapshot(cleanEx), id: `${cleanEx.id}-${Date.now()}`, sets: defaultSets, reps: defaultReps, duration: defaultDuration }];
         }); 
         setLastActionTime(Date.now()); 
       } else if (activeAddModalTarget.type === 'replace') {
@@ -4920,7 +5058,7 @@ export default function App() {
           if (hasEx) {
              return {
                ...p,
-               exercises: (p.exercises || []).map(e => e.id === exToReplaceId ? { ...ex, id: generateId(), sets: e.sets || defaultSets, reps: e.reps || defaultReps, duration: e.duration || defaultDuration } : e)
+               exercises: (p.exercises || []).map(e => e.id === exToReplaceId ? { ...cleanEx, id: generateId(), sets: e.sets || defaultSets, reps: e.reps || defaultReps, duration: e.duration || defaultDuration } : e)
              };
           }
           return p;
@@ -4937,7 +5075,7 @@ export default function App() {
   const handleCreateCustomExercise = (form) => {
     playSoundEffect('click', soundEnabled);
     saveStateToHistory(); 
-    const newMasterEx = { id: Date.now(), name: form.name, target: form.targets.length ? form.targets : ['Full Body'], type: form.type, equipment: form.equipment, defaultWeight: 0, ytVideo: form.ytVideo };
+    const newMasterEx = { id: Date.now(), name: form.name, target: form.targets.length ? form.targets : ['Full Body'], type: form.type, equipment: form.equipment, defaultWeight: 0, ytVideo: form.ytVideo, isCustom: true };
     setExerciseLibrary([...exerciseLibrary, newMasterEx]); 
     addExerciseTarget(newMasterEx);
   };
@@ -5002,25 +5140,43 @@ export default function App() {
     >
       <ConfirmModal confirmModal={confirmModal} setConfirmModal={setConfirmModal} t={t} lang={lang} soundEnabled={soundEnabled} playSoundEffect={playSoundEffect} />
 
-      {(hasParseError || cloudSaveError) && (
-        <div className="fixed top-[calc(1rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-md p-3 px-4 rounded-2xl bg-rose-600 text-white shadow-2xl flex items-start gap-2.5 animate-in slide-in-from-top-4 fade-in duration-300">
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-black mb-0.5">
-              {hasParseError ? 'Perubahan TIDAK tersimpan' : (cloudSaveError?.includes('hampir penuh') || cloudSaveError?.includes('mendekati batas') ? 'Penyimpanan Mendekati Batas' : 'Gagal menyimpan ke cloud')}
-            </p>
-            <p className="text-xs leading-snug text-white/85 break-words">
-              {hasParseError
-                ? 'Data dari server tidak terbaca, jadi penyimpanan otomatis dimatikan supaya data lamamu tidak tertimpa. Tutup dan buka ulang app. Jangan latihan dulu sebelum pesan ini hilang.'
-                : cloudSaveError}
-            </p>
+      {(hasParseError || cloudErrorToast) && (() => {
+        const tone = hasParseError ? 'error' : (cloudErrorToast?.tone || 'error');
+        const toneClasses = tone === 'info'
+          ? 'bg-[#0B1528]/95 border-sky-400/35 text-sky-50 shadow-[0_12px_32px_-8px_rgba(56,189,248,0.4)]'
+          : tone === 'warning'
+            ? 'bg-[#22180A]/95 border-amber-400/35 text-amber-50 shadow-[0_12px_32px_-8px_rgba(245,158,11,0.35)]'
+            : 'bg-[#230D14]/95 border-rose-400/35 text-rose-50 shadow-[0_12px_32px_-8px_rgba(244,63,94,0.4)]';
+        const iconColor = tone === 'info'
+          ? 'text-sky-400'
+          : tone === 'warning'
+            ? 'text-amber-400'
+            : 'text-rose-400';
+        const title = hasParseError ? 'Sinkronisasi dijeda sementara' : cloudErrorToast.title;
+        const message = hasParseError
+          ? 'Data server belum terbaca sempurna. Coba tutup lalu buka ulang aplikasi ya.'
+          : cloudErrorToast.message;
+        return (
+          <div className={`fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-sm px-3.5 py-2.5 rounded-2xl border backdrop-blur-xl flex items-center gap-2.5 animate-in slide-in-from-top-3 fade-in duration-200 ${toneClasses}`}>
+            <div className={`shrink-0 ${iconColor}`}>
+              {tone === 'error' ? <CloudOff size={17} /> : <AlertCircle size={17} />}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold leading-tight">{title}</p>
+              <p className="text-xs leading-snug opacity-80 mt-0.5">{message}</p>
+            </div>
+            {!hasParseError && (
+              <button
+                onClick={() => setCloudSaveError(null)}
+                aria-label="Tutup notifikasi"
+                className="shrink-0 p-1 rounded-full opacity-65 hover:opacity-100 hover:bg-white/10 transition-opacity"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
-          {!hasParseError && (
-            <button onClick={() => setCloudSaveError(null)} className="shrink-0 p-1 rounded-full text-white/70 hover:text-white hover:bg-white/10">
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       {activeAddModalTarget && (
         <React.Suspense fallback={null}>

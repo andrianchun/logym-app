@@ -254,8 +254,122 @@ export const diffFields = (local, baseline) => {
 // kehilangan massal, yang selalu puluhan sampai ratusan tanggal.
 export const MAX_AUTO_DELETE = 3;
 
+export const INTRADAY_BIO_LOG_KEYS = [
+  'sleepLog',
+  'heartRateLog',
+  'bloodPressureLog',
+  'oxygenSaturationLog',
+  'weightLog',
+];
+
+const EXERCISE_SNAPSHOT_KEEP_KEYS = [
+  'id', 'originalId', 'exerciseId', 'name', 'target', 'equipment',
+  'type', 'sets', 'reps', 'duration', 'defaultWeight', 'rest',
+  'rpe', 'supersetId', 'isCustom', 'isTreadmillMode', 'category',
+];
+
+const LOMEAL_OWNED_BIO_KEYS = new Set(['nutritionCalories', 'waterIntake', 'caffeineLogs']);
+
+const getCutoffDateStr = (maxLogAgeDays = 14, referenceDate = new Date()) => {
+  const d = new Date(referenceDate);
+  d.setDate(d.getDate() - maxLogAgeDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const utf8ByteLength = (str) => {
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+  return unescape(encodeURIComponent(str)).length;
+};
+
 /**
- * Memadatkan data bioData harian:
+ * Estimasi ukuran byte dokumen di Firestore (mengikuti rumus resmi Firestore:
+ * panjang nama field + 1 byte + ukuran nilai). Akurat dalam kisaran ~2-3% untuk
+ * deteksi dini sebelum menyentuh batas keras 1.048.576 byte (1 MiB).
+ */
+export const estimateFirestoreBytes = (val) => {
+  if (val === null || val === undefined) return 1;
+  if (typeof val === 'boolean') return 1;
+  if (typeof val === 'number') return 8;
+  if (typeof val === 'string') return utf8ByteLength(val) + 1;
+  if (val._methodName || (val.constructor && val.constructor.name === 'FieldValue')) return 0;
+  if (Array.isArray(val)) {
+    let s = 0;
+    for (let i = 0; i < val.length; i++) s += estimateFirestoreBytes(val[i]);
+    return s;
+  }
+  if (typeof val === 'object') {
+    let s = 0;
+    for (const [k, v] of Object.entries(val)) {
+      if (v === undefined) continue;
+      s += utf8ByteLength(k) + 1 + estimateFirestoreBytes(v);
+    }
+    return s;
+  }
+  return 8;
+};
+
+/**
+ * Merampingkan objek latihan yang disimpan di snapshot histori (`overriddenExercises` / `exercises`).
+ * Membuang teks instruksi statis (`instructions*`), metadata indeks pencarian (`_*`, `score`),
+ * statistik sementara (`rm10`, `rm10Best`, `lastWeight`), serta URL media katalog yang sudah
+ * di-resolve otomatis dari `defaultMasterExercises` + ExerciseDB cache.
+ * Latihan custom buatan user tetap mempertahankan `ytVideo`.
+ */
+export const compactExerciseSnapshot = (ex) => {
+  if (!ex || typeof ex !== 'object') return ex;
+  const slim = {};
+  for (let i = 0; i < EXERCISE_SNAPSHOT_KEEP_KEYS.length; i++) {
+    const k = EXERCISE_SNAPSHOT_KEEP_KEYS[i];
+    if (ex[k] !== undefined && ex[k] !== null) {
+      slim[k] = ex[k];
+    }
+  }
+  if (!slim.exerciseId && typeof ex.gifUrl === 'string') {
+    const m = ex.gifUrl.match(/\/exercises\/([^/]+)\/[01]\.jpg/);
+    if (m) slim.exerciseId = m[1];
+  }
+  if (slim.isCustom && ex.ytVideo) {
+    slim.ytVideo = ex.ytVideo;
+  }
+  return slim;
+};
+
+/**
+ * Merampingkan array latihan (`overriddenExercises` / `exercises`) di dalam satu objek workout.
+ * Mengembalikan referensi asli jika sudah ramping agar cache WeakMap tetap hemat.
+ */
+export const compactWorkout = (w) => {
+  if (!w || typeof w !== 'object') return w;
+  let changed = false;
+  let nextOverridden = w.overriddenExercises;
+  if (Array.isArray(w.overriddenExercises)) {
+    const slimmed = w.overriddenExercises.map(compactExerciseSnapshot);
+    if (stableStringify(slimmed) !== stableStringify(w.overriddenExercises)) {
+      nextOverridden = slimmed;
+      changed = true;
+    }
+  }
+  let nextExercises = w.exercises;
+  if (Array.isArray(w.exercises)) {
+    const slimmed = w.exercises.map(compactExerciseSnapshot);
+    if (stableStringify(slimmed) !== stableStringify(w.exercises)) {
+      nextExercises = slimmed;
+      changed = true;
+    }
+  }
+  if (!changed) return w;
+  return {
+    ...w,
+    ...(Array.isArray(w.overriddenExercises) ? { overriddenExercises: nextOverridden } : {}),
+    ...(Array.isArray(w.exercises) ? { exercises: nextExercises } : {}),
+  };
+};
+
+/**
+ * Memadatkan data bioData harian (untuk state lokal / memori):
  * 1. Membuang rekursi atau objek bersarang di _manualFlags (hanya nilai skalar/boolean yang valid).
  * 2. Membuang properti bernilai null atau undefined.
  * 3. Membuang log intraday (sleepLog, heartRateLog, bloodPressureLog, oxygenSaturationLog, weightLog)
@@ -265,15 +379,7 @@ export const MAX_AUTO_DELETE = 3;
 export const compactDayBioData = (bioData, dateStr, options = {}) => {
   if (!bioData || typeof bioData !== 'object') return bioData;
   const { maxLogAgeDays = 14, referenceDate = new Date() } = options;
-
-  const cutoff = (() => {
-    const d = new Date(referenceDate);
-    d.setDate(d.getDate() - maxLogAgeDays);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  })();
+  const cutoff = getCutoffDateStr(maxLogAgeDays, referenceDate);
 
   const clean = {};
 
@@ -301,13 +407,7 @@ export const compactDayBioData = (bioData, dateStr, options = {}) => {
     if (v === null || v === undefined) continue;
 
     // Prune intraday minute logs untuk tanggal lama
-    if (isOlder && (
-      k === 'sleepLog' ||
-      k === 'heartRateLog' ||
-      k === 'bloodPressureLog' ||
-      k === 'oxygenSaturationLog' ||
-      k === 'weightLog'
-    )) {
+    if (isOlder && INTRADAY_BIO_LOG_KEYS.includes(k)) {
       continue;
     }
 
@@ -322,9 +422,32 @@ export const compactDayBioData = (bioData, dateStr, options = {}) => {
 };
 
 /**
- * Memadatkan seluruh riwayat satu tahun jika mendekati batas ukuran Firestore (1 MiB).
- * Memangkas log intraday menit (heartRateLog, sleepLog, dll) untuk tanggal-tanggal lampau,
- * namun menjaga 100% data agregat harian (steps, sleep, heartRate, workouts).
+ * Membangun payload kabel `bioData` untuk ditulis ke Firestore via `setDoc(..., { merge: true })`.
+ *
+ * KRITIS: `setDoc(..., { merge: true })` melakukan deep-merge pada map bersarang — sekadar
+ * menghilangkan `sleepLog`/`heartRateLog` dari objek JS TIDAK menghapusnya dari Firestore!
+ * Untuk tanggal yang lebih tua dari `maxLogAgeDays`, sentinel `deleteField()` WAJIB dikirim
+ * secara eksplisit agar array intraday benar-benar terhapus di server.
+ */
+export const buildBioDataWirePayload = (bioData, dateStr, deleteSentinel = null, options = {}) => {
+  if (!bioData || typeof bioData !== 'object') return bioData;
+  const { maxLogAgeDays = 14, referenceDate = new Date() } = options;
+  const cutoff = getCutoffDateStr(maxLogAgeDays, referenceDate);
+  const wire = compactDayBioData(bioData, dateStr, { maxLogAgeDays, referenceDate });
+
+  if (deleteSentinel && dateStr && dateStr < cutoff) {
+    for (let i = 0; i < INTRADAY_BIO_LOG_KEYS.length; i++) {
+      wire[INTRADAY_BIO_LOG_KEYS[i]] = deleteSentinel;
+    }
+  }
+  return wire;
+};
+
+/**
+ * Memadatkan seluruh riwayat satu tahun di state lokal jika mendekati batas ukuran Firestore (1 MiB).
+ * Memangkas log intraday menit (heartRateLog, sleepLog, dll) untuk tanggal-tanggal lampau
+ * sekaligus merampingkan snapshot latihan (`overriddenExercises` / `exercises`),
+ * namun menjaga 100% data agregat harian (steps, sleep, heartRate, workouts, log set).
  */
 export const compactYearHistory = (history, year, options = {}) => {
   const { maxLogAgeDays = 14, referenceDate = new Date() } = options;
@@ -334,20 +457,298 @@ export const compactYearHistory = (history, year, options = {}) => {
 
   datesOfYear.forEach(d => {
     const day = history[d];
-    if (!day || typeof day !== 'object' || !day.bioData) return;
+    if (!day || typeof day !== 'object') return;
 
-    const compactedBio = compactDayBioData(day.bioData, d, { maxLogAgeDays, referenceDate });
-    if (JSON.stringify(day.bioData) !== JSON.stringify(compactedBio)) {
+    let dayChanged = false;
+    let nextBio = day.bioData;
+    if (day.bioData && typeof day.bioData === 'object') {
+      const compactedBio = compactDayBioData(day.bioData, d, { maxLogAgeDays, referenceDate });
+      if (stableStringify(day.bioData) !== stableStringify(compactedBio)) {
+        nextBio = compactedBio;
+        dayChanged = true;
+      }
+    }
+
+    let nextWorkouts = day.workouts;
+    if (Array.isArray(day.workouts)) {
+      const compactedWorkouts = day.workouts.map(compactWorkout);
+      if (compactedWorkouts.some((w, idx) => w !== day.workouts[idx])) {
+        nextWorkouts = compactedWorkouts;
+        dayChanged = true;
+      }
+    }
+
+    if (dayChanged) {
       nextHistory[d] = {
         ...day,
-        bioData: compactedBio
+        ...(day.bioData !== undefined ? { bioData: nextBio } : {}),
+        ...(day.workouts !== undefined ? { workouts: nextWorkouts } : {}),
       };
       changedDates.push(d);
     }
   });
 
-  const totalBytes = datesOfYear.reduce((n, d) => n + serializeDay(nextHistory[d]).length, 0);
+  const totalBytes = datesOfYear.reduce((n, d) => n + estimateFirestoreBytes(nextHistory[d]), 0);
   return { nextHistory, changedDates, totalBytes };
+};
+
+/**
+ * Memindai snapshot MENTAH dari Firestore (`docSnap.data()`) SEBELUM `reconcileHistory`
+ * merampingkannya di memori, lalu menyusun patch bedah (`setDoc(..., { merge: true })`)
+ * untuk benar-benar menghapus bloat di server:
+ * 1. Menghapus intraday bio logs (> maxLogAgeDays) lewat `deleteField()` tanpa menyentuh
+ *    ringkasan harian maupun field milik Lomeal (`nutritionCalories`, `waterIntake`, `caffeineLogs`).
+ * 2. Merampingkan `overriddenExercises` & `exercises` pada workout yang masih menyimpan
+ *    `instructions*`, field indeks pencarian `_*`, atau URL media katalog berulang.
+ * 3. Meratakan `_manualFlags` rekursif dan menghapus key bernilai `null` milik Logym.
+ */
+export const buildServerCompactionPatch = (rawServerData, deleteSentinel, options = {}) => {
+  const { maxLogAgeDays = 14, referenceDate = new Date() } = options;
+  const cutoff = getCutoffDateStr(maxLogAgeDays, referenceDate);
+  const patch = {};
+  const staleBioDates = [];
+  const bloatedWorkoutDates = [];
+  let rawBytes = 0;
+
+  if (!rawServerData || typeof rawServerData !== 'object') {
+    return { patch, affectedDates: [], staleBioDates, bloatedWorkoutDates, rawBytes: 0 };
+  }
+
+  Object.keys(rawServerData).forEach((dateStr) => {
+    const rawDay = rawServerData[dateStr];
+    if (!rawDay || typeof rawDay !== 'object') return;
+    rawBytes += utf8ByteLength(dateStr) + 1 + estimateFirestoreBytes(rawDay);
+
+    const dayPatch = {};
+    let hasBioPatch = false;
+    let hasWorkoutPatch = false;
+
+    // 1. Cek bloat di bioData
+    const rawBio = rawDay.bioData;
+    if (rawBio && typeof rawBio === 'object') {
+      const bioPatch = {};
+      const isOlder = dateStr < cutoff;
+
+      if (isOlder) {
+        for (let i = 0; i < INTRADAY_BIO_LOG_KEYS.length; i++) {
+          const logKey = INTRADAY_BIO_LOG_KEYS[i];
+          if (rawBio[logKey] !== undefined) {
+            bioPatch[logKey] = deleteSentinel;
+            hasBioPatch = true;
+          }
+        }
+      }
+
+      // Bersihkan nilai null (kecuali field milik Lomeal)
+      for (const [bk, bv] of Object.entries(rawBio)) {
+        if (bv === null && !LOMEAL_OWNED_BIO_KEYS.has(bk)) {
+          bioPatch[bk] = deleteSentinel;
+          hasBioPatch = true;
+        }
+      }
+
+      // Ratakan _manualFlags jika rusak/bersarang
+      if (rawBio._manualFlags && typeof rawBio._manualFlags === 'object') {
+        const compacted = compactDayBioData({ _manualFlags: rawBio._manualFlags }, dateStr, { maxLogAgeDays, referenceDate });
+        const cleanFlags = compacted._manualFlags || null;
+        if (stableStringify(rawBio._manualFlags) !== stableStringify(cleanFlags)) {
+          bioPatch._manualFlags = cleanFlags || deleteSentinel;
+          hasBioPatch = true;
+        }
+      }
+
+      if (hasBioPatch) {
+        dayPatch.bioData = bioPatch;
+        staleBioDates.push(dateStr);
+      }
+    }
+
+    // 2. Cek bloat di workouts (mendukung bentuk Map baru maupun Array lama)
+    const rawWorkouts = rawDay.workouts;
+    if (Array.isArray(rawWorkouts)) {
+      const compacted = rawWorkouts.map(compactWorkout);
+      if (compacted.some((w, idx) => w !== rawWorkouts[idx])) {
+        dayPatch.workouts = compacted;
+        hasWorkoutPatch = true;
+        bloatedWorkoutDates.push(dateStr);
+      }
+    } else if (rawWorkouts && typeof rawWorkouts === 'object') {
+      const workoutsPatch = {};
+      for (const [wKey, w] of Object.entries(rawWorkouts)) {
+        if (!w || typeof w !== 'object') continue;
+        const wPatch = {};
+        if (Array.isArray(w.overriddenExercises)) {
+          const slim = w.overriddenExercises.map(compactExerciseSnapshot);
+          if (stableStringify(slim) !== stableStringify(w.overriddenExercises)) {
+            wPatch.overriddenExercises = slim;
+          }
+        }
+        if (Array.isArray(w.exercises)) {
+          const slim = w.exercises.map(compactExerciseSnapshot);
+          if (stableStringify(slim) !== stableStringify(w.exercises)) {
+            wPatch.exercises = slim;
+          }
+        }
+        if (Object.keys(wPatch).length > 0) {
+          workoutsPatch[wKey] = wPatch;
+          hasWorkoutPatch = true;
+        }
+      }
+      if (hasWorkoutPatch) {
+        dayPatch.workouts = workoutsPatch;
+        bloatedWorkoutDates.push(dateStr);
+      }
+    }
+
+    if (hasBioPatch || hasWorkoutPatch) {
+      patch[dateStr] = dayPatch;
+    }
+  });
+
+  return {
+    patch,
+    affectedDates: Object.keys(patch),
+    staleBioDates,
+    bloatedWorkoutDates,
+    rawBytes,
+  };
+};
+
+/**
+ * Membangun patch pemadatan darurat untuk satu tahun penuh dari state lokal `history`
+ * ketika `setDoc` ditolak Firestore karena batas 1 MiB.
+ * Menggabungkan penghapusan intraday bio log (`deleteField()`) dan perampingan snapshot
+ * latihan secara aman (hanya menyentuh array latihan & log intraday, tidak menimpa log set/Lomeal).
+ */
+export const buildEmergencyYearCompactPatch = (history, year, deleteSentinel, options = {}) => {
+  const { maxLogAgeDays = 7, referenceDate = new Date() } = options;
+  const cutoff = getCutoffDateStr(maxLogAgeDays, referenceDate);
+  const patch = {};
+
+  Object.keys(history || {}).forEach((dateStr) => {
+    if (!dateStr.startsWith(String(year))) return;
+    const day = history[dateStr];
+    if (!day || typeof day !== 'object' || day._delete) return;
+
+    const dayPatch = {};
+    if (dateStr < cutoff && day.bioData && typeof day.bioData === 'object') {
+      const bioDeletes = {};
+      for (let i = 0; i < INTRADAY_BIO_LOG_KEYS.length; i++) {
+        bioDeletes[INTRADAY_BIO_LOG_KEYS[i]] = deleteSentinel;
+      }
+      dayPatch.bioData = bioDeletes;
+    }
+
+    if (Array.isArray(day.workouts) && day.workouts.length > 0) {
+      const wMapPatch = {};
+      day.workouts.forEach((w) => {
+        if (!w || w.id === undefined || w.id === null) return;
+        const wPatch = {};
+        if (Array.isArray(w.overriddenExercises)) {
+          wPatch.overriddenExercises = w.overriddenExercises.map(compactExerciseSnapshot);
+        }
+        if (Array.isArray(w.exercises)) {
+          wPatch.exercises = w.exercises.map(compactExerciseSnapshot);
+        }
+        if (Object.keys(wPatch).length > 0) {
+          wMapPatch[String(w.id)] = wPatch;
+        }
+      });
+      if (Object.keys(wMapPatch).length > 0) {
+        dayPatch.workouts = wMapPatch;
+      }
+    }
+
+    if (Object.keys(dayPatch).length > 0) {
+      patch[dateStr] = dayPatch;
+    }
+  });
+
+  return patch;
+};
+
+/**
+ * Deteksi apakah error Firestore berasal dari batas ukuran dokumen (1 MiB).
+ */
+export const isDocSizeLimitError = (err) => {
+  const msg = typeof err === 'string' ? err : (err?.message || String(err || ''));
+  return /exceeds the maximum allowed size|maximum.*1,?048,?576|document.*too large/i.test(msg);
+};
+
+/**
+ * Menerjemahkan error teknis sinkronisasi/Firestore menjadi toast ringkas dan manusiawi
+ * tanpa membocorkan path dokumen internal, ukuran byte mentah, atau pesan SDK berbahasa Inggris.
+ */
+export const formatCloudErrorToast = (rawError) => {
+  if (!rawError) return null;
+  const raw = typeof rawError === 'string' ? rawError : (rawError?.message || String(rawError));
+  const lower = raw.toLowerCase();
+
+  if (isDocSizeLimitError(raw) || lower.includes('hampir penuh') || lower.includes('mendekati batas')) {
+    return {
+      title: 'Sinkronisasi tertunda',
+      message: 'Arsip tahun ini lagi dirapikan otomatis. Coba simpan lagi sebentar ya.',
+      tone: 'warning',
+      autoDismissMs: 6000,
+    };
+  }
+  if (lower.includes('penghapusan') && lower.includes('ditahan')) {
+    return {
+      title: 'Sinkronisasi ditahan sementara',
+      message: 'Ada perubahan besar dari server yang ditahan agar data di HP tetap aman.',
+      tone: 'error',
+      autoDismissMs: 0,
+    };
+  }
+  if (lower.includes('hilang di server') || lower.includes('diunggah ulang')) {
+    return {
+      title: 'Memulihkan data cloud',
+      message: 'Datamu lagi diunggah ulang dari HP. Biarkan aplikasi terbuka sebentar ya.',
+      tone: 'info',
+      autoDismissMs: 6000,
+    };
+  }
+  if (lower.includes('penyimpanan lokal penuh') || lower.includes('quotaexceeded')) {
+    return {
+      title: 'Memori HP hampir penuh',
+      message: 'Kosongkan sedikit ruang penyimpanan agar sinkronisasi tetap lancar.',
+      tone: 'warning',
+      autoDismissMs: 7000,
+    };
+  }
+  if (
+    lower.includes('permission-denied') ||
+    lower.includes('missing or insufficient permissions') ||
+    lower.includes('unauthenticated')
+  ) {
+    return {
+      title: 'Sesi login perlu diperbarui',
+      message: 'Coba tutup lalu buka ulang aplikasi supaya tersambung kembali.',
+      tone: 'error',
+      autoDismissMs: 7000,
+    };
+  }
+  if (
+    lower.includes('koneksi') ||
+    lower.includes('unavailable') ||
+    lower.includes('network') ||
+    lower.includes('offline') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('deadline-exceeded')
+  ) {
+    return {
+      title: 'Koneksi sedang terganggu',
+      message: 'Tenang, data aman di HP dan otomatis tersinkron saat online lagi.',
+      tone: 'warning',
+      autoDismissMs: 5000,
+    };
+  }
+  return {
+    title: 'Belum tersimpan ke cloud',
+    message: 'Tenang, data tetap aman di HP dan akan dicoba kirim ulang otomatis.',
+    tone: 'error',
+    autoDismissMs: 5000,
+  };
 };
 
 /**
@@ -384,10 +785,15 @@ export const reconcileHistory = (prev, serverData, baseline, snapshotYear) => {
     const hasUnsavedLocal = localExists && dayFingerprint(prev[d]) !== nextBaseline[d];
     if (hasUnsavedLocal) { kept.push(d); return; }
 
+    const rawWorkoutsArr = serverData[d]?.workouts !== undefined
+      ? workoutsToArray(serverData[d].workouts)
+      : undefined;
     const serverDay = serverData[d] && typeof serverData[d] === 'object'
       ? {
           ...serverData[d],
-          ...(serverData[d].workouts !== undefined ? { workouts: workoutsToArray(serverData[d].workouts) } : {}),
+          ...(rawWorkoutsArr !== undefined
+            ? { workouts: Array.isArray(rawWorkoutsArr) ? rawWorkoutsArr.map(compactWorkout) : rawWorkoutsArr }
+            : {}),
           ...(serverData[d].bioData ? { bioData: compactDayBioData(serverData[d].bioData, d) } : {})
         }
       : serverData[d];

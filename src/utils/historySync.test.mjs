@@ -577,3 +577,180 @@ console.log('historySync OK');
 
   console.log('compactYearHistory OK');
 }
+
+// ---- compactExerciseSnapshot, buildBioDataWirePayload, buildServerCompactionPatch & formatCloudErrorToast ----
+{
+  const {
+    compactExerciseSnapshot,
+    compactWorkout,
+    buildBioDataWirePayload,
+    buildServerCompactionPatch,
+    buildEmergencyYearCompactPatch,
+    isDocSizeLimitError,
+    formatCloudErrorToast,
+    INTRADAY_BIO_LOG_KEYS,
+  } = await import('./historySync.js');
+
+  const DEL = { _methodName: 'deleteField' };
+  const refDate = new Date('2026-11-25T10:00:00Z');
+
+  // 1. compactExerciseSnapshot membuang instructions*, _* search index, dan media katalog, tapi ekstrak exerciseId
+  const bloatedEx = {
+    id: 1787191608519,
+    name: 'Cable Crossover',
+    target: ['Dada Tengah', 'Bahu Dpn'],
+    equipment: 'Cable',
+    type: 'weight',
+    sets: 3,
+    reps: 10,
+    defaultWeight: 20,
+    gifUrl: 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Cable_Crossover/0.jpg',
+    videoUrl: '/exercise-assets/edb-Cable_Crossover.mp4',
+    thumbnailUrl: '/exercise-assets/edb-Cable_Crossover.webp',
+    ytVideo: 'https://youtu.be/abc123',
+    instructions: ['Langkah 1 panjang sekali'],
+    instructions_id: ['Langkah 1 ID panjang sekali'],
+    instructions_en: ['Long English step 1'],
+    _allText: 'cable crossover dada tengah',
+    _nameNorm: 'cable crossover',
+    _searchScore: 14300,
+    rm10Best: 52.3,
+  };
+  const slimEx = compactExerciseSnapshot(bloatedEx);
+  assert.equal(slimEx.name, 'Cable Crossover');
+  assert.equal(slimEx.exerciseId, 'Cable_Crossover', 'exerciseId wajib diekstrak dari gifUrl ExerciseDB');
+  assert.equal('instructions' in slimEx, false);
+  assert.equal('instructions_id' in slimEx, false);
+  assert.equal('instructions_en' in slimEx, false);
+  assert.equal('_allText' in slimEx, false);
+  assert.equal('_searchScore' in slimEx, false);
+  assert.equal('gifUrl' in slimEx, false);
+  assert.equal('videoUrl' in slimEx, false);
+  assert.equal('thumbnailUrl' in slimEx, false);
+  assert.equal('ytVideo' in slimEx, false, 'ytVideo katalog tidak perlu diduplikasi di histori');
+
+  // Latihan custom buatan user tetap mempertahankan ytVideo
+  const customEx = compactExerciseSnapshot({
+    id: 999, name: 'Latihan Customku', type: 'weight', isCustom: true, ytVideo: 'https://youtu.be/custom1',
+    instructions: ['Buang saja'],
+  });
+  assert.equal(customEx.ytVideo, 'https://youtu.be/custom1', 'ytVideo latihan custom wajib dipertahankan');
+  assert.equal('instructions' in customEx, false);
+
+  // 2. buildBioDataWirePayload wajib mengirim deleteField() untuk log intraday tanggal lama
+  const oldWire = buildBioDataWirePayload(
+    { steps: 9500, sleep: 420, sleepLog: [{ time: '01:00', stage: 2 }], heartRateLog: [{ time: '08:00', value: 70 }] },
+    '2026-09-10',
+    DEL,
+    { referenceDate: refDate }
+  );
+  assert.equal(oldWire.steps, 9500);
+  assert.equal(oldWire.sleep, 420);
+  for (const k of INTRADAY_BIO_LOG_KEYS) {
+    assert.equal(oldWire[k], DEL, `tanggal lama wajib kirim deleteField() untuk ${k}`);
+  }
+
+  const recentWire = buildBioDataWirePayload(
+    { steps: 8000, sleepLog: [{ time: '23:00', stage: 1 }] },
+    '2026-11-24',
+    DEL,
+    { referenceDate: refDate }
+  );
+  assert.equal(recentWire.sleepLog.length, 1, 'tanggal baru tetap mempertahankan sleepLog');
+  assert.notEqual(recentWire.heartRateLog, DEL, 'tanggal baru tidak boleh menghapus heartRateLog');
+
+  // 3. buildServerCompactionPatch mendeteksi bloat mentah di Firestore & aman terhadap field Lomeal
+  const rawServerDoc = {
+    '2026-09-10': {
+      bioData: {
+        steps: 9000,
+        nutritionCalories: null, // milik Lomeal, jangan dihapus
+        visceralFat: null,       // milik Logym, boleh dibersihkan
+        sleepLog: [{ time: '01:00', stage: 2 }],
+        heartRateLog: [{ time: '08:00', value: 72 }],
+      },
+      workouts: {
+        w1: {
+          id: 'w1',
+          duration: '45:00',
+          log: { 'ex1-w1': [{ w: 20, r: 10, done: true }] },
+          overriddenExercises: [bloatedEx],
+        },
+      },
+    },
+    '2026-11-24': {
+      bioData: {
+        steps: 7000,
+        sleepLog: [{ time: '23:30', stage: 1 }],
+      },
+      workouts: {
+        w2: {
+          id: 'w2',
+          overriddenExercises: [slimEx],
+        },
+      },
+    },
+  };
+  const { patch, affectedDates, staleBioDates, bloatedWorkoutDates } = buildServerCompactionPatch(
+    rawServerDoc,
+    DEL,
+    { referenceDate: refDate }
+  );
+  assert.deepEqual(affectedDates, ['2026-09-10'], 'Hanya tanggal yang masih bloat di server yang di-patch');
+  assert.deepEqual(staleBioDates, ['2026-09-10']);
+  assert.deepEqual(bloatedWorkoutDates, ['2026-09-10']);
+  assert.equal(patch['2026-09-10'].bioData.sleepLog, DEL);
+  assert.equal(patch['2026-09-10'].bioData.heartRateLog, DEL);
+  assert.equal(patch['2026-09-10'].bioData.visceralFat, DEL);
+  assert.equal('nutritionCalories' in patch['2026-09-10'].bioData, false, 'Field milik Lomeal tidak boleh disentuh');
+  assert.equal('steps' in patch['2026-09-10'].bioData, false, 'Field ringkasan steps tidak perlu ditimpa');
+  assert.equal(patch['2026-09-10'].workouts.w1.overriddenExercises[0].exerciseId, 'Cable_Crossover');
+  assert.equal('instructions_en' in patch['2026-09-10'].workouts.w1.overriddenExercises[0], false);
+  assert.equal('log' in patch['2026-09-10'].workouts.w1, false, 'Patch workout hanya boleh menyentuh array latihan');
+
+  // Dokumen yang sudah rapi tidak memicu patch lagi (anti infinite loop)
+  const cleanServerDoc = {
+    '2026-09-10': {
+      bioData: { steps: 9000 },
+      workouts: { w1: { id: 'w1', overriddenExercises: [slimEx] } },
+    },
+  };
+  const cleanRes = buildServerCompactionPatch(cleanServerDoc, DEL, { referenceDate: refDate });
+  assert.equal(cleanRes.affectedDates.length, 0, 'Server yang sudah bersih harus mengembalikan 0 patch');
+
+  // 4. Emergency patch & deteksi error 1 MiB
+  const realFirestoreErr =
+    "Document 'projects/hexa-life/databases/(default)/documents/logym_users/BO4Z3jCaRsXunLhVGZXkb1IC2Ss1/history_years/2026' cannot be written because its size (1,061,772 bytes) exceeds the maximum allowed size of 1,048,576 bytes.";
+  assert.equal(isDocSizeLimitError(realFirestoreErr), true, 'Harus mengenali error batas 1 MiB Firestore');
+  assert.equal(isDocSizeLimitError('Network offline'), false);
+
+  const emergPatch = buildEmergencyYearCompactPatch(
+    {
+      '2026-09-10': { bioData: { steps: 9000 }, workouts: [{ id: 'w1', overriddenExercises: [bloatedEx] }] },
+      '2026-11-24': { bioData: { steps: 7000 }, workouts: [] },
+    },
+    '2026',
+    DEL,
+    { maxLogAgeDays: 7, referenceDate: refDate }
+  );
+  assert.equal(emergPatch['2026-09-10'].bioData.sleepLog, DEL);
+  assert.equal(emergPatch['2026-09-10'].workouts.w1.overriddenExercises[0].name, 'Cable Crossover');
+  assert.equal('2026-11-24' in emergPatch, false, 'Tanggal baru tanpa workout tidak disentuh patch darurat');
+
+  // 5. formatCloudErrorToast: ringkas, manusiawi, tidak membocorkan path internal / angka byte mentah
+  const sizeToast = formatCloudErrorToast(realFirestoreErr);
+  assert.equal(sizeToast.tone, 'warning');
+  assert.ok(!sizeToast.message.includes('projects/hexa-life'), 'Toast tidak boleh membocorkan path Firestore');
+  assert.ok(!sizeToast.message.includes('1,061,772'), 'Toast tidak boleh menampilkan angka byte mentah');
+  assert.ok(sizeToast.autoDismissMs > 0);
+
+  const netToast = formatCloudErrorToast('Koneksi ke cloud bermasalah: Failed to fetch');
+  assert.equal(netToast.tone, 'warning');
+  assert.ok(!netToast.message.includes('Failed to fetch'));
+
+  const holdToast = formatCloudErrorToast('Server mengirim penghapusan 12 tanggal sekaligus — ditahan');
+  assert.equal(holdToast.autoDismissMs, 0, 'Penahanan hapus massal tidak boleh auto-dismiss');
+
+  assert.equal(compactWorkout({ id: 'w0', overriddenExercises: [slimEx] }).overriddenExercises[0].name, 'Cable Crossover');
+  console.log('compaction, self-heal & toast formatting OK');
+}
