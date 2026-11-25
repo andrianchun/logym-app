@@ -687,15 +687,15 @@ export const formatCloudErrorToast = (rawError) => {
   if (isDocSizeLimitError(raw) || lower.includes('hampir penuh') || lower.includes('mendekati batas')) {
     return {
       title: 'Sinkronisasi tertunda',
-      message: 'Arsip tahun ini lagi dirapikan otomatis. Coba simpan lagi sebentar ya.',
+      message: 'Arsip tahun ini lagi dirapikan otomatis, coba simpan sebentar lagi.',
       tone: 'warning',
-      autoDismissMs: 6000,
+      autoDismissMs: 3000,
     };
   }
   if (lower.includes('penghapusan') && lower.includes('ditahan')) {
     return {
       title: 'Sinkronisasi ditahan sementara',
-      message: 'Ada perubahan besar dari server yang ditahan agar data di HP tetap aman.',
+      message: 'Perubahan besar dari server ditahan agar data di HP tetap aman.',
       tone: 'error',
       autoDismissMs: 0,
     };
@@ -703,17 +703,17 @@ export const formatCloudErrorToast = (rawError) => {
   if (lower.includes('hilang di server') || lower.includes('diunggah ulang')) {
     return {
       title: 'Memulihkan data cloud',
-      message: 'Datamu lagi diunggah ulang dari HP. Biarkan aplikasi terbuka sebentar ya.',
+      message: 'Datamu lagi diunggah ulang dari HP.',
       tone: 'info',
-      autoDismissMs: 6000,
+      autoDismissMs: 3000,
     };
   }
   if (lower.includes('penyimpanan lokal penuh') || lower.includes('quotaexceeded')) {
     return {
       title: 'Memori HP hampir penuh',
-      message: 'Kosongkan sedikit ruang penyimpanan agar sinkronisasi tetap lancar.',
+      message: 'Kosongkan sedikit ruang penyimpanan agar sinkronisasi lancar.',
       tone: 'warning',
-      autoDismissMs: 7000,
+      autoDismissMs: 3000,
     };
   }
   if (
@@ -723,9 +723,9 @@ export const formatCloudErrorToast = (rawError) => {
   ) {
     return {
       title: 'Sesi login perlu diperbarui',
-      message: 'Coba tutup lalu buka ulang aplikasi supaya tersambung kembali.',
+      message: 'Coba tutup lalu buka ulang aplikasi.',
       tone: 'error',
-      autoDismissMs: 7000,
+      autoDismissMs: 3000,
     };
   }
   if (
@@ -738,16 +738,16 @@ export const formatCloudErrorToast = (rawError) => {
   ) {
     return {
       title: 'Koneksi sedang terganggu',
-      message: 'Tenang, data aman di HP dan otomatis tersinkron saat online lagi.',
+      message: 'Data aman di HP dan tersinkron otomatis saat online.',
       tone: 'warning',
-      autoDismissMs: 5000,
+      autoDismissMs: 3000,
     };
   }
   return {
     title: 'Belum tersimpan ke cloud',
-    message: 'Tenang, data tetap aman di HP dan akan dicoba kirim ulang otomatis.',
+    message: 'Data tetap aman di HP dan akan dikirim ulang otomatis.',
     tone: 'error',
-    autoDismissMs: 5000,
+    autoDismissMs: 3000,
   };
 };
 

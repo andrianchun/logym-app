@@ -66,7 +66,7 @@ import { getLocalYMD, resolveProjectedProgramId, isLomealOwned, resolveLoggedExe
 import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory, compactExerciseSnapshot, compactWorkout, buildBioDataWirePayload, buildServerCompactionPatch, buildEmergencyYearCompactPatch, estimateFirestoreBytes, isDocSizeLimitError, formatCloudErrorToast } from './utils/historySync';
 import { useBleManager } from './hooks/useBleManager';
 import { bolehSync, gabungAntrean } from './utils/hcSchedule';
-import { Loader2, Download, X, RotateCcw, CloudOff, AlertCircle } from 'lucide-react';
+import { Loader2, Download, X, RotateCcw } from 'lucide-react';
 
 // Kalau device ini baru aja nulis lokal (dalam LOCAL_WRITE_GUARD_MS terakhir), skip snapshot
 // yang masuk SEKALI SAJA — jangan diretry. Tulisan lokal yang masih pending bakal ke-upload
@@ -5140,43 +5140,37 @@ export default function App() {
     >
       <ConfirmModal confirmModal={confirmModal} setConfirmModal={setConfirmModal} t={t} lang={lang} soundEnabled={soundEnabled} playSoundEffect={playSoundEffect} />
 
-      {(hasParseError || cloudErrorToast) && (() => {
-        const tone = hasParseError ? 'error' : (cloudErrorToast?.tone || 'error');
-        const toneClasses = tone === 'info'
-          ? 'bg-[#0B1528]/95 border-sky-400/35 text-sky-50 shadow-[0_12px_32px_-8px_rgba(56,189,248,0.4)]'
-          : tone === 'warning'
-            ? 'bg-[#22180A]/95 border-amber-400/35 text-amber-50 shadow-[0_12px_32px_-8px_rgba(245,158,11,0.35)]'
-            : 'bg-[#230D14]/95 border-rose-400/35 text-rose-50 shadow-[0_12px_32px_-8px_rgba(244,63,94,0.4)]';
-        const iconColor = tone === 'info'
-          ? 'text-sky-400'
-          : tone === 'warning'
-            ? 'text-amber-400'
-            : 'text-rose-400';
-        const title = hasParseError ? 'Sinkronisasi dijeda sementara' : cloudErrorToast.title;
-        const message = hasParseError
-          ? 'Data server belum terbaca sempurna. Coba tutup lalu buka ulang aplikasi ya.'
-          : cloudErrorToast.message;
-        return (
-          <div className={`fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-sm px-3.5 py-2.5 rounded-2xl border backdrop-blur-xl flex items-center gap-2.5 animate-in slide-in-from-top-3 fade-in duration-200 ${toneClasses}`}>
-            <div className={`shrink-0 ${iconColor}`}>
-              {tone === 'error' ? <CloudOff size={17} /> : <AlertCircle size={17} />}
-            </div>
+      {(hasParseError || cloudErrorToast) && (
+        (!hasParseError && cloudErrorToast?.autoDismissMs > 0) ? (
+          <LogymToast
+            open={true}
+            message={cloudErrorToast.message}
+            variant={cloudErrorToast.tone === 'info' ? 'info' : cloudErrorToast.tone === 'warning' ? 'warning' : 'error'}
+          />
+        ) : (
+          <div className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-md px-4 py-3 rounded-3xl bg-[#2B0B14]/95 border border-rose-400/40 text-rose-50 backdrop-blur-xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-3 fade-in duration-200">
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold leading-tight">{title}</p>
-              <p className="text-xs leading-snug opacity-80 mt-0.5">{message}</p>
+              <p className="text-sm font-bold leading-snug">
+                {hasParseError ? 'Sinkronisasi dijeda sementara' : cloudErrorToast.title}
+              </p>
+              <p className="text-sm leading-snug text-rose-100/85 mt-0.5">
+                {hasParseError
+                  ? 'Data server belum terbaca sempurna. Tutup lalu buka ulang aplikasi ya.'
+                  : cloudErrorToast.message}
+              </p>
             </div>
             {!hasParseError && (
               <button
                 onClick={() => setCloudSaveError(null)}
                 aria-label="Tutup notifikasi"
-                className="shrink-0 p-1 rounded-full opacity-65 hover:opacity-100 hover:bg-white/10 transition-opacity"
+                className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-rose-100/75 hover:text-white hover:bg-white/10 transition-colors"
               >
-                <X size={14} />
+                <X size={18} />
               </button>
             )}
           </div>
-        );
-      })()}
+        )
+      )}
 
       {activeAddModalTarget && (
         <React.Suspense fallback={null}>

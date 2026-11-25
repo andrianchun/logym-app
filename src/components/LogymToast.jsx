@@ -4,6 +4,7 @@ const VARIANT_CLASSES = {
   info: 'bg-[#0B1528]/95 text-white border-sky-400/35 shadow-[0_12px_40px_-8px_rgba(59,130,246,0.55)]',
   accent: 'bg-gradient-to-r from-[#3b82f6] to-[#1d4ed8] text-white border-sky-300/40 shadow-[0_12px_40px_-8px_rgba(59,130,246,0.65)]',
   success: 'bg-[#06281E]/95 text-emerald-50 border-emerald-400/40 shadow-[0_12px_36px_-8px_rgba(16,185,129,0.5)]',
+  warning: 'bg-[#22180A]/95 text-amber-50 border-amber-400/40 shadow-[0_12px_36px_-8px_rgba(245,158,11,0.45)]',
   error: 'bg-[#2B0B14]/95 text-rose-50 border-rose-400/40 shadow-[0_12px_36px_-8px_rgba(244,63,94,0.5)]',
 };
 
