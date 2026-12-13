@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Target, Activity, Calendar, Dumbbell, Clock, ChevronRight, ChevronLeft, Sparkles, X, CheckCircle2, User, Ruler, Smartphone, Heart, Check } from 'lucide-react';
+import { Target, Activity, Calendar, Dumbbell, Clock, ChevronRight, ChevronLeft, X, CheckCircle2, User, Ruler, Smartphone, Heart, Check } from 'lucide-react';
 import { PROGRAM_PLANS } from '../data/programTemplates';
 import { playSoundEffect } from '../utils/audio';
 import { checkOverallAIStatus, buildSystemPrompt, chatWithAI, generateDeterministicProgram } from '../utils/aiAgent';
@@ -603,7 +603,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
           {step > 0 && step < 9 && (
             <button 
               onClick={handleBack} 
-              className={`absolute left-4 sm:left-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full ${t.bgCard} shadow-lg border ${isDark ? 'border-white/10' : 'border-black/10'} hover:opacity-80 transition-all active:scale-95`}
+              className={`absolute left-4 sm:left-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full ${t.bgCard} shadow-lg border ${isDark ? 'border-white/10' : 'border-black/10'} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95`}
             >
               <ChevronLeft size={24} className={t.textMain} />
             </button>
@@ -618,7 +618,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
                   setStep(step + 1);
                 }
               }} 
-              className={`absolute right-4 sm:right-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full shadow-lg border transition-all active:scale-95 ${t.bgCard} ${isDark ? 'border-white/10' : 'border-black/10'} hover:opacity-80`}
+              className={`absolute right-4 sm:right-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full shadow-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${t.bgCard} ${isDark ? 'border-white/10' : 'border-black/10'} hover:opacity-80`}
             >
               {step === 10 ? <Check size={24} className={t.textMain} /> : <ChevronRight size={24} className={t.textMain} />}
             </button>
@@ -669,10 +669,10 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
                   <div>
                       <label className={`text-sm font-bold ${!isDark ? 'text-black' : t.textMain} mb-2 block`}>Jenis Kelamin</label>
                       <div className="grid grid-cols-2 gap-3">
-                          <button onClick={() => setAnswers(prev => ({...prev, gender: 'male'}))} className={`p-4 rounded-xl border-2 font-bold transition-all flex items-center justify-center gap-3 ${answers.gender === 'male' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
+                          <button onClick={() => setAnswers(prev => ({...prev, gender: 'male'}))} className={`p-4 rounded-xl border-2 font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-3 ${answers.gender === 'male' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="14" r="5"></circle><line x1="13.5" y1="10.5" x2="21" y2="3"></line><polyline points="16 3 21 3 21 8"></polyline></svg>
                           </button>
-                          <button onClick={() => setAnswers(prev => ({...prev, gender: 'female'}))} className={`p-4 rounded-xl border-2 font-bold transition-all flex items-center justify-center gap-3 ${answers.gender === 'female' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
+                          <button onClick={() => setAnswers(prev => ({...prev, gender: 'female'}))} className={`p-4 rounded-xl border-2 font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-3 ${answers.gender === 'female' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="5"></circle><line x1="12" y1="15" x2="12" y2="22"></line><line x1="9" y1="19" x2="15" y2="19"></line></svg>
                           </button>
                       </div>
@@ -822,7 +822,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
                                                 return { ...prev, injuries: [...arr, fullCond] };
                                             });
                                         }}
-                                        className={`px-3 py-1.5 rounded-full border text-sm transition-all ${isSelected ? `${t.bgAccent} ${t.borderAccent} text-white` : `${isDark ? 'bg-white/5 border-white/10' : 'bg-black/5 border-black/10'} ${!isDark ? 'text-black/70' : 'text-slate-400'}`}`}>
+                                        className={`px-3 py-1.5 rounded-full border text-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isSelected ? `${t.bgAccent} ${t.borderAccent} text-white` : `${isDark ? 'bg-white/5 border-white/10' : 'bg-black/5 border-black/10'} ${!isDark ? 'text-black/70' : 'text-slate-400'}`}`}>
                                         {cond}
                                     </button>
                                 );
@@ -839,7 +839,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
                         <button
                           key={opt.id}
                           onClick={() => handleNext(steps[idx].key, opt.id)}
-                          className={`w-full text-left p-3 rounded-2xl border-2 backdrop-blur-md transition-all duration-200 active:scale-[0.98] group flex items-center justify-between ${
+                          className={`w-full text-left p-3 rounded-2xl border-2 backdrop-blur-md transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 active:scale-[0.98] group flex items-center justify-between ${
                             isSelected 
                               ? `${t.borderAccent} ${t.bgAccent} text-white shadow-lg` 
                               : isDark ? 'border-transparent bg-white/5 shadow-none' : 'border-white/50 bg-white/60 shadow-sm'
@@ -864,7 +864,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
                           <button
                             key={day.id}
                             onClick={() => toggleDay(day.id)}
-                            className={`px-5 py-3 rounded-2xl font-bold transition-all active:scale-95 border-2 ${
+                            className={`px-5 py-3 rounded-2xl font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 border-2 ${
                               isSelected 
                                 ? `${t.bgAccent} ${t.borderAccent} text-white shadow-lg scale-105` 
                                 : `backdrop-blur-md ${isDark ? 'bg-white/5 border-transparent shadow-none' : 'bg-white/60 border-white/50 shadow-sm'} ${t.textMuted} hover:${t.textMain}`
@@ -904,9 +904,9 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
           {step === 9 && (
             <div className="flex flex-col h-full justify-center items-center text-center animate-in slide-in-from-bottom-8 duration-500 max-w-lg mx-auto w-full">
               <div className="relative">
-                <div className={`absolute inset-0 ${t.bgAccent} blur-xl opacity-30 animate-pulse rounded-full`}></div>
+                
                 <div className={`w-20 h-20 bg-black/5 rounded-full flex items-center justify-center border-4 ${t.borderAccent} border-t-transparent animate-spin`}>
-                  <div className={`w-10 h-10 ${t.bgAccent} rounded-full animate-pulse`}></div>
+                  <div className={`w-10 h-10 ${t.bgAccent} rounded-full`}></div>
                 </div>
               </div>
               <h2 className={`text-2xl font-black ${t.textMain} mt-8 mb-2`}>Menganalisa Jadwal...</h2>
@@ -957,7 +957,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
                       <div key={idx} className={`p-3 rounded-2xl bg-black/40 backdrop-blur-md shadow-sm border border-white/10`}>
                         <div className="flex items-center justify-between mb-1.5 gap-2">
                           <div className="text-left">
-                            <span className="inline-block text-xs font-black text-sky-400 uppercase tracking-wider mb-0.5">{dayLabel}</span>
+                            <span className="inline-block text-xs font-bold text-sky-400 mb-0.5">{dayLabel}</span>
                             <p className="text-sm font-black text-white truncate max-w-[180px] sm:max-w-[240px]">{routine.name.replace(/\s*\([^)]*\)/g, '')}</p>
                           </div>
                           <div className="text-right whitespace-nowrap">
@@ -976,14 +976,14 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
 
               <button
                 onClick={handleAccept}
-                className={`w-full py-4 rounded-2xl ${t.bgAccent} text-white font-black text-lg shadow-lg hover:opacity-90 transition-all active:scale-95`}
+                className={`w-full py-4 rounded-2xl ${t.bgAccent} text-white font-black text-lg shadow-lg hover:opacity-90 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95`}
               >
                 Gunakan Program Ini
               </button>
               
               <button
                 onClick={() => setStep(0)}
-                className={`w-full mt-3 py-3 rounded-2xl ${t.inputBg} ${t.textMuted} hover:${t.textMain} font-bold text-sm transition-all`}
+                className={`w-full mt-3 py-3 rounded-2xl ${t.inputBg} ${t.textMuted} hover:${t.textMain} font-bold text-sm transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
               >
                 Ulangi Kuesioner
               </button>

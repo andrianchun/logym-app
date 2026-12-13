@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Plus, GripVertical, ArrowUp, ArrowDown, Clock, Link as LinkIcon, X, Dumbbell, ChevronRight, ChevronDown, ChevronUp, Copy, Sparkles, FolderOpen, Trash2, CheckCircle2, Calendar, Edit2, ArrowLeftRight, Share2, Check, Brain } from 'lucide-react';
+import { Plus, GripVertical, ArrowUp, ArrowDown, Clock, Link as LinkIcon, X, Dumbbell, ChevronRight, ChevronDown, ChevronUp, Copy, FolderOpen, Trash2, CheckCircle2, Calendar, Edit2, ArrowLeftRight, Share2, Check, Brain } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -73,7 +73,7 @@ const SortableExerciseItem = ({
       {/* Badge menumpuk tepat di garis batas antar kartu */}
       {lanjutanSuperset && (
         <div className="absolute -top-[9px] right-3 z-20 pointer-events-none">
-          <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-widest ${t.bgAccent} text-white shadow-md`}>
+          <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${t.bgAccent} text-white shadow-md`}>
             Superset
           </span>
         </div>
@@ -119,7 +119,7 @@ const SortableExerciseItem = ({
               className="cursor-pointer group/title"
             >
               <p className={`text-sm sm:text-base font-bold ${t.textMain} truncate w-full leading-tight group-hover/title:${t.textAccent} transition-colors`}>{ex.name}</p>
-              <p className={`text-xs font-bold ${t.textMuted} uppercase tracking-wider truncate w-full leading-snug mt-0.5`}>
+              <p className={`text-xs font-bold ${t.textMuted} truncate w-full leading-snug mt-0.5`}>
                 {ex.equipment || 'BODYWEIGHT'} &bull; {formatTarget(ex.target, lang?.id)}
               </p>
             </div>
@@ -128,7 +128,7 @@ const SortableExerciseItem = ({
             <div className="flex items-center gap-2 sm:gap-2.5 mt-0.5">
               <div className="flex items-center gap-1.5">
                 <span className={`text-xs font-bold ${t.textMuted} uppercase`}>Sets</span>
-                <div className={`w-10 sm:w-11 h-7 rounded-lg ${t.inputBg} ${t.textMain} font-bold text-sm focus-within:ring-2 focus-within:${t.ringAccent} transition-all overflow-hidden`}>
+                <div className={`w-10 sm:w-11 h-7 rounded-lg ${t.inputBg} ${t.textMain} font-bold text-sm focus-within:ring-2 focus-within:${t.ringAccent} transition-[color,background-color,border-color,opacity,transform,box-shadow] overflow-hidden`}>
                   <input
                     type="number"
                     min="0"
@@ -148,7 +148,7 @@ const SortableExerciseItem = ({
               {isTime ? (
                 <div className="flex items-center gap-1.5">
                   <span className={`text-xs font-bold ${t.textMuted} uppercase`}>Min</span>
-                  <div className={`w-10 sm:w-11 h-7 rounded-lg ${t.inputBg} ${t.textMain} font-bold text-sm focus-within:ring-2 focus-within:${t.ringAccent} transition-all overflow-hidden`}>
+                  <div className={`w-10 sm:w-11 h-7 rounded-lg ${t.inputBg} ${t.textMain} font-bold text-sm focus-within:ring-2 focus-within:${t.ringAccent} transition-[color,background-color,border-color,opacity,transform,box-shadow] overflow-hidden`}>
                     <input
                       type="number"
                       min="0"
@@ -168,7 +168,7 @@ const SortableExerciseItem = ({
               ) : (
                 <div className="flex items-center gap-1.5">
                   <span className={`text-xs font-bold ${t.textMuted} uppercase`}>Reps</span>
-                  <div className={`w-10 sm:w-11 h-7 rounded-lg ${t.inputBg} ${t.textMain} font-bold text-sm focus-within:ring-2 focus-within:${t.ringAccent} transition-all overflow-hidden`}>
+                  <div className={`w-10 sm:w-11 h-7 rounded-lg ${t.inputBg} ${t.textMain} font-bold text-sm focus-within:ring-2 focus-within:${t.ringAccent} transition-[color,background-color,border-color,opacity,transform,box-shadow] overflow-hidden`}>
                     <input
                       type="number"
                       min="0"
@@ -752,7 +752,7 @@ const ProgramTab = ({
                   key={day}
                   title={dayObj.full}
                   onClick={() => { playSoundEffect('click', soundEnabled); handleToggleAssignedDay(routine.id, day); }}
-                  className={`flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black transition-all duration-150 ${isSelected ? `${t.bgAccent} text-white shadow-md scale-105` : `${t.inputBg} ${t.textMuted} hover:${t.textMain}`}`}
+                  className={`flex-1 py-1.5 rounded-xl text-xs sm:text-sm font-black transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-150 ${isSelected ? `${t.bgAccent} text-white shadow-md scale-105` : `${t.inputBg} ${t.textMuted} hover:${t.textMain}`}`}
                 >
                   {dayObj.short}
                 </button>
@@ -813,11 +813,11 @@ const ProgramTab = ({
         {/* Exercises */}
         <div>
           <div className="flex items-center gap-2 mb-4">
-            <h4 className={`font-bold text-sm ${t.textMain}`}>Latihan ({(routine.exercises || []).length})</h4>
+            <h4 className={`font-bold text-sm ${t.textMain}`}>Daftar Latihan</h4>
           </div>
 
           {(routine.exercises || []).length === 0 ? (
-             <button onClick={() => handleAddExercise(routine.id)} className="w-full py-4 mt-2 mb-2 border-2 border-dashed border-white/10 text-blue-400 hover:text-blue-300 hover:bg-blue-400/5 hover:border-blue-400/20 font-bold rounded-[100px] transition-all active:scale-95 flex items-center justify-center gap-2">
+             <button onClick={() => handleAddExercise(routine.id)} className="w-full py-4 mt-2 mb-2 border-2 border-dashed border-white/10 text-blue-400 hover:text-blue-300 hover:bg-blue-400/5 hover:border-blue-400/20 font-bold rounded-[100px] transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 flex items-center justify-center gap-2">
                  <Plus size={20} /> Latihan
              </button>
           ) : (
@@ -858,7 +858,7 @@ const ProgramTab = ({
 
           {(routine.exercises || []).length > 0 && (
             <div className="flex gap-2 mt-3">
-              <button onClick={() => handleAddExercise(routine.id)} className={`flex-1 py-3 border-2 border-dashed ${t.borderAccentSoft} hover:${t.borderAccent} hover:${t.bgAccentSoft} rounded-full ${t.textAccent} font-bold text-sm flex justify-center items-center transition-all duration-200 active:scale-[0.98]`}>
+              <button onClick={() => handleAddExercise(routine.id)} className={`flex-1 py-3 border-2 border-dashed ${t.borderAccentSoft} hover:${t.borderAccent} hover:${t.bgAccentSoft} rounded-full ${t.textAccent} font-bold text-sm flex justify-center items-center transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 active:scale-[0.98]`}>
                 <Plus size={16} className="mr-1.5" /> Latihan
               </button>
             </div>
@@ -966,8 +966,8 @@ const ProgramTab = ({
                 </div>
                 <div className="flex flex-wrap gap-1.5 items-center mt-1">
                   {activityTargets?.nutritionGoal && activityTargets.nutritionGoal !== 'custom' && group.planGoal && group.planGoal !== 'maintenance' && group.planGoal !== activityTargets.nutritionGoal && (
-                    <div className="flex items-center gap-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wide backdrop-blur-md">
-                      ⚠️ {group.planGoal.replace('_', ' ')}
+                    <div className="flex items-center gap-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg text-xs font-bold backdrop-blur-md">
+                      Beda target: <span className="capitalize">{group.planGoal.replace('_', ' ')}</span>
                     </div>
                   )}
 
@@ -1001,7 +1001,7 @@ const ProgramTab = ({
                               userPhoto: authorUserPhoto
                             });
                           }}
-                          className="px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/30 backdrop-blur-md hover:bg-sky-500/30 hover:scale-105 active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1 shadow-sm"
+                          className="px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/30 backdrop-blur-md hover:bg-sky-500/30 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer inline-flex items-center gap-1 shadow-sm"
                           title={`Lihat profil @${cleanUser.toLowerCase()}`}
                         >
                           @{cleanUser.toLowerCase()}
@@ -1096,7 +1096,7 @@ const ProgramTab = ({
                       }, 100);
                     }
                   }}
-                  className={`flex-1 h-[38px] rounded-full font-black text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ${isActive ? `${t.bgAccent} text-white shadow-lg border border-transparent` : `bg-white/10 hover:bg-white/20 border border-white/20 text-white shadow-sm`}`}
+                  className={`flex-1 h-[38px] rounded-full font-black text-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 flex items-center justify-center gap-2 ${isActive ? `${t.bgAccent} text-white shadow-lg border border-transparent` : `bg-white/10 hover:bg-white/20 border border-white/20 text-white shadow-sm`}`}
                 >
                   {isActive ? 'Aktif' : 'Aktifkan'}
                 </button>
@@ -1150,7 +1150,7 @@ const ProgramTab = ({
                     <button 
                       type="button"
                       onClick={() => handleDeletePlan(editingPlanId, groupedPrograms[editingPlanId].planName)}
-                      className="p-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition-all active:scale-95 flex items-center justify-center shrink-0"
+                      className="p-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 flex items-center justify-center shrink-0"
                       title="Hapus Seluruh Program"
                     >
                       <Trash2 size={20} />
@@ -1206,7 +1206,7 @@ const ProgramTab = ({
                                 </div>
                             </div>
                             
-                            <div className={`grid transition-all duration-300 ease-in-out ${expandedRoutineId === routine.id ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
+                            <div className={`grid transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ease-in-out ${expandedRoutineId === routine.id ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
                                 <div className="overflow-hidden">
                                     {renderRoutineEditor(routine)}
                                 </div>
@@ -1218,7 +1218,7 @@ const ProgramTab = ({
                 {groupedPrograms[editingPlanId].routines.length > 0 && (
                     <button 
                         onClick={() => handleCreateRoutine(editingPlanId, groupedPrograms[editingPlanId].planName)}
-                        className="mt-2 w-full py-4 border-2 border-dashed border-white/10 text-white/50 hover:text-white/80 hover:bg-white/5 hover:border-white/20 font-bold rounded-3xl transition-all active:scale-95 flex items-center justify-center gap-2"
+                        className="mt-2 w-full py-4 border-2 border-dashed border-white/10 text-white/50 hover:text-white/80 hover:bg-white/5 hover:border-white/20 font-bold rounded-3xl transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 flex items-center justify-center gap-2"
                     >
                         <Plus size={20} /> Tambah Rutinitas
                     </button>
@@ -1230,7 +1230,7 @@ const ProgramTab = ({
                         <p className="text-sm font-medium">Belum ada rutinitas di program ini.</p>
                         <button 
                             onClick={() => handleCreateRoutine(editingPlanId, groupedPrograms[editingPlanId].planName)}
-                            className="mt-4 px-6 py-2.5 bg-blue-500 text-white font-bold rounded-full text-sm active:scale-95 transition-all shadow-lg"
+                            className="mt-4 px-6 py-2.5 bg-blue-500 text-white font-bold rounded-full text-sm active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-lg"
                         >
                             + Tambah Rutinitas
                         </button>
@@ -1288,7 +1288,7 @@ const ProgramTab = ({
                                 closeEditAndScrollToPlan(editingPlanId);
                             }
                         }}
-                        className="flex-[2] py-3.5 rounded-2xl font-black bg-blue-500 hover:bg-blue-600 text-white shadow-xl shadow-blue-500/20 transition-all active:scale-95"
+                        className="flex-[2] py-3.5 rounded-2xl font-black bg-blue-500 hover:bg-blue-600 text-white shadow-xl shadow-blue-500/20 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
                     >
                         Simpan Program
                     </button>
@@ -1300,7 +1300,7 @@ const ProgramTab = ({
       <div className={editingPlanId ? 'pointer-events-none' : ''} aria-hidden={!!editingPlanId}>
           {/* AI Generator Banner - REDESIGNED */}
       <div 
-        className={`w-full rounded-[2rem] border-0 shadow-[0_8px_30px_rgb(0,0,0,0.12)] overflow-hidden transition-all flex flex-col relative min-h-[300px] sm:min-h-[360px]`}
+        className={`w-full rounded-[2rem] border-0 shadow-[0_8px_30px_rgb(0,0,0,0.12)] overflow-hidden transition-[color,background-color,border-color,opacity,transform,box-shadow] flex flex-col relative min-h-[300px] sm:min-h-[360px]`}
       >
         {/* --- Background Image Layer --- */}
         <div 
@@ -1327,11 +1327,11 @@ const ProgramTab = ({
           </div>
 
           {/* GLASSMORPHISM BUTTONS OVERLAY */}
-          <div className={`w-full ${isDark ? 'bg-black/10 backdrop-blur-sm border-t border-white/10' : 'bg-white/50 backdrop-blur-sm border-t border-black/10'} p-5 pt-4 sm:p-6 sm:pt-4 transition-all duration-300`}>
+          <div className={`w-full ${isDark ? 'bg-black/10 backdrop-blur-sm border-t border-white/10' : 'bg-white/50 backdrop-blur-sm border-t border-black/10'} p-5 pt-4 sm:p-6 sm:pt-4 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300`}>
             <div className="grid grid-cols-2 gap-3">
               <button 
                 onClick={() => { playSoundEffect('click', soundEnabled); openQuestionnaire(); }}
-                className={`w-full py-3.5 rounded-[14px] font-black ${isDark ? 'text-black bg-white shadow-[0_0_20px_rgba(255,255,255,0.3)]' : 'text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'} active:scale-95 transition-all flex items-center justify-center text-sm`}
+                className={`w-full py-3.5 rounded-[14px] font-black ${isDark ? 'text-black bg-white shadow-[0_0_20px_rgba(255,255,255,0.3)]' : 'text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/25'} active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center text-sm`}
               >
                 Coach Logy
               </button>
@@ -1339,7 +1339,7 @@ const ProgramTab = ({
                 onClick={() => { 
                   handleCreateCustomPlan(); 
                 }}
-                className={`w-full py-3.5 rounded-[14px] font-bold transition-all active:scale-95 flex items-center justify-center text-sm ${isDark ? 'text-white bg-white/10 hover:bg-white/20 border border-white/20 shadow-sm' : 'text-slate-800 bg-black/5 hover:bg-black/10 border border-black/10 shadow-sm'}`}
+                className={`w-full py-3.5 rounded-[14px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 flex items-center justify-center text-sm ${isDark ? 'text-white bg-white/10 hover:bg-white/20 border border-white/20 shadow-sm' : 'text-slate-800 bg-black/5 hover:bg-black/10 border border-black/10 shadow-sm'}`}
               >
                 Program Custom
               </button>

@@ -106,7 +106,7 @@ export default function ImageModal({ images = [], initialIndex = 0, onClose }) {
         data-close-modal="true"
         onClick={handleClose} 
         aria-label="Tutup"
-        className="absolute top-4 right-4 z-30 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white backdrop-blur-md transition-all active:scale-95"
+        className="absolute top-4 right-4 z-30 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white backdrop-blur-md transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
       >
         <X size={20} />
       </button>
@@ -115,7 +115,7 @@ export default function ImageModal({ images = [], initialIndex = 0, onClose }) {
       {images.length > 1 && (
         <div className="absolute bottom-5 left-0 right-0 flex items-center justify-center gap-2 z-20 pointer-events-none">
           {images.map((_, idx) => (
-            <div key={idx} className={`h-2.5 rounded-full transition-all duration-300 shadow-md ${idx === currentIndex ? 'w-8 bg-white' : 'w-2.5 bg-white/50'}`} />
+            <div key={idx} className={`h-2.5 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 shadow-md ${idx === currentIndex ? 'w-8 bg-white' : 'w-2.5 bg-white/50'}`} />
           ))}
         </div>
       )}

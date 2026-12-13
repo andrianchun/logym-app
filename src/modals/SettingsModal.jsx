@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Moon, Sun, Globe, Volume2, VolumeX, Timer, Download, DownloadCloud, Upload, CalendarDays, Bell, BellOff, Clock, Activity, Scale, Ruler, Thermometer, Database, Trash2, Plus, MessageCircle, Brain, HelpCircle, ChevronDown, ShieldAlert, AlertTriangle, RefreshCw } from 'lucide-react';
+import { X, Moon, Sun, Globe, Volume2, VolumeX, Timer, DownloadCloud, CalendarDays, Bell, BellOff, Clock, Activity, Scale, Ruler, Thermometer, Database, Trash2, Plus, MessageCircle, Brain, HelpCircle, ChevronDown, ShieldAlert, AlertTriangle, RefreshCw } from 'lucide-react';
 import SwipeInput from '../components/SwipeInput';
 import { AI_MODELS, PERSONA_PRESETS } from '../utils/aiAgent';
 import { FAQ_ITEMS } from '../utils/faqData';
@@ -17,7 +17,6 @@ export default function SettingsModal({
   reminderEnabled, setReminderEnabled,
   undoStack, redoStack, handleUndo, handleRedo,
   setShowLibManager, setShowHelp,
-  exportData, handleImportFile,
   backupList, isRestoring, onLoadBackups, onRestoreBackup,
   user, handleLogout, handleDeleteAccount,
   setConfirmModal,
@@ -116,16 +115,16 @@ export default function SettingsModal({
         
         <div className="relative z-10 flex items-center justify-between gap-3 mb-2.5">
           <h1 className={`text-xl font-black ${t.textMain} tracking-tight`}>{lang.settings || 'Pengaturan'}</h1>
-          <button onClick={() => setShowSettings(false)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true">
+          <button onClick={() => setShowSettings(false)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">
             <X size={18} className={t.textMain} />
           </button>
         </div>
 
         {/* Integrated Segmented Pill Tabs */}
         <div className={`relative z-10 flex p-1 rounded-2xl ${theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-black/5 border border-black/5'} gap-1 no-swipe`}>
-          <button onClick={() => setActiveTab('preferensi')} className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all ${activeTab === 'preferensi' ? `${t.bgAccent} text-white shadow-sm` : `${t.textMuted} hover:${t.textMain}`}`}>Preferensi</button>
-          <button onClick={() => setActiveTab('faq')} className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all ${activeTab === 'faq' ? `${t.bgAccent} text-white shadow-sm` : `${t.textMuted} hover:${t.textMain}`}`}>FAQ</button>
-          <button onClick={() => setActiveTab('lanjutan')} className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all ${activeTab === 'lanjutan' ? `${t.bgAccent} text-white shadow-sm` : `${t.textMuted} hover:${t.textMain}`}`}>Lanjutan</button>
+          <button onClick={() => setActiveTab('preferensi')} className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTab === 'preferensi' ? `${t.bgAccent} text-white shadow-sm` : `${t.textMuted} hover:${t.textMain}`}`}>Preferensi</button>
+          <button onClick={() => setActiveTab('faq')} className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTab === 'faq' ? `${t.bgAccent} text-white shadow-sm` : `${t.textMuted} hover:${t.textMain}`}`}>FAQ</button>
+          <button onClick={() => setActiveTab('lanjutan')} className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTab === 'lanjutan' ? `${t.bgAccent} text-white shadow-sm` : `${t.textMuted} hover:${t.textMain}`}`}>Lanjutan</button>
         </div>
       </div>
 
@@ -157,10 +156,10 @@ export default function SettingsModal({
                 </div>
                 <div className={`relative flex w-32 p-1 rounded-full ${t.btnBg} shrink-0`}>
                     <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${t.bgAccent} shadow-sm`} style={{ transform: language === 'ID' ? 'translateX(0)' : 'translateX(100%)', left: '4px' }}></div>
-                    <button onClick={() => setLanguage('ID')} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-all duration-300 ${language === 'ID' ? 'opacity-100 scale-110 grayscale-0' : 'opacity-40 grayscale scale-100'}`}>
+                    <button onClick={() => setLanguage('ID')} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${language === 'ID' ? 'opacity-100 scale-110 grayscale-0' : 'opacity-40 grayscale scale-100'}`}>
                         <img src="https://flagcdn.com/w40/id.png" alt="ID" className="w-5 h-5 rounded-full object-cover shadow-sm" />
                     </button>
-                    <button onClick={() => setLanguage('EN')} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-all duration-300 ${language === 'EN' ? 'opacity-100 scale-110 grayscale-0' : 'opacity-40 grayscale scale-100'}`}>
+                    <button onClick={() => setLanguage('EN')} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${language === 'EN' ? 'opacity-100 scale-110 grayscale-0' : 'opacity-40 grayscale scale-100'}`}>
                         <img src="https://flagcdn.com/w40/gb.png" alt="EN" className="w-5 h-5 rounded-full object-cover shadow-sm" />
                     </button>
                 </div>
@@ -194,7 +193,7 @@ export default function SettingsModal({
             </div>
 
             {/* Rutinitas Latihan (Pengingat & Jam) */}
-            <p className={`body-md ${t.textMuted} uppercase tracking-wider pt-2`}>
+            <p className={`body-md ${t.textMuted} pt-2`}>
                 Rutinitas Latihan
             </p>
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-2`}>
@@ -228,7 +227,7 @@ export default function SettingsModal({
             </div>
 
             {/* Separator — Satuan & Unit */}
-            <p id="satuan-unit-settings" className={`body-md ${t.textMuted} uppercase tracking-wider pt-2`}>
+            <p id="satuan-unit-settings" className={`body-md ${t.textMuted} pt-2`}>
                 Satuan & Unit
             </p>
 
@@ -306,7 +305,7 @@ export default function SettingsModal({
         {activeTab === 'faq' && (
           <div className="space-y-4 animate-in fade-in duration-300">
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard}`}>
-                <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-3 flex items-center gap-2`}>
+                <p className={`body-md ${t.textMuted} mb-3 flex items-center gap-2`}>
                     <HelpCircle size={16} /> Pertanyaan Umum
                 </p>
                 <div className="space-y-1">
@@ -345,7 +344,7 @@ export default function SettingsModal({
           <div className="space-y-4 animate-in fade-in duration-300">
             {/* PEMBARUAN APLIKASI */}
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
-              <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+              <p className={`body-md ${t.textMuted} mb-2 flex items-center gap-2`}>
                 <DownloadCloud size={16} /> Pembaruan Aplikasi
               </p>
               <div className="flex items-center justify-between">
@@ -360,16 +359,16 @@ export default function SettingsModal({
                 {otaAvailable && downloadProgress === null ? (
                   <button
                     onClick={onUpdateApp}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${t.bgAccent} text-white shadow-sm active:scale-95`}
+                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${t.bgAccent} text-white shadow-sm active:scale-95`}
                   >
                     Update
                   </button>
                 ) : downloadProgress !== null && downloadProgress !== undefined ? (
-                  <button disabled className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${t.btnBg} ${t.textMuted}`}>
+                  <button disabled className={`px-4 py-1.5 rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${t.btnBg} ${t.textMuted}`}>
                     Mengunduh {downloadProgress}%
                   </button>
                 ) : (
-                  <button disabled className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${t.btnBg} ${t.textMuted} opacity-70`}>
+                  <button disabled className={`px-4 py-1.5 rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${t.btnBg} ${t.textMuted} opacity-70`}>
                     Terbaru
                   </button>
                 )}
@@ -377,7 +376,7 @@ export default function SettingsModal({
               {downloadProgress !== null && downloadProgress !== undefined && (
                 <div className="w-full bg-black/10 dark:bg-white/10 rounded-full h-1.5 overflow-hidden">
                   <div
-                    className={`${t.bgAccent} h-1.5 rounded-full transition-all duration-200 ease-out`}
+                    className={`${t.bgAccent} h-1.5 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ease-out`}
                     style={{ width: `${downloadProgress}%` }}
                   />
                 </div>
@@ -386,7 +385,7 @@ export default function SettingsModal({
 
             {/* KONEKSI DATA KESEHATAN */}
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
-              <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+              <p className={`body-md ${t.textMuted} mb-2 flex items-center gap-2`}>
                 <Activity size={16} /> Health Connect
               </p>
               {/* Judul dan tombol dipisah baris: sebelumnya sebaris, dan teksnya (yang panjang)
@@ -415,7 +414,7 @@ export default function SettingsModal({
                       try { await onToggleHealthConnect(); } finally { setHcConnecting(false); }
                     })();
                   }}
-                  className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all disabled:opacity-50 ${healthConnectEnabled ? `${t.bgAccent} text-white shadow-sm` : `${t.btnBg} ${t.textMuted}`}`}
+                  className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 ${healthConnectEnabled ? `${t.bgAccent} text-white shadow-sm` : `${t.btnBg} ${t.textMuted}`}`}
                 >
                   {hcConnecting ? 'Menghubungkan...' : (healthConnectEnabled ? 'Terhubung' : 'Hubungkan')}
                 </button>
@@ -428,7 +427,7 @@ export default function SettingsModal({
                 <div className={`pt-2.5 mt-1 border-t ${t.border} space-y-2`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                       <span className="text-xs font-bold text-emerald-500">Sinkron Otomatis Aktif</span>
                     </div>
                     <button
@@ -456,7 +455,7 @@ export default function SettingsModal({
 
             {/* API UNTUK AI */}
             <div id="ai-agent-settings" className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
-                <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+                <p className={`body-md ${t.textMuted} mb-2 flex items-center gap-2`}>
                 <Activity size={16} /> API untuk AI
                 </p>
 
@@ -519,22 +518,23 @@ export default function SettingsModal({
 
             {/* KEPRIBADIAN COACH LOGI */}
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
-                <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+                <p className={`body-md ${t.textMuted} mb-2 flex items-center gap-2`}>
                   <MessageCircle size={16} /> Kepribadian Coach Logy
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                     {[
-                        { key: 'santai', emoji: '😄' },
-                        { key: 'galak', emoji: '😠' },
-                        { key: 'serius', emoji: '😐' },
+                        { key: 'santai', label: 'Santai' },
+                        { key: 'galak', label: 'Tegas' },
+                        { key: 'serius', label: 'Serius' },
                     ].map(p => (
                         <button
                             key={p.key}
                             onClick={() => setLogyPersona(p.key)}
                             title={PERSONA_PRESETS[p.key]?.label}
-                            className={`py-3 rounded-xl text-2xl transition-all flex items-center justify-center ${logyPersona === p.key ? `${t.bgAccent} shadow-sm` : t.btnBg}`}
+                            aria-pressed={logyPersona === p.key}
+                            className={`min-h-[44px] py-2.5 rounded-xl body-md transition-colors flex items-center justify-center ${logyPersona === p.key ? `${t.bgAccent} shadow-sm` : `${t.btnBg} ${t.textMain}`}`}
                         >
-                            {p.emoji}
+                            {p.label}
                         </button>
                     ))}
                 </div>
@@ -542,7 +542,7 @@ export default function SettingsModal({
 
             {/* MEMORI COACH LOGI */}
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-2`}>
-                <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+                <p className={`body-md ${t.textMuted} mb-2 flex items-center gap-2`}>
                   <Brain size={16} /> Memori Coach Logy
                 </p>
                 {(!logyMemory || logyMemory.length === 0) ? (
@@ -566,32 +566,22 @@ export default function SettingsModal({
                 )}
             </div>
 
-            {/* FITUR EXPORT / IMPORT JSON */}
+            {/* PULIHKAN DARI BACKUP OTOMATIS DI CLOUD */}
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
-                <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}><Download size={16}/> Backup & Restore Data</p>
-                <div className="flex space-x-3">
-                <button onClick={exportData} className={`flex-1 flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} body-lg border ${t.border} active:scale-95 transition-all`}>
-                    <Download size={16} /> <span>Export</span>
+                <p className={`body-md ${t.textMuted} flex items-center gap-2`}>
+                    <Database size={16} /> Cadangan Cloud Otomatis
+                </p>
+                <p className={`text-sm ${t.textMuted}`}>
+                    Backup otomatis 7 hari terakhir. Memulihkan hanya menambal tanggal/sesi yang hilang.
+                </p>
+                <button
+                    onClick={onLoadBackups}
+                    disabled={isRestoring}
+                    className={`w-full flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} body-lg border ${t.border} active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50`}
+                >
+                    <RefreshCw size={16} className={isRestoring ? 'animate-spin' : ''} />
+                    <span>{isRestoring ? 'Memuat…' : 'Lihat Backup Cloud'}</span>
                 </button>
-                <label className={`flex-1 flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} body-lg cursor-pointer border ${t.border} active:scale-95 transition-all`}>
-                    <Upload size={16} /> <span>Import</span>
-                    <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
-                </label>
-                </div>
-
-                {/* PULIHKAN DARI BACKUP OTOMATIS DI CLOUD */}
-                <div className={`pt-3 border-t ${t.border}`}>
-                    <p className={`text-xs ${t.textMuted} mb-2`}>
-                        Backup otomatis 7 hari terakhir. Memulihkan hanya menambal tanggal/sesi yang hilang.
-                    </p>
-                    <button
-                        onClick={onLoadBackups}
-                        disabled={isRestoring}
-                        className={`w-full flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} body-lg border ${t.border} active:scale-95 transition-all disabled:opacity-50`}
-                    >
-                        <RefreshCw size={16} className={isRestoring ? 'animate-spin' : ''} />
-                        <span>{isRestoring ? 'Memuat…' : 'Lihat Backup Cloud'}</span>
-                    </button>
 
                     {backupList?.length > 0 && (
                         <div className="mt-3 space-y-2 max-h-56 overflow-y-auto">
@@ -611,7 +601,7 @@ export default function SettingsModal({
                                             confirmText: 'Ya, Pulihkan',
                                             onConfirm: () => onRestoreBackup(b),
                                         })}
-                                        className="shrink-0 px-3 py-2 rounded-lg font-bold body-sm bg-emerald-500/15 text-emerald-500 active:scale-95 transition-all"
+                                        className="shrink-0 px-3 py-2 rounded-lg font-bold body-sm bg-emerald-500/15 text-emerald-500 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                                     >
                                         Pulihkan
                                     </button>
@@ -620,12 +610,11 @@ export default function SettingsModal({
                         </div>
                     )}
                 </div>
-            </div>
 
             {/* ZONA ADMIN (Hanya terlihat jika email cocok) */}
             {user?.email === 'untheryan@gmail.com' && (
                 <div className={`p-4 rounded-2xl border border-red-500/30 bg-red-500/10 space-y-3 mt-4 mb-8`}>
-                    <p className={`body-md text-red-500 uppercase tracking-wider mb-2 flex items-center gap-2 font-bold`}><ShieldAlert size={16}/> Superadmin Mode</p>
+                    <p className={`body-md text-red-500 mb-2 flex items-center gap-2 font-bold`}><ShieldAlert size={16}/> Superadmin Mode</p>
                     <button 
                         onClick={() => setShowAdminDashboard(true)} 
                         className={`w-full flex items-center justify-center space-x-2 py-3 rounded-xl font-bold bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20 transition-colors`}
@@ -637,7 +626,7 @@ export default function SettingsModal({
 
             {/* ZONA BERBAHAYA */}
             <div className={`p-4 rounded-2xl border border-rose-500/30 bg-rose-500/5 space-y-3 mt-8`}>
-                <p className={`body-md text-rose-500 font-bold uppercase tracking-wider mb-2 flex items-center gap-2`}>
+                <p className={`body-md text-rose-500 font-bold mb-2 flex items-center gap-2`}>
                    Zona Berbahaya
                 </p>
                 <div className="space-y-2">
@@ -648,7 +637,7 @@ export default function SettingsModal({
                      onClick={() => {
                          setConfirmModal({
                              isOpen: true,
-                             title: '⚠️ Hapus Akun Permanen',
+                             title: 'Hapus Akun Permanen',
                              message: 'Semua data latihan, program, dan riwayatmu akan dihapus selamanya. Tindakan ini tidak bisa dibatalkan.',
                              onConfirm: () => {
                                  setConfirmModal({
@@ -660,7 +649,7 @@ export default function SettingsModal({
                              },
                          });
                       }}
-                     className="w-full py-3 rounded-xl font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20 text-sm shadow-md active:scale-95 transition-all mt-4"
+                     className="w-full py-3 rounded-xl font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20 text-sm shadow-md active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] mt-4"
                    >
                      Hapus Akun Permanen
                    </button>
@@ -671,8 +660,8 @@ export default function SettingsModal({
         
         {/* APP VERSION */}
         <div className="py-6 text-center">
-            <p className={`text-xs font-bold ${t.textMuted} uppercase tracking-widest`}>LOGYM App v1.2.0</p>
-            <p className={`text-xs opacity-40 mt-1 ${t.textMuted}`}>Dibangun dengan ♥️ oleh Andrian Chun &copy; 2026</p>
+            <p className={`text-xs font-bold tabular-nums ${t.textMuted}`}>Logym v{__APP_VERSION__}</p>
+            <p className={`text-xs opacity-40 mt-1 ${t.textMuted}`}>Dibuat oleh Andrian Chun &copy; 2026</p>
         </div>
       </div>
       

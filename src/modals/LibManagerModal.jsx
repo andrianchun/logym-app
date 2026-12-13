@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { centerOnClick } from '../utils/stripCenter';
 // ChevronDown dipakai dua kali di form edit (dropdown Alat & Tipe) tapi tidak pernah diimpor —
 // JSX dengan komponen tak dikenal melempar saat render, jadi form editnya mati total.
 import { X, Search, Edit2, Plus, Filter, Link as LinkIcon, Dumbbell, ChevronDown } from 'lucide-react';
@@ -96,7 +97,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
          
          <div className={`p-4 border-b ${t.border} flex justify-between items-center shrink-0`}>
             <h3 className={`font-black text-lg ${t.textMain}`}>{viewMode === 'list' ? 'Kelola Database Latihan' : (editForm.id ? 'Edit Latihan Master' : 'Tambah Master Baru')}</h3>
-            <button onClick={() => { if(viewMode==='form') setViewMode('list'); else setShowLibManager(false); }} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true"><X size={18} className={t.textMain}/></button>
+            <button onClick={() => { if(viewMode==='form') setViewMode('list'); else setShowLibManager(false); }} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true"><X size={18} className={t.textMain}/></button>
          </div>
          
          {viewMode === 'list' ? (
@@ -114,7 +115,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
                     </select>
                 </div>
                 
-                <div className="no-swipe flex items-center space-x-2 w-full overflow-x-auto hide-scrollbar pb-1">
+                <div onClick={centerOnClick} className="no-swipe flex items-center space-x-2 w-full overflow-x-auto hide-scrollbar pb-1">
                      <div className={`flex items-center body-md ${t.textMuted} whitespace-nowrap pl-1`}><Filter size={14} className="mr-1"/></div>
                      <button onClick={() => setFilterMuscle('All')} className={`px-3 py-1.5 rounded-lg body-md whitespace-nowrap transition-colors border ${filterMuscle === 'All' ? t.bgAccent + ' border-transparent' : t.inputBg + ' ' + t.textMuted + ' border-transparent'}`}>Semua Otot</button>
                      {muscleOptions.map(m => (
@@ -122,7 +123,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
                      ))}
                 </div>
 
-                <div className="no-swipe flex items-center space-x-2 w-full overflow-x-auto hide-scrollbar pb-1">
+                <div onClick={centerOnClick} className="no-swipe flex items-center space-x-2 w-full overflow-x-auto hide-scrollbar pb-1">
                      <div className={`flex items-center body-md ${t.textMuted} whitespace-nowrap pl-1`}><Dumbbell size={14} className="mr-1"/></div>
                      <button onClick={() => setFilterEquip('All')} className={`px-3 py-1.5 rounded-lg body-md whitespace-nowrap transition-colors border ${filterEquip === 'All' ? t.bgAccent + ' border-transparent' : t.inputBg + ' ' + t.textMuted + ' border-transparent'}`}>Semua Alat</button>
                      {equipmentOptions.map(eq => (
@@ -146,18 +147,18 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
                 ))}
                 {filteredLib.length === 0 && <div className="text-center py-6 font-bold text-slate-500">Tidak ada latihan yang cocok.</div>}
                 <div className="mt-4 px-2 pb-6">
-                    <button onClick={() => openForm()} className={`w-full py-4 border-2 border-dashed ${t.border} hover:${t.borderAccentSoft} rounded-2xl ${t.textAccent} font-bold flex justify-center items-center hover:${t.bgAccentSoft} transition-all`}><Plus size={18} className="mr-2"/> Tambah Master Latihan</button>
+                    <button onClick={() => openForm()} className={`w-full py-4 border-2 border-dashed ${t.border} hover:${t.borderAccentSoft} rounded-2xl ${t.textAccent} font-bold flex justify-center items-center hover:${t.bgAccentSoft} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}><Plus size={18} className="mr-2"/> Tambah Master Latihan</button>
                 </div>
              </div>
            </>
          ) : (
            <div className="p-6 space-y-6 flex-1 overflow-y-auto hide-scrollbar">
               <div>
-                  <label className={`block caption font-black ${t.textMuted} mb-2 uppercase tracking-wider`}>Nama Latihan</label>
+                  <label className={`block caption font-bold ${t.textMuted} mb-2`}>Nama Latihan</label>
                   <input type="text" value={editForm.name} onChange={(e) => setEditForm({...editForm, name: e.target.value})} className={`w-full ${t.inputBg} ${t.textMain} px-4 py-4 rounded-xl outline-none focus:ring-2 focus:${t.ringAccent} font-bold`} />
               </div>
               <div>
-                  <label className={`block caption font-black ${t.textMuted} mb-2 uppercase tracking-wider`}>Target Otot</label>
+                  <label className={`block caption font-bold ${t.textMuted} mb-2`}>Target Otot</label>
                   <div className="flex flex-wrap gap-2">
                       {muscleOptions.map(opt => (
                           <button key={opt} onClick={() => { setEditForm(prev => ({ ...prev, target: prev.target.includes(opt) ? prev.target.filter(t => t !== opt) : [...prev.target, opt] })) }} className={`px-3 py-1.5 rounded-full caption font-bold border transition-colors ${editForm.target.includes(opt) ? t.bgAccent + ' border-transparent' : t.inputBg + ' ' + t.textMuted + ' border-transparent'}`}>{opt}</button>
@@ -166,7 +167,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
               </div>
               <div className="space-y-4" ref={dropdownRef}>
                   <div className="relative">
-                      <label className={`block caption font-black ${t.textMuted} mb-2 uppercase tracking-wider`}>Equipment</label>
+                      <label className={`block caption font-bold ${t.textMuted} mb-2`}>Equipment</label>
                       <button 
                           onClick={(e) => { e.preventDefault(); setOpenDropdown(openDropdown === 'equipment' ? null : 'equipment'); }}
                           className={`relative z-[60] w-full body-lg font-bold p-4 rounded-xl flex items-center justify-between space-x-2 ${t.inputBg} ${t.textMain} border border-transparent focus:ring-2 focus:${t.ringAccent} transition-colors`}
@@ -194,7 +195,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
                   </div>
                   <div className="flex space-x-3 mt-2">
                       <div className="relative w-full">
-                          <label className={`block caption font-black ${t.textMuted} mb-2 uppercase tracking-wider`}>Tipe Latihan</label>
+                          <label className={`block caption font-bold ${t.textMuted} mb-2`}>Tipe Latihan</label>
                           <button 
                               onClick={(e) => { e.preventDefault(); setOpenDropdown(openDropdown === 'type' ? null : 'type'); }}
                               className={`relative z-[60] w-full body-lg font-bold p-4 rounded-xl flex items-center justify-between space-x-2 ${t.inputBg} ${t.textMain} border border-transparent focus:ring-2 focus:${t.ringAccent} transition-colors`}
@@ -225,7 +226,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
                           )}
                       </div>
                       <div className="w-24">
-                          <label className={`block caption font-black ${t.textMuted} mb-2 uppercase tracking-wider text-center`}>Beban (kg)</label>
+                          <label className={`block caption font-bold ${t.textMuted} mb-2 text-center`}>Beban (kg)</label>
                           <input 
                              type="number" 
                              value={editForm.defaultWeight === 0 ? '' : editForm.defaultWeight} 
@@ -243,7 +244,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
                   </div>
               </div>
                 <div>
-                    <label className={`block caption font-black ${t.textMuted} mb-2 uppercase tracking-wider`}>Link Video</label>
+                    <label className={`block caption font-bold ${t.textMuted} mb-2`}>Link Video</label>
                     <input type="text" value={editForm.ytVideo} onChange={(e) => setEditForm({...editForm, ytVideo: e.target.value})} className={`w-full ${t.inputBg} ${t.textMain} px-4 py-4 rounded-xl outline-none focus:ring-2 focus:${t.ringAccent} body-lg`} />
                 </div>
               <div className="flex space-x-4 mt-8 pt-4 border-t border-dashed border-slate-500/30">

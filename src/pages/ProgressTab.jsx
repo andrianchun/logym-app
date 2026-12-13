@@ -728,9 +728,12 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
   useEffect(() => {
     if (activePrModal) {
       const origOverflow = document.body.style.overflow;
+      const origHtmlOverflow = document.documentElement.style.overflow;
       document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
       return () => {
         document.body.style.overflow = origOverflow;
+        document.documentElement.style.overflow = origHtmlOverflow;
       };
     }
   }, [activePrModal]);
@@ -758,9 +761,9 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
             {/* BIG 3 CARD */}
             <button
               onClick={() => { playSoundEffect('click', soundEnabled); setActivePrModal('big3'); }}
-              className="p-3 rounded-2xl flex flex-col justify-center text-left transition-all active:scale-95 bg-black/40 dark:bg-black/45 backdrop-blur-md shadow-sm"
+              className="p-3 rounded-2xl flex flex-col justify-center text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 bg-black/40 dark:bg-black/45 backdrop-blur-md shadow-sm"
             >
-              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Big 3</span>
+              <span className="text-xs font-bold text-slate-300">Big 3</span>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-lg font-black text-white">
                   {prData.big3.total > 0 ? prData.big3.total : '-'}
@@ -772,9 +775,9 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
             {/* MAX SESI CARD */}
             <button
               onClick={() => { playSoundEffect('click', soundEnabled); setActivePrModal('volume'); }}
-              className="p-3 rounded-2xl flex flex-col justify-center text-left transition-all active:scale-95 bg-black/40 dark:bg-black/45 backdrop-blur-md shadow-sm"
+              className="p-3 rounded-2xl flex flex-col justify-center text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 bg-black/40 dark:bg-black/45 backdrop-blur-md shadow-sm"
             >
-              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Max Sesi</span>
+              <span className="text-xs font-bold text-slate-300">Max Sesi</span>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-lg font-black text-white">
                   {prData.maxSessionVolume.volumeKg >= 1000 
@@ -792,9 +795,9 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
             {/* KONSISTENSI CARD */}
             <button
               onClick={() => { playSoundEffect('click', soundEnabled); setActivePrModal('streak'); }}
-              className="p-3 rounded-2xl flex flex-col justify-center text-left transition-all active:scale-95 bg-black/40 dark:bg-black/45 backdrop-blur-md shadow-sm"
+              className="p-3 rounded-2xl flex flex-col justify-center text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 bg-black/40 dark:bg-black/45 backdrop-blur-md shadow-sm"
             >
-              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Konsistensi</span>
+              <span className="text-xs font-bold text-slate-300">Konsistensi</span>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-lg font-black text-white">
                   {prData.longestWeeklyStreak > 0 ? prData.longestWeeklyStreak : '-'}
@@ -828,7 +831,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
               {activePrModal === 'big3' && (
                 <div className="space-y-3">
                   <div className="p-4 rounded-2xl bg-blue-500/10 backdrop-blur-md border border-blue-400/25 flex items-baseline justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Total Big 3</span>
+                    <span className="text-xs font-bold text-blue-400">Total Big 3</span>
                     <span className="text-3xl font-black text-blue-400">{prData.big3.total} kg</span>
                   </div>
 
@@ -1041,7 +1044,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                  {allDisplayItems.filter(item => effectiveActiveLines.includes(item)).map((item, idx) => (
                      <div key={item} className="flex items-center space-x-1.5">
                          <div className="w-2.5 h-2.5 rounded-[3px]" style={{ backgroundColor: chartColors[allDisplayItems.indexOf(item) % chartColors.length] }}></div>
-                         <span className="text-xs font-bold text-white/70 uppercase tracking-widest">{chartType === 'muscle' ? formatTarget(item, lang?.id) : item}</span>
+                         <span className="text-xs font-bold text-white/70">{chartType === 'muscle' ? formatTarget(item, lang?.id) : item}</span>
                      </div>
                  ))}
              </div>
@@ -1076,7 +1079,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                       onMouseLeave={endPillPress}
                       onClick={() => handlePillClick(item)}
                       onContextMenu={(e) => e.preventDefault()}
-                      className="px-3 py-1.5 rounded-full caption font-black transition-all border active:scale-95 whitespace-nowrap snap-start flex items-center justify-center h-8 select-none"
+                      className="px-3 py-1.5 rounded-full caption font-black transition-[color,background-color,border-color,opacity,transform,box-shadow] border active:scale-95 whitespace-nowrap snap-start flex items-center justify-center h-8 select-none"
                       style={{ backgroundColor: isActive ? chartColors[idx % chartColors.length] : 'transparent', borderColor: chartColors[idx % chartColors.length], color: isActive ? '#fff' : chartColors[idx % chartColors.length], opacity: isActive ? 1 : 0.5 }}
                     >
                       {chartType === 'muscle' ? formatTarget(item, lang?.id) : item}

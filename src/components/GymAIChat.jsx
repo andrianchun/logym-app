@@ -834,7 +834,7 @@ export default function GymAIChat({
                         <div>
                             <h3 className="font-bold text-white leading-tight">Coach Logy</h3>
                             <div className="flex items-center gap-1 mt-1">
-                                <span className={`w-1.5 h-1.5 rounded-full animate-pulse bg-emerald-500`}></span>
+                                <span className={`w-2 h-2 rounded-full bg-emerald-500`}></span>
                                 <span className="text-sky-400 text-xs font-semibold">Online</span>
                             </div>
                         </div>
@@ -853,7 +853,7 @@ export default function GymAIChat({
                                 style={{ backgroundImage: 'url(/bg-program.webp)', backgroundSize: '450%', backgroundPosition: '52% 7%' }}
                             />
                             <div>
-                                <p className="text-white font-bold">Tanya Apapun!</p>
+                                <p className="text-white font-bold">Tanya Coach Logy</p>
                                 <p className="text-xs text-slate-400 max-w-[280px] mx-auto mt-1">Saya bisa menganalisa riwayat latihanmu dan membuat program khusus.</p>
                                 <p className="text-xs text-slate-500 mt-3 font-medium">Atau pilih FAQ instan berikut:</p>
                             </div>

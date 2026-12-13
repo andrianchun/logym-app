@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react';
+import { centerOnClick } from '../utils/stripCenter';
 import { Search, Filter, Edit2, Plus, Dumbbell, Loader2, RefreshCw, Link as LinkIcon, X, Check, AlertCircle, ChevronDown, Database, Globe, Heart } from 'lucide-react';
 import { formatTarget, normalizeMuscleKey, muscleOptions, equipmentOptions, getVideoId, levelOptions, filterByGymEquipment, exerciseAliasMap, cleanExerciseNameForMatching, canonicalizeExercise } from '../data/constants';
 import EquipmentIcon from '../components/EquipmentIcon';
@@ -82,9 +83,12 @@ const ExerciseForm = ({ t, lang, formData, setFormData, originalData, onSave, on
 
   React.useEffect(() => {
     const origOverflow = document.body.style.overflow;
+    const origHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = origOverflow;
+      document.documentElement.style.overflow = origHtmlOverflow;
     };
   }, []);
 
@@ -126,7 +130,7 @@ const ExerciseForm = ({ t, lang, formData, setFormData, originalData, onSave, on
           value={formData.name}
           onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
           placeholder="Contoh: Bench Press"
-          className={`w-full px-3 py-3 rounded-xl ${t.inputBg} ${t.textMain} body-lg outline-none focus:ring-2 ${t.ringAccent} transition-all placeholder:opacity-30 dark:placeholder:opacity-40`}
+          className={`w-full px-3 py-3 rounded-xl ${t.inputBg} ${t.textMain} body-lg outline-none focus:ring-2 ${t.ringAccent} transition-[color,background-color,border-color,opacity,transform,box-shadow] placeholder:opacity-30 dark:placeholder:opacity-40`}
         />
       </div>
 
@@ -137,12 +141,12 @@ const ExerciseForm = ({ t, lang, formData, setFormData, originalData, onSave, on
           className="relative -mx-6"
           style={{ WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 32px), transparent 100%)', maskImage: 'linear-gradient(to right, black calc(100% - 32px), transparent 100%)' }}
         >
-          <div className="no-swipe flex flex-col flex-wrap content-start gap-2 overflow-x-auto hide-scrollbar h-[96px] pb-2 px-6">
+          <div onClick={centerOnClick} className="no-swipe flex flex-col flex-wrap content-start gap-2 overflow-x-auto hide-scrollbar h-[96px] pb-2 px-6">
             {muscleOptions.map(m => (
               <button
                 key={m}
                 onClick={() => toggleMuscle(m)}
-                className={`whitespace-nowrap px-4 py-2 rounded-xl body-md transition-all ${
+                className={`whitespace-nowrap px-4 py-2 rounded-xl body-md transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                   formData.target.includes(m) ? `${t.bgAccent} text-white font-bold` : `border border-dashed ${t.border} ${t.textMuted} hover:bg-white/5`
                 }`}
               >
@@ -322,14 +326,14 @@ const ExerciseForm = ({ t, lang, formData, setFormData, originalData, onSave, on
         <button 
           data-close-modal="true"
           onClick={onCancel}
-          className={`flex-1 flex items-center justify-center py-4 rounded-xl body-lg font-black transition-all bg-black/5 dark:bg-white/5 border ${t.border} ${t.textMain} hover:bg-black/10 dark:hover:bg-white/10 active:scale-95`}
+          className={`flex-1 flex items-center justify-center py-4 rounded-xl body-lg font-black transition-[color,background-color,border-color,opacity,transform,box-shadow] bg-black/5 dark:bg-white/5 border ${t.border} ${t.textMain} hover:bg-black/10 dark:hover:bg-white/10 active:scale-95`}
         >
           <span className="whitespace-nowrap leading-none">{lang?.cancel || 'Batal'}</span>
         </button>
         <button 
           onClick={(e) => { e.preventDefault(); onSave(); }}
           disabled={!canSave}
-          className={`flex-[1.5] flex items-center justify-center py-4 rounded-xl text-white body-lg font-black transition-all ${
+          className={`flex-[1.5] flex items-center justify-center py-4 rounded-xl text-white body-lg font-black transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
             canSave ? `${t.bgAccent} shadow-lg hover:opacity-90 active:scale-95` : 'bg-slate-600/50 text-white/50 cursor-not-allowed'
           }`}
         >
@@ -831,7 +835,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
                       className={`px-4 py-3 cursor-pointer flex items-center justify-between hover:${t.bgAccentSoft} transition-colors ${activeGymId === g.id ? `${t.bgAccentSoft}` : ''}`}
                     >
                       <span className={`font-semibold ${activeGymId === g.id ? t.textAccent : t.text}`}>{g.name}</span>
-                      <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border transition-all ${activeGymId === g.id ? `${t.bgAccent} border-transparent` : 'border-slate-500/30'}`}>
+                      <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeGymId === g.id ? `${t.bgAccent} border-transparent` : 'border-slate-500/30'}`}>
                         {activeGymId === g.id && <Check size={10} className="text-white" strokeWidth={2.5} />}
                       </div>
                     </div>
@@ -901,7 +905,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
             
             <button
               onClick={() => { setShowFavoritesOnly(!showFavoritesOnly); playSoundEffect('click', soundEnabled); }}
-              className={`shrink-0 p-3 rounded-xl transition-all ${
+              className={`shrink-0 p-3 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                 showFavoritesOnly
                   ? `bg-rose-500 text-white shadow-sm`
                   : `${t.inputBg} ${t.textMuted}`
@@ -913,7 +917,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
 
             <button
               onClick={() => { setShowFilters(!showFilters); playSoundEffect('click', soundEnabled); }}
-              className={`shrink-0 p-3 rounded-xl transition-all ${
+              className={`shrink-0 p-3 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                 showFilters || muscleFilter.length > 0 || equipFilter.length > 0 || levelFilter.length > 0
                   ? `${t.bgAccent} text-white shadow-sm`
                   : `${t.inputBg} ${t.textMuted}`
@@ -956,7 +960,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
               {/* Baris 4: Sort + Reset */}
               <div className={`flex items-center justify-between gap-2 w-full pt-1.5 border-t ${t.border}`}>
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs font-black uppercase tracking-wider ${t.textMuted}`}>Urutkan</span>
+                  <span className={`text-xs font-bold ${t.textMuted}`}>Urutkan</span>
                   <div className="relative">
                     <select 
                       value={sortOrder}
@@ -1046,7 +1050,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
               <button
                 type="button"
                 onClick={() => setDisplayCount(prev => prev + 40)}
-                className={`px-6 py-3 rounded-full font-black text-xs uppercase tracking-wider ${t.bgCard} border ${t.border} ${t.textMain} shadow-sm active:scale-95 transition-all`}
+                className={`px-6 py-3 rounded-full font-bold text-xs ${t.bgCard} border ${t.border} ${t.textMain} shadow-sm active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
               >
                 Tampilkan Lebih Banyak (+{filteredList.length - displayCount} lagi)
               </button>
@@ -1058,7 +1062,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
             <>
               <button
                 onClick={handleStartAdd}
-                className={`w-full py-4 border-2 border-dashed ${t.borderAccentSoft} rounded-xl font-black body-lg ${t.textAccent} hover:${t.bgAccentSoft} active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 mt-2`}
+                className={`w-full py-4 border-2 border-dashed ${t.borderAccentSoft} rounded-xl font-black body-lg ${t.textAccent} hover:${t.bgAccentSoft} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 mt-2`}
               >
                 <Plus size={16} /> Tambah Latihan Custom
               </button>
@@ -1067,7 +1071,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
               <div className="pt-8 pb-4">
                  <div className="flex items-center gap-3 mb-4">
                     <div className={`flex-1 h-px bg-black/10 dark:bg-white/10`}></div>
-                    <div className={`text-xs font-black uppercase tracking-widest ${t.textMuted} opacity-50`}>PENGATURAN TAMBAHAN</div>
+                    <div className={`text-xs font-bold ${t.textMuted} opacity-50`}>PENGATURAN TAMBAHAN</div>
                     <div className={`flex-1 h-px bg-black/10 dark:bg-white/10`}></div>
                  </div>
 
@@ -1077,7 +1081,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
                      playSoundEffect('click', soundEnabled);
                      setShowGeneralVideosModal(true);
                    }}
-                   className={`w-full p-4 sm:p-5 rounded-2xl border ${t.border} ${t.bgCard} hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] transition-all text-left shadow-sm`}
+                   className={`w-full p-4 sm:p-5 rounded-2xl border ${t.border} ${t.bgCard} hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] transition-[color,background-color,border-color,opacity,transform,box-shadow] text-left shadow-sm`}
                  >
                    <h3 className={`body-lg font-black ${t.textMain}`}>Video Instruksi Umum</h3>
                    <p className={`text-xs ${t.textMuted} mt-0.5`}>

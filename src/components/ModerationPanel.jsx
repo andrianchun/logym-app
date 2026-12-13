@@ -178,7 +178,7 @@ export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, 
             ) : (
               reports.map(report => (
                 <div key={report.id} className="mb-4 bg-white/5 border border-white/10 p-4 rounded-2xl relative">
-                  <div className="flex items-center gap-2 mb-2 text-rose-400 font-bold text-xs uppercase tracking-wider">
+                  <div className="flex items-center gap-2 mb-2 text-rose-400 font-bold text-xs">
                     {report.type === 'post' ? <FileText size={14}/> : <User size={14}/>}
                     Pelanggaran {report.type === 'post' ? 'Postingan' : 'Pengguna'}
                   </div>

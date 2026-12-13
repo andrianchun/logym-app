@@ -271,7 +271,7 @@ export default function SharedProfileView({
           {/* Share Button */}
           <button 
             onClick={handleShareProfile} 
-            className="w-14 h-14 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/40 hover:bg-blue-600 transition-all active:scale-95"
+            className="w-14 h-14 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/40 hover:bg-blue-600 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
           >
             <Share2 size={24} />
           </button>
@@ -281,7 +281,7 @@ export default function SharedProfileView({
             <div className="relative group">
               <button 
                 onClick={() => onEditPersonalClick && onEditPersonalClick()}
-                className="w-14 h-14 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/40 hover:bg-blue-600 transition-all active:scale-95"
+                className="w-14 h-14 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/40 hover:bg-blue-600 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
               >
                 <Edit2 size={24} />
               </button>
@@ -293,7 +293,7 @@ export default function SharedProfileView({
             <button 
               onClick={handleFollow}
               disabled={isLoadingFollow}
-              className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-95 ${
+              className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${
                 isFollowingUser 
                   ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 shadow-slate-800/40 dark:shadow-white/40' 
                   : 'bg-blue-500 text-white shadow-blue-500/40 hover:bg-blue-600'
@@ -316,7 +316,7 @@ export default function SharedProfileView({
                   posts.length
                 )}
               </span>
-              <span className={`text-xs font-bold mt-0.5 uppercase tracking-wider ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Postingan</span>
+              <span className={`text-xs font-bold mt-0.5 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Postingan</span>
             </div>
             <div className="flex flex-col items-center flex-1">
               <UserCheck size={22} className={`mb-2 ${isDark ? 'text-white/70' : 'text-slate-700'}`} />
@@ -327,7 +327,7 @@ export default function SharedProfileView({
                   followerCount
                 )}
               </span>
-              <span className={`text-xs font-bold mt-0.5 uppercase tracking-wider ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Pengikut</span>
+              <span className={`text-xs font-bold mt-0.5 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Pengikut</span>
             </div>
             <div className="flex flex-col items-center flex-1">
               <UserPlus size={22} className={`mb-2 ${isDark ? 'text-white/70' : 'text-slate-700'}`} />
@@ -338,7 +338,7 @@ export default function SharedProfileView({
                   followingCount
                 )}
               </span>
-              <span className={`text-xs font-bold mt-0.5 uppercase tracking-wider ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Mengikuti</span>
+              <span className={`text-xs font-bold mt-0.5 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Mengikuti</span>
             </div>
           </div>
         </div>
@@ -347,7 +347,7 @@ export default function SharedProfileView({
         {prData && (
           <div className="px-6 mb-8 mt-2">
             <div className="flex items-center justify-between mb-3">
-              <h3 className={`text-xs font-black tracking-widest uppercase ${isDark ? 'text-white/60' : 'text-slate-500'}`}>
+              <h3 className={`text-xs font-bold ${isDark ? 'text-white/60' : 'text-slate-500'}`}>
                 Rekor Latihan
               </h3>
               {prData.totalWorkouts > 0 && (
@@ -361,11 +361,11 @@ export default function SharedProfileView({
               {/* BIG 3 TOTAL */}
               <button
                 onClick={() => setActivePrModal('big3')}
-                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-all active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-blue-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-blue-500/40'}`}
+                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-blue-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-blue-500/40'}`}
               >
                 <div className="w-full">
                   <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs font-black uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
+                    <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
                       Big 3 Total
                     </span>
                   </div>
@@ -384,11 +384,11 @@ export default function SharedProfileView({
               {/* MAX SESI TONASE */}
               <button
                 onClick={() => setActivePrModal('volume')}
-                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-all active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-amber-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-amber-500/40'}`}
+                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-amber-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-amber-500/40'}`}
               >
                 <div className="w-full">
                   <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs font-black uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
+                    <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
                       Max Tonase Sesi
                     </span>
                   </div>
@@ -413,11 +413,11 @@ export default function SharedProfileView({
               {/* KONSISTENSI TERBAIK */}
               <button
                 onClick={() => setActivePrModal('streak')}
-                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-all active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-emerald-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-emerald-500/40'}`}
+                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-emerald-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-emerald-500/40'}`}
               >
                 <div className="w-full">
                   <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs font-black uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
+                    <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
                       Konsistensi Terbaik
                     </span>
                   </div>
@@ -436,11 +436,11 @@ export default function SharedProfileView({
               {/* TOTAL TONASE */}
               <button
                 onClick={() => setActivePrModal('lifetime')}
-                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-all active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-violet-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-violet-500/40'}`}
+                className={`p-4 rounded-2xl flex flex-col justify-between text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${isDark ? 'bg-white/5 border border-white/10 hover:border-violet-500/40' : 'bg-slate-50 border border-slate-200/80 hover:border-violet-500/40'}`}
               >
                 <div className="w-full">
                   <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs font-black uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
+                    <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
                       Total Tonase
                     </span>
                   </div>
@@ -489,7 +489,7 @@ export default function SharedProfileView({
               {activePrModal === 'big3' && prData && (
                 <div className="space-y-3">
                   <div className="p-4 rounded-2xl bg-blue-500/10 backdrop-blur-md border border-blue-400/25 flex items-baseline justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Total Big 3</span>
+                    <span className="text-xs font-bold text-blue-400">Total Big 3</span>
                     <span className="text-3xl font-black text-blue-400">{prData.big3.total} kg</span>
                   </div>
 
@@ -635,7 +635,7 @@ export default function SharedProfileView({
               {ACHIEVEMENTS.length > 6 && (
                 <button 
                   onClick={() => setShowAllBadges(!showAllBadges)} 
-                  className={`text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-full ${isDark ? 'bg-white/10 text-white/70 hover:text-white' : 'bg-slate-200 text-slate-600 hover:text-slate-900'} transition-all`}
+                  className={`text-xs font-bold px-3 py-1.5 rounded-full ${isDark ? 'bg-white/10 text-white/70 hover:text-white' : 'bg-slate-200 text-slate-600 hover:text-slate-900'} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
                 >
                   {showAllBadges ? 'Sembunyikan' : 'Lihat Semua'}
                 </button>
@@ -771,7 +771,7 @@ export default function SharedProfileView({
                       
                       {post.type === 'workout_log' && post.totalVolume > 0 && (
                         <div className={`text-xs font-bold mt-2 flex items-center gap-1 w-fit px-2 py-0.5 rounded-md ${isDark ? 'bg-white/5 text-white/60' : 'bg-black/5 text-slate-500'}`}>
-                          🔥 {post.totalVolume} kg volume
+                          Volume {post.totalVolume} kg
                         </div>
                       )}
 
@@ -840,14 +840,14 @@ export default function SharedProfileView({
                   <div className={`w-full h-2.5 rounded-full ${isDark ? 'bg-white/10' : 'bg-black/10'} overflow-hidden`}>
                     <div className="h-full bg-blue-500 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, Math.max(0, ((selectedBadgeInfo.progress || 0) / selectedBadgeInfo.target) * 100))}%` }} />
                   </div>
-                  <div className={`text-xs font-black text-center mt-3 uppercase tracking-widest ${isDark ? 'text-white/50' : 'text-slate-500'}`}>
+                  <div className={`text-xs font-bold text-center mt-3 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>
                     Progress: {selectedBadgeInfo.progress || 0} / {selectedBadgeInfo.target} {selectedBadgeInfo.metric}
                   </div>
                 </div>
               )}
 
               <div className="flex gap-3 w-full">
-                 <button data-close-modal="true" onClick={() => setSelectedBadgeInfo(null)} className={`flex-1 py-3.5 rounded-2xl font-black text-sm transition-all active:scale-95 ${isDark ? 'bg-white/10 text-white hover:bg-white/15' : 'bg-slate-100 text-slate-900 hover:bg-slate-200'}`}>
+                 <button data-close-modal="true" onClick={() => setSelectedBadgeInfo(null)} className={`flex-1 py-3.5 rounded-2xl font-black text-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${isDark ? 'bg-white/10 text-white hover:bg-white/15' : 'bg-slate-100 text-slate-900 hover:bg-slate-200'}`}>
                    Tutup
                  </button>
                  
@@ -861,14 +861,14 @@ export default function SharedProfileView({
                       } catch (err) {
                         await showAlert('Gagal membagikan ke Feed.', { type: 'error' });
                       }
-                   }} className="flex-1 py-3.5 rounded-2xl font-black text-sm bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-all flex items-center justify-center gap-2">
+                   }} className="flex-1 py-3.5 rounded-2xl font-black text-sm bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2">
                       <Share2 size={18} /> Bagikan
                    </button>
                  ) : selectedBadgeInfo.ach.action && (
                    <button onClick={() => {
                       if (onBadgeActionClick) onBadgeActionClick(selectedBadgeInfo.ach.action.tab);
                       setSelectedBadgeInfo(null);
-                   }} className="flex-[1.5] py-3.5 rounded-2xl font-black text-sm bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-all flex items-center justify-center gap-2">
+                   }} className="flex-[1.5] py-3.5 rounded-2xl font-black text-sm bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2">
                       {selectedBadgeInfo.ach.action.label}
                    </button>
                  )}

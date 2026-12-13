@@ -129,7 +129,7 @@ export default function DeveloperTools({ user, setHistory, t, theme }) {
     <div className="mt-8 mb-4 p-4 border border-red-500/30 bg-red-500/5 rounded-xl">
         <div className="flex items-center gap-2 mb-3 text-red-500">
             <Database size={16} />
-            <h3 className="text-xs font-black uppercase tracking-widest">Developer Tools</h3>
+            <h3 className="text-xs font-bold">Developer Tools</h3>
         </div>
         <p className={`text-xs mb-4 ${t.textMuted}`}>
             Only visible to untheryan@gmail.com. Use these tools to inject robust dummy data for testing UI rendering without a connected smartwatch.
@@ -139,9 +139,9 @@ export default function DeveloperTools({ user, setHistory, t, theme }) {
                 href="/generator/index.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-md hover:from-sky-400 hover:to-blue-500 transition-all text-center"
+                className="w-full py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-md hover:from-sky-400 hover:to-blue-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] text-center"
             >
-                🚀 BUKA AI VIDEO & ASSET GENERATOR (PWA)
+                Buka Generator Video & Aset (PWA)
             </a>
             <div className="flex gap-2">
                 <button 

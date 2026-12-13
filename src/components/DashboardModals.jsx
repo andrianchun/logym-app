@@ -286,16 +286,16 @@ const DashboardModals = ({
                      <button
                          type="button"
                          onClick={handleBleFetch}
-                         className={`p-2 rounded-full ${bleManager?.isBleBusy ? 'bg-slate-500/20 text-slate-500' : `${t.btnBg} ${t.textAccent} hover:brightness-110`} transition-all cursor-pointer shadow-sm relative z-10`} 
+                         className={`p-2 rounded-full ${bleManager?.isBleBusy ? 'bg-slate-500/20 text-slate-500' : `${t.btnBg} ${t.textAccent} hover:brightness-110`} transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-sm relative z-10`} 
                          title="Tarik Data Bluetooth"
                      >
                          {bleManager?.isBleBusy ? <Loader2 size={16} className="animate-spin" /> : <Bluetooth size={16} />}
                      </button>
-                     <label className={`p-2 rounded-full ${isScanning ? 'bg-slate-500/20 text-slate-500' : scanSuccess ? 'bg-green-500/20 text-green-500' : `${t.btnBg} ${t.textAccent} hover:brightness-110`} transition-all cursor-pointer shadow-sm relative z-10`} title="Kamera">
+                     <label className={`p-2 rounded-full ${isScanning ? 'bg-slate-500/20 text-slate-500' : scanSuccess ? 'bg-green-500/20 text-green-500' : `${t.btnBg} ${t.textAccent} hover:brightness-110`} transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-sm relative z-10`} title="Kamera">
                          {isScanning ? <Loader2 size={16} className="animate-spin" /> : scanSuccess ? <Check size={16} /> : <Camera size={16} />}
                          <input type="file" accept="image/*" capture="environment" onChange={handleAIScan} className="hidden" disabled={isScanning || scanSuccess} />
                      </label>
-                     <label className={`p-2 rounded-full ${isScanning ? 'bg-slate-500/20 text-slate-500' : scanSuccess ? 'bg-green-500/20 text-green-500' : `${t.btnBg} ${t.textAccent} hover:brightness-110`} transition-all cursor-pointer shadow-sm relative z-10`} title="Galeri">
+                     <label className={`p-2 rounded-full ${isScanning ? 'bg-slate-500/20 text-slate-500' : scanSuccess ? 'bg-green-500/20 text-green-500' : `${t.btnBg} ${t.textAccent} hover:brightness-110`} transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-sm relative z-10`} title="Galeri">
                          {isScanning ? <Loader2 size={16} className="animate-spin" /> : scanSuccess ? <Check size={16} /> : <ImageIcon size={16} />}
                          <input type="file" accept="image/*" onChange={handleAIScan} className="hidden" disabled={isScanning || scanSuccess} />
                      </label>
@@ -411,7 +411,7 @@ const DashboardModals = ({
                                     yang Lomeal tidak punya tetap bisa diisi tangan (jalur untuk sumber
                                     lain, mis. MyFitnessPal lewat Health Connect). */}
                                 {lomealLocked && (
-                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 text-xs uppercase font-bold tracking-wider flex items-center gap-1">
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 text-xs font-bold flex items-center gap-1">
                                         <Check size={10} /> LOMEAL
                                     </span>
                                 )}
@@ -432,7 +432,7 @@ const DashboardModals = ({
                             <div className="flex items-center justify-between mb-3">
                                 <h4 className={`text-sm font-black ${t.textMain}`}>Kesehatan & Aktivitas</h4>
                                 {connectedApps?.healthConnect && isToday && (
-                                    <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500 text-xs uppercase font-bold tracking-wider flex items-center gap-1">
+                                    <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500 text-xs font-bold flex items-center gap-1">
                                         <Check size={10} /> Health Connect
                                     </span>
                                 )}
@@ -507,8 +507,8 @@ const DashboardModals = ({
 
               <div className="px-5 pb-5 pt-2 mt-auto shrink-0">
                   <div className="flex gap-3">
-                      <button data-close-modal="true" onClick={() => setShowManualModal(false)} className={`w-1/3 py-3 rounded-xl font-bold body-lg ${t.textMuted} ${t.btnBg} active:scale-[0.98] transition-all`}>Batal</button>
-                      <button onClick={handleSaveManualData} className={`flex-1 py-3 rounded-xl font-black body-lg text-white ${t.bgAccent} shadow-lg shadow-black/20 active:scale-[0.98] transition-all`}>Simpan</button>
+                      <button data-close-modal="true" onClick={() => setShowManualModal(false)} className={`w-1/3 py-3 rounded-xl font-bold body-lg ${t.textMuted} ${t.btnBg} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>Batal</button>
+                      <button onClick={handleSaveManualData} className={`flex-1 py-3 rounded-xl font-black body-lg text-white ${t.bgAccent} shadow-lg shadow-black/20 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>Simpan</button>
                   </div>
               </div>
            </div>

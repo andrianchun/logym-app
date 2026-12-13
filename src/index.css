@@ -7,14 +7,14 @@
    Seluruh aplikasi seragam menggunakan 1 jenis font: Inter (font-sans). */
 @layer components {
   /* Judul (Font Inter) */
-  .h1 { @apply font-sans text-2xl font-black tracking-tight leading-tight; } /* 33px */
+  .h1 { @apply font-sans text-2xl font-extrabold tracking-tight leading-tight; } /* 33px */
   .h2 { @apply font-sans text-md font-bold leading-snug; }                  /* 21px */
-  .h3 { @apply font-sans text-sm font-bold uppercase tracking-wider; }      /* 16px */
+  .h3 { @apply font-sans text-sm font-bold; }                               /* 16px */
 
   /* Isi (Font Inter) */
   .body-lg { @apply font-sans text-md font-bold leading-relaxed; } /* 21px */
   .body-md { @apply font-sans text-sm font-semibold leading-relaxed; } /* 16px */
-  .caption { @apply font-sans text-sm font-bold leading-tight; }   /* 16px */
+  .caption { @apply font-sans text-sm font-semibold leading-tight tabular-nums; }   /* 16px */
 }
 html {
   overscroll-behavior-y: none;
@@ -142,7 +142,17 @@ svg:focus, .recharts-wrapper:focus, .recharts-surface:focus { outline: none !imp
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
-* { outline: none !important; -webkit-tap-highlight-color: transparent !important; }
+* { -webkit-tap-highlight-color: transparent !important; }
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.dark :focus-visible { outline-color: #38bdf8; }
+
+/* Scrollbar ramping, track transparan, tanpa tombol panah OS */
+* { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .recharts-wrapper, .recharts-surface, .recharts-layer { outline: none !important; }
 
 video::-webkit-media-controls,
@@ -155,8 +165,10 @@ video::-webkit-media-controls-overlay-play-button {
 }
 
 /* GLOBAL MODAL SCROLL LOCK */
+html:has(.fixed.inset-0:not(.pointer-events-none)),
 body:has(.fixed.inset-0:not(.pointer-events-none)) {
   overflow: hidden !important;
+  overscroll-behavior: none !important;
 }
 
 /* Fix native time/date picker icons in dark mode */
@@ -200,3 +212,20 @@ video::-webkit-media-controls-enclosure { display: none !important; }
 video::-webkit-media-controls-panel { display: none !important; }
 video::-webkit-media-controls-play-button { display: none !important; -webkit-appearance: none; }
 video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+
+/* Proteksi Anti-IDM / Browser Extension Overlay */
+[id*="idm" i], [class*="idm" i], [id*="__idm_"], [class*="__idm_"],
+[id*="idm-download"], [class*="idm-download"], [id*="idm_embed"], [id*="idm_btn"],
+[id*="idm_frm"], [id*="idm-panel"], [class*="idm-panel"],
+div[id^="idm_"], div[class^="idm_"], div[title*="Download" i],
+.idm_container, .idm_button, #idm_panel {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  position: absolute !important;
+  left: -99999px !important;
+  top: -99999px !important;
+  z-index: -999999 !important;
+  clip: rect(0, 0, 0, 0) !important;
+}

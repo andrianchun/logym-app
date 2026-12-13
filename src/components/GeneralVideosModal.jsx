@@ -150,7 +150,7 @@ const GeneralVideosModal = ({
           <h2 className={`text-lg font-black ${t.textMain}`}>Video Instruksi Umum</h2>
           <button 
             onClick={onClose}
-            className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`}
+            className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
             data-close-modal="true"
           >
             <X size={18} className={t.textMain} />
@@ -166,7 +166,7 @@ const GeneralVideosModal = ({
               setIsAutoPlay(false);
               if (warmupList.length > 0) setSelectedVideoUrl(warmupList[0]);
             }}
-            className={`flex-1 py-3 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all ${
+            className={`flex-1 py-3 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               activeTab === 'warmup'
                 ? `${t.bgAccent} text-white shadow-md shadow-amber-500/20`
                 : `${t.bgCard} border ${t.border} ${t.textMuted} hover:bg-black/5 dark:hover:bg-white/5`
@@ -186,7 +186,7 @@ const GeneralVideosModal = ({
               setIsAutoPlay(false);
               if (cooldownList.length > 0) setSelectedVideoUrl(cooldownList[0]);
             }}
-            className={`flex-1 py-3 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all ${
+            className={`flex-1 py-3 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               activeTab === 'cooldown'
                 ? `${t.bgAccent} text-white shadow-md shadow-blue-500/20`
                 : `${t.bgCard} border ${t.border} ${t.textMuted} hover:bg-black/5 dark:hover:bg-white/5`
@@ -234,7 +234,7 @@ const GeneralVideosModal = ({
           {/* List of Points */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className={`text-xs font-black uppercase tracking-wider ${t.textMuted}`}>
+              <span className={`text-xs font-bold ${t.textMuted}`}>
                 Video {activeTab === 'warmup' ? 'Pemanasan' : 'Pendinginan'}
               </span>
             </div>
@@ -250,7 +250,7 @@ const GeneralVideosModal = ({
                 return (
                   <div 
                     key={idx}
-                    className={`p-3 rounded-2xl border transition-all ${
+                    className={`p-3 rounded-2xl border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                       isSelected ? `border-2 ${t.borderAccentSoft} ${t.bgAccentSoft}` : `${t.border} ${t.bgCard}`
                     }`}
                   >
@@ -266,7 +266,7 @@ const GeneralVideosModal = ({
                         value={url}
                         onChange={(e) => handleUpdateItem(idx, e.target.value)}
                         placeholder="https://youtu.be/... atau https://www.youtube.com/watch?v=..."
-                        className={`flex-1 min-w-0 px-3 py-2 rounded-xl ${t.inputBg} ${t.textMain} text-xs sm:text-sm outline-none focus:ring-2 ${t.ringAccent} transition-all`}
+                        className={`flex-1 min-w-0 px-3 py-2 rounded-xl ${t.inputBg} ${t.textMain} text-xs sm:text-sm outline-none focus:ring-2 ${t.ringAccent} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
                       />
 
                       {vId && (
@@ -278,7 +278,7 @@ const GeneralVideosModal = ({
                             playSoundEffect('click', soundEnabled);
                           }}
                           title="Putar Video Ini"
-                          className={`p-2 rounded-xl transition-all shrink-0 flex items-center gap-1 ${
+                          className={`p-2 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0 flex items-center gap-1 ${
                             isSelected && isAutoPlay ? `${t.bgAccent} text-white animate-pulse` : (isSelected ? `${t.bgAccent} text-white` : 'bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20')
                           }`}
                         >
@@ -290,7 +290,7 @@ const GeneralVideosModal = ({
                         type="button"
                         onClick={() => handleRequestRemove(idx)}
                         title="Hapus Video"
-                        className="p-2 rounded-xl text-red-500 hover:bg-red-500/10 active:scale-95 transition-all shrink-0"
+                        className="p-2 rounded-xl text-red-500 hover:bg-red-500/10 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
                       >
                         <X size={16} />
                       </button>
@@ -303,7 +303,7 @@ const GeneralVideosModal = ({
             <button
               type="button"
               onClick={handleAddItem}
-              className={`w-full py-3 border-2 border-dashed ${t.borderAccentSoft} rounded-2xl font-black text-xs ${t.textAccent} hover:${t.bgAccentSoft} active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 mt-2`}
+              className={`w-full py-3 border-2 border-dashed ${t.borderAccentSoft} rounded-2xl font-black text-xs ${t.textAccent} hover:${t.bgAccentSoft} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 mt-2`}
             >
               <Plus size={15} /> Tambah Video {activeTab === 'warmup' ? 'Pemanasan' : 'Pendinginan'}
             </button>
@@ -315,14 +315,14 @@ const GeneralVideosModal = ({
           <button
             type="button"
             onClick={onClose}
-            className={`px-5 py-3 rounded-2xl font-bold text-sm bg-black/5 dark:bg-white/5 border ${t.border} ${t.textMain} hover:bg-black/10 dark:hover:bg-white/10 transition-all`}
+            className={`px-5 py-3 rounded-2xl font-bold text-sm bg-black/5 dark:bg-white/5 border ${t.border} ${t.textMain} hover:bg-black/10 dark:hover:bg-white/10 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
           >
             Batal
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className={`px-6 py-3 rounded-2xl font-black text-sm ${t.bgAccent} text-white hover:opacity-90 shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center gap-2`}
+            className={`px-6 py-3 rounded-2xl font-black text-sm ${t.bgAccent} text-white hover:opacity-90 shadow-lg shadow-amber-500/20 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2`}
           >
             <span>{hasSaved ? 'Tersimpan!' : 'Simpan Pengaturan Video'}</span>
           </button>

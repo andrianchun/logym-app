@@ -143,7 +143,7 @@ const EditModeTab = ({ t, lang, programs, setPrograms, setIsEditingMode, setActi
               })}
            </div>
 
-           <button onClick={() => { playSoundEffect('click', soundEnabled); setActiveAddModalTarget({type: 'program', progId: prog.id}); }} className={`w-full mt-4 py-3 border-2 border-dashed ${t.border} rounded-xl font-black body-md ${t.textMuted} hover:${t.textAccent} hover:${t.borderAccentSoft} transition-all`}>
+           <button onClick={() => { playSoundEffect('click', soundEnabled); setActiveAddModalTarget({type: 'program', progId: prog.id}); }} className={`w-full mt-4 py-3 border-2 border-dashed ${t.border} rounded-xl font-black body-md ${t.textMuted} hover:${t.textAccent} hover:${t.borderAccentSoft} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>
               + Tambah Latihan ke {prog.name}
          </button>
         </div>

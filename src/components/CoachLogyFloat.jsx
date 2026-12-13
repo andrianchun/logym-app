@@ -245,7 +245,7 @@ function CoachLogyFloat({
         <>
         {/* Drop zone UI */}
         <div 
-            className={`fixed w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 z-[60] pointer-events-none ${showDragDrop ? 'opacity-100' : 'opacity-0 scale-75'} ${isHoveringDrop ? 'bg-rose-500/80 border-rose-500 scale-125 shadow-lg shadow-rose-500/50' : 'bg-black/30 dark:bg-white/20 border-white/30'} border-2`}
+            className={`fixed w-14 h-14 rounded-full flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 z-[60] pointer-events-none ${showDragDrop ? 'opacity-100' : 'opacity-0 scale-75'} ${isHoveringDrop ? 'bg-rose-500/80 border-rose-500 scale-125 shadow-lg shadow-rose-500/50' : 'bg-black/30 dark:bg-white/20 border-white/30'} border-2`}
             style={{ left: dropTarget.x, top: dropTarget.y }}
         >
             <X size={28} className={`${isHoveringDrop ? 'text-white' : 'text-slate-400'} transition-colors duration-200`} />
@@ -288,8 +288,8 @@ function CoachLogyFloat({
                     </button>
                     {topInsight && (
                         <div className="flex items-center gap-1.5 mb-2 pr-4">
-                            <span className="text-blue-400 text-xs font-black uppercase tracking-widest">
-                                🧠 Coach Insight
+                            <span className="text-blue-400 text-xs font-bold">
+                                Catatan Coach
                             </span>
                         </div>
                     )}
@@ -330,8 +330,8 @@ function CoachLogyFloat({
                 supaya bisa nongol keluar lingkaran, bukan ke-crop ikut avatar. */}
             {hasUnreadChat && (
                 <span
-                    className="absolute top-0 right-0 w-3.5 h-3.5 bg-rose-500 rounded-full pointer-events-none animate-pulse"
-                    style={{ boxShadow: '0 0 6px 2px rgba(244,63,94,0.65)', animationDuration: '2.2s' }}
+                    className="absolute top-0 right-0 w-3.5 h-3.5 bg-rose-500 rounded-full pointer-events-none ring-2 ring-white dark:ring-slate-900"
+                    
                 />
             )}
         </div>

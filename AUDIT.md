@@ -68,7 +68,11 @@ Ketika melakukan investigasi bug atau menambahkan fitur baru, audit dilakukan de
   node src/utils/historySync.test.mjs
   node src/utils/dashboardCalc.test.mjs
   node src/utils/aiAgentContext.test.mjs
+  node src/utils/mediaParsing.test.mjs
+  node src/utils/tempoEngine.test.mjs
+  node src/utils/postureScorer.test.mjs
   node scripts/otaManifest.test.mjs
+  node tools/audit-anti-idm.mjs
   ```
 
 ### 5. Cross-Subsystem Impact Matrix (Matriks 5 Layer)
@@ -140,6 +144,7 @@ Setiap perubahan pada struktur latihan atau timer wajib lolos verifikasi di 5 la
 | ✅ **Wajib Gunakan Video Codec H.264 (avc1/yuv420p Baseline)**: Semua file MP4 baik video AI maupun backup YouTube wajib di-encode dengan H.264 standar agar 100% kompatibel di Android WebView, iOS Safari, dan Chrome. | ❌ **Jangan biarkan video berformat AV1 (av01) atau VP9**, karena Android WebView tidak memiliki hardware decoder AV1 sehingga video akan macet dan hanya menampilkan kotak hitam dengan ikon play rusak! |
 | ✅ **Format Gambar Wajib WebP Sejati (True WebP)**: Gambar thumbnail `.webp` wajib memiliki header magic bytes `RIFF....WEBP` dengan ukuran terkompresi (~80-150 KB). | ❌ **Jangan me-rename file `.png` menjadi `.webp` tanpa re-encoding**, karena browser akan mendeteksi `Content-Type: image/webp` mismatch dengan isi PNG dan menyebabkan gambar tidak muncul / korup di kartu latihan. |
 | ✅ **Preserve Semua Properti Media saat Enrich / Merge**: Komponen `DatabaseTab`, `WorkoutTab`, dan `ExerciseDetailModal` wajib memelihara `videoUrl`, `thumbnailUrl`, `gifUrl`, dan `ytVideo` saat menggabungkan latihan lokal dengan ExerciseDB online. | ❌ **Jangan biarkan spread `{ ...fullEx, ...ex }` menimpa `videoUrl` menjadi `undefined`** jika objek latihan di histori/program belum memiliki field tersebut. |
+| ✅ **Zero-Download & Anti-IDM Mutlak**: Kemas video `.mp4`/`.webm` ke kontainer `HXVD\x01` (`.hxdat`) via `tools/pack-hxvd.mjs` dan putar off-DOM ke `<canvas>` (`ProtectedLoopVideo`); sintesis audio via Web Audio API in-memory (`src/utils/audio.js`). | ❌ **Jangan pakai `<video>`/`<audio>` di DOM, `new Audio()`, berkas mentah `.wav`/`.mp4`, atau tombol/atribut unduhan lokal (`a[download]`, `link.download`, `saveAs(`)** yang memicu popup IDM/download browser. |
 
 ---
 
@@ -241,6 +246,7 @@ Setiap perubahan pada struktur latihan atau timer wajib lolos verifikasi di 5 la
 - [ ] 11. Apakah gesture swipe-down di Immersive Mode memicu minimize seketika dan pencocokan media/riwayat latihan mendukung normalisasi alias?
 - [ ] 12. Apakah multi-sesi ekstra (adhoc) tersimpan sebagai entri terpisah tanpa saling menimpa latihan atau durasi?
 - [ ] 13. Apakah timer kardio/treadmill memakai jam dinding (Date.now()) dan durasi otomatis terisi saat set dicentang?
+- [ ] 14. Apakah audit Zero-Download & Anti-IDM lolos 0 FAIL? (`npm run audit:anti-idm` / `node tools/audit-anti-idm.mjs`)
 
 
 

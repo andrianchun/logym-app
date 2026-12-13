@@ -126,7 +126,7 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
           <button 
             onClick={handleSubmit}
             disabled={isUploading || !canPost}
-            className={`px-5 py-2 rounded-2xl font-black text-sm ${t?.bgAccent || 'bg-[#3b82f6] text-white'} shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0`}
+            className={`px-5 py-2 rounded-2xl font-black text-sm ${t?.bgAccent || 'bg-[#3b82f6] text-white'} shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0`}
           >
             {isUploading ? <Loader2 size={18} className="animate-spin" /> : 'Post'}
           </button>
@@ -222,7 +222,7 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
             <button 
               onClick={() => fileInputRef.current?.click()}
               disabled={images.length >= 10}
-              className={`w-full py-4 rounded-2xl flex items-center justify-center gap-2 font-black text-base shadow-sm transition-all disabled:opacity-50 ${t?.textAccent || 'text-[#3b82f6]'} ${t?.bgAccentSoft || 'bg-[#3b82f6]/10'} hover:bg-[#3b82f6]/20 active:scale-[0.98]`}
+              className={`w-full py-4 rounded-2xl flex items-center justify-center gap-2 font-black text-base shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 ${t?.textAccent || 'text-[#3b82f6]'} ${t?.bgAccentSoft || 'bg-[#3b82f6]/10'} hover:bg-[#3b82f6]/20 active:scale-[0.98]`}
             >
               <ImagePlus size={24} />
               <span>Tambah Foto ({images.length}/10)</span>

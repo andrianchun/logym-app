@@ -145,7 +145,7 @@ const AddExerciseModal = ({
         
         <div className={`p-4 border-b ${t.border} flex justify-between items-center shrink-0`}>
             <h3 className={`font-black text-lg ${t.textMain}`}>{lang?.searchLib || 'Cari di Library...'}</h3>
-            <button onClick={() => setActiveAddModalTarget(null)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true"><X size={18} className={t.textMain}/></button>
+            <button onClick={() => setActiveAddModalTarget(null)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true"><X size={18} className={t.textMain}/></button>
         </div>
 
         <>
@@ -169,7 +169,7 @@ const AddExerciseModal = ({
                 
                 <button
                   onClick={() => setShowFilters(!showFilters)}
-                  className={`shrink-0 p-3 rounded-xl transition-all ${
+                  className={`shrink-0 p-3 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                     showFilters || muscleFilter.length > 0 || equipFilter.length > 0
                       ? `${t.bgAccent} text-white shadow-sm`
                       : `${t.inputBg} ${t.textMuted}`
@@ -248,7 +248,7 @@ const AddExerciseModal = ({
                   <button onClick={() => {
                       setActiveAddModalTarget(null);
                       setActiveTab('database');
-                  }} className={`w-full py-5 border-2 border-dashed ${t.border} hover:${t.borderAccentSoft} rounded-2xl ${t.textAccent} font-bold hover:${t.bgAccentSoft} transition-all`}>+ {lang.customEx || 'Buat Latihan Kustom'}</button>
+                  }} className={`w-full py-5 border-2 border-dashed ${t.border} hover:${t.borderAccentSoft} rounded-2xl ${t.textAccent} font-bold hover:${t.bgAccentSoft} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>+ {lang.customEx || 'Buat Latihan Kustom'}</button>
               </div>
             </div>
           </>

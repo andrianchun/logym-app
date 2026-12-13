@@ -161,12 +161,12 @@ const OnboardingFlow = ({ t, theme, onComplete }) => {
       >
         <div className="relative w-full max-w-lg mx-auto h-[480px] sm:h-[500px]">
           {step > 0 && (
-            <button onClick={handleBack} className={`absolute left-4 sm:left-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full ${t.bgCard} shadow-lg border ${t.border} active:scale-95 transition-all`}>
+            <button onClick={handleBack} className={`absolute left-4 sm:left-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full ${t.bgCard} shadow-lg border ${t.border} active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>
               <ChevronLeft size={24} className={t.textMain} />
             </button>
           )}
           {canProceed() && (
-            <button onClick={handleNext} className={`absolute right-4 sm:right-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full shadow-lg border ${t.bgCard} ${t.border} active:scale-95 transition-all`}>
+            <button onClick={handleNext} className={`absolute right-4 sm:right-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full shadow-lg border ${t.bgCard} ${t.border} active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>
               {step === STEPS.length - 1 ? <Check size={24} className={t.textMain} /> : <ChevronRight size={24} className={t.textMain} />}
             </button>
           )}

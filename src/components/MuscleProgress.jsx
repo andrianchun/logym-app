@@ -306,7 +306,7 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
         <div className={!isSubCard ? "p-5" : ""}>
             {!isSubCard && (
             <div className="flex justify-between items-center mb-4 relative" style={{ zIndex: 50 }}>
-                <h3 className={`${t.textMain} font-black body-md uppercase tracking-wider`}>Progres Otot</h3>
+                <h3 className={`${t.textMain} font-bold body-md`}>Progres Otot</h3>
                 
                 <div className="relative" style={{ zIndex: 60 }} ref={dropdownRef}>
                     <button 

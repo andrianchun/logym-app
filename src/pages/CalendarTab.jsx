@@ -59,7 +59,7 @@ const CalendarMonthPanel = React.memo(function CalendarMonthPanel({
       <h2 className={`text-2xl font-black mb-2 px-1 shrink-0 ${t.textMain} tracking-tight`}>{panelMonthName} {panelYear}</h2>
       <div className="grid grid-cols-7 gap-1 mb-2 px-1 shrink-0">
         {dayHeaders.map((day, i) => (
-          <div key={i} className="text-center text-xs font-bold uppercase text-slate-500 tracking-widest opacity-80">{day}</div>
+          <div key={i} className="text-center text-xs font-bold text-slate-500 opacity-80">{day}</div>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-0 px-1" style={{ gridAutoRows: '46px' }}>
@@ -1382,7 +1382,7 @@ const CalendarTab = ({
         <div ref={weeklyRulerRef} aria-hidden="true" className="absolute opacity-0 pointer-events-none -z-10 left-0 right-0">
           <div className="grid grid-cols-7 gap-1 mb-1 px-2 py-1">
             {[0, 1, 2, 3, 4, 5, 6].map(i => (
-              <div key={i} className="text-center text-xs font-medium uppercase tracking-wider">D</div>
+              <div key={i} className="text-center text-xs font-medium">D</div>
             ))}
           </div>
           {/* Tetap satu baris: strip mingguan sekarang memanjang ke samping, tingginya tidak
@@ -1401,7 +1401,7 @@ const CalendarTab = ({
               <button
                 key={y}
                 onClick={() => { setCalendarDate(new Date(y, month, 1)); setCalendarMode('monthPicker'); }}
-                className={`py-3 rounded-xl text-sm font-bold transition-all ${y === new Date().getFullYear() ? `${t.bgAccent} text-white` : `${t.btnBg} ${t.textMain} hover:${t.bgAccentSoft}`}`}
+                className={`py-3 rounded-xl text-sm font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${y === new Date().getFullYear() ? `${t.bgAccent} text-white` : `${t.btnBg} ${t.textMain} hover:${t.bgAccentSoft}`}`}
               >
                 {y}
               </button>
@@ -1416,7 +1416,7 @@ const CalendarTab = ({
               <button
                 key={i}
                 onClick={() => { setCalendarDate(new Date(year, i, 1)); setCalendarMode('monthly'); }}
-                className={`py-3 rounded-xl text-sm font-bold transition-all ${i === new Date().getMonth() && year === new Date().getFullYear() ? `${t.bgAccent} text-white` : `${t.btnBg} ${t.textMain} hover:${t.bgAccentSoft}`}`}
+                className={`py-3 rounded-xl text-sm font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${i === new Date().getMonth() && year === new Date().getFullYear() ? `${t.bgAccent} text-white` : `${t.btnBg} ${t.textMain} hover:${t.bgAccentSoft}`}`}
               >
                 {m}
               </button>
@@ -1429,7 +1429,7 @@ const CalendarTab = ({
             <div className="grid gap-1 mb-1 px-2 py-1" style={{ gridTemplateColumns: `repeat(${7 * mingguStrip}, minmax(0, 1fr))` }}>
               {Array.from({ length: mingguStrip }).flatMap((_, m) =>
                 dayHeaders.map((day, i) => (
-                  <div key={`${m}-${i}`} className={`text-center text-xs font-medium uppercase text-slate-500 tracking-wider`}>{day}</div>
+                  <div key={`${m}-${i}`} className={`text-center text-xs font-medium text-slate-500`}>{day}</div>
                 ))
               )}
             </div>
@@ -1560,7 +1560,7 @@ const CalendarTab = ({
       {/* SCROLLABLE INLINE WORKOUT DETAILS — posisi dikontrol translateY, absolute saat monthly agar tidak mencuri space */}
       <div
         ref={sheetRef}
-        className={`no-swipe absolute inset-x-0 bottom-0 flex flex-col z-20${sheetDragY === null ? ' transition-all duration-300 ease-out' : ''}`}
+        className={`no-swipe absolute inset-x-0 bottom-0 flex flex-col z-20${sheetDragY === null ? ' transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ease-out' : ''}`}
         style={{
           height: calendarMode === 'weekly' ? `calc(100% - ${(weeklyBlockHeight || 168) + 20}px)` : '70vh',
           transform: sheetDragY !== null
@@ -1759,7 +1759,7 @@ const CalendarTab = ({
                                             return (
                                                 <div key={w.id} className="mt-6 pt-6 border-t border-black/10 dark:border-white/10">
                                                     <div className="flex items-center justify-between mb-4">
-                                                        <h4 className={`text-xs font-black uppercase tracking-widest ${t.textMain} truncate pr-2`}>{title}</h4>
+                                                        <h4 className={`text-xs font-bold ${t.textMain} truncate pr-2`}>{title}</h4>
                                                         {realHr && (
                                                             <span className="text-xs font-bold bg-emerald-500/20 text-emerald-500 px-1.5 py-0.5 rounded shrink-0">HEALTH CONNECT</span>
                                                         )}
@@ -1769,11 +1769,11 @@ const CalendarTab = ({
                                                         <>
                                                           <div className="flex justify-between items-end mb-4">
                                                               <div>
-                                                                  <div className={`text-xs font-bold uppercase tracking-widest ${t.textMuted}`}>Rata-rata</div>
+                                                                  <div className={`text-xs font-bold ${t.textMuted}`}>Rata-rata</div>
                                                                   <div className="flex items-baseline gap-1"><span className={`text-2xl font-black tracking-tighter ${t.textMain}`}>{avgHr}</span><span className={`text-xs font-bold ${t.textMuted}`}>bpm</span></div>
                                                               </div>
                                                               <div className="text-right">
-                                                                  <div className={`text-xs font-bold uppercase tracking-widest ${t.textMuted}`}>Maksimal</div>
+                                                                  <div className={`text-xs font-bold ${t.textMuted}`}>Maksimal</div>
                                                                   <div className="flex items-baseline justify-end gap-1"><span className={`text-xl font-black tracking-tighter ${t.textMain}`}>{maxDataHr}</span><span className={`text-xs font-bold ${t.textMuted}`}>bpm</span></div>
                                                               </div>
                                                           </div>
@@ -1904,7 +1904,7 @@ const CalendarTab = ({
                                 return Object.entries(groupedPanel).map(([groupName, workouts], gIdx) => (
                                    <div key={groupName} className="mb-6 last:mb-0">
                                      <div className="flex items-center mb-4 px-1 w-full">
-                                       <span className={`text-xs font-black uppercase tracking-widest text-slate-400 shrink-0`}>{groupName}</span>
+                                       <span className={`text-xs font-bold text-slate-400 shrink-0`}>{groupName}</span>
                                      </div>
                                      <div className="relative pl-7 sm:pl-9 space-y-4 before:absolute before:left-[11px] before:top-4 before:bottom-0 before:w-px before:border-l-2 before:border-dashed before:border-slate-200 dark:before:border-slate-800">
                                        {workouts.map((w, wIdx) => {
@@ -1971,7 +1971,7 @@ const CalendarTab = ({
                                             <div className={`absolute -left-6 sm:-left-8 top-4 w-4 h-4 rounded-full border-[3.5px] z-10 ${isCompleted ? `${t.bgAccent} border-white dark:border-black` : 'bg-white dark:bg-black border-slate-300 dark:border-slate-600'}`}></div>
 
                                             {/* Card Content */}
-                                            <div className={`p-4 rounded-3xl ${c.bg} flex flex-col relative transition-all ${isExpanded ? 'ring-2 ring-white/50 shadow-md' : 'hover:scale-[1.01] cursor-pointer'}`} onClick={() => {
+                                            <div className={`p-4 rounded-3xl ${c.bg} flex flex-col relative transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isExpanded ? 'ring-2 ring-white/50 shadow-md' : ' cursor-pointer'}`} onClick={() => {
                                               if(isExpanded) return;
                                               setExpandedWorkoutId(w.id);
                                               setCalendarDate(new Date(targetDateStr));
@@ -2147,7 +2147,7 @@ const CalendarTab = ({
                                                           } else { 
                                                             handleEditPastWorkout(targetDateStr, w); 
                                                           } 
-                                                        }} className={`flex-[2] py-3 rounded-xl font-black body-lg flex items-center justify-center gap-2 transition-all ${isPrimary ? `${t.bgAccent} text-white shadow-lg ${t.shadowAccent}` : `bg-black/10 dark:bg-white/10 ${c.text}`}`}>
+                                                        }} className={`flex-[2] py-3 rounded-xl font-black body-lg flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isPrimary ? `${t.bgAccent} text-white shadow-lg ${t.shadowAccent}` : `bg-black/10 dark:bg-white/10 ${c.text}`}`}>
                                                           {!isPrimary && <Edit2 size={16} />} {btnText}
                                                         </button>
                                                       );
@@ -2194,7 +2194,7 @@ const CalendarTab = ({
           >
             <div className="flex items-center justify-between mb-3 mt-1">
               <h3 className={`font-black text-lg ${t.textMain}`}>Tambah Sesi Ekstra</h3>
-              <button onClick={() => setShowProgramSelect(false)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true">
+              <button onClick={() => setShowProgramSelect(false)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">
                 <X size={18} className={t.textMain} />
               </button>
             </div>
@@ -2207,13 +2207,13 @@ const CalendarTab = ({
                 const grouped = Object.groupBy(filtered, p => p.planName || 'Kustom');
                 return Object.entries(grouped).map(([gName, progs]) => (
                   <div key={gName}>
-                    <p className={`text-xs font-black uppercase tracking-wider ${t.textMuted} mb-1.5 px-1`}>{gName}</p>
+                    <p className={`text-xs font-bold ${t.textMuted} mb-1.5 px-1`}>{gName}</p>
                     <div className="space-y-1.5">
                       {progs.map(p => (
                         <button 
                           key={p.id} 
                           onClick={() => addWorkoutToDate(p)}
-                          className={`w-full p-3 rounded-2xl text-left text-sm font-bold transition-all flex justify-between items-center ${t.textMain} ${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-black/5 border-black/10 hover:bg-black/10'} border shadow-sm`}
+                          className={`w-full p-3 rounded-2xl text-left text-sm font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex justify-between items-center ${t.textMain} ${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-black/5 border-black/10 hover:bg-black/10'} border shadow-sm`}
                         >
                           {p.name}
                           <Plus size={16} className="opacity-40" />
@@ -2251,14 +2251,14 @@ const CalendarTab = ({
           <div className={`${t.bgCard} w-full max-w-sm rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 duration-200 border ${t.border}`} onClick={e => e.stopPropagation()}>
             <h3 className={`text-lg font-black mb-4 text-center ${t.textMain}`}>Opsi Jadwal</h3>
             <div className="flex flex-col gap-2.5">
-              <button onClick={() => { setClipboardSourceDate(longPressDate); setClipboardAction('copy'); setLongPressDate(null); }} className={`w-full py-3 rounded-2xl font-black text-sm transition-all ${t.bgAccent} text-white shadow-lg ${t.shadowAccent}`}>
+              <button onClick={() => { setClipboardSourceDate(longPressDate); setClipboardAction('copy'); setLongPressDate(null); }} className={`w-full py-3 rounded-2xl font-black text-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] ${t.bgAccent} text-white shadow-lg ${t.shadowAccent}`}>
                 Salin Jadwal
               </button>
-              <button onClick={() => { setClipboardSourceDate(longPressDate); setClipboardAction('move'); setLongPressDate(null); }} className={`w-full py-3 rounded-2xl font-bold text-sm transition-all border-2 ${t.borderAccentSoft} ${t.textAccent}`}>
+              <button onClick={() => { setClipboardSourceDate(longPressDate); setClipboardAction('move'); setLongPressDate(null); }} className={`w-full py-3 rounded-2xl font-bold text-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] border-2 ${t.borderAccentSoft} ${t.textAccent}`}>
                 Pindah Jadwal
               </button>
             </div>
-            <button onClick={() => setLongPressDate(null)} className={`mt-3 w-full py-2.5 rounded-2xl font-bold text-sm border ${t.border} ${t.textMuted} ${t.btnBg} transition-all`} data-close-modal="true">Batal</button>
+            <button onClick={() => setLongPressDate(null)} className={`mt-3 w-full py-2.5 rounded-2xl font-bold text-sm border ${t.border} ${t.textMuted} ${t.btnBg} transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">Batal</button>
           </div>
         </div>
       )}
@@ -2375,10 +2375,10 @@ const NotificationModal = ({ t, target, defaultReminderTime, soundEnabled, remin
 
         {/* Actions */}
         <div className="flex gap-2.5 mt-3">
-          <button onClick={onClose} className={`flex-1 py-2.5 rounded-2xl border ${t.border} font-bold text-sm active:scale-95 transition-all`} data-close-modal="true">
+          <button onClick={onClose} className={`flex-1 py-2.5 rounded-2xl border ${t.border} font-bold text-sm active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">
             Batal
           </button>
-          <button onClick={handleSave} className={`flex-[2] py-2.5 rounded-2xl ${t.bgAccent} text-white font-black text-sm shadow-lg active:scale-95 transition-all`}>
+          <button onClick={handleSave} className={`flex-[2] py-2.5 rounded-2xl ${t.bgAccent} text-white font-black text-sm shadow-lg active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>
             Simpan
           </button>
         </div>

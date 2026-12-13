@@ -82,11 +82,11 @@ const AchievementPopup = ({ achievements, onClose, soundEnabled, playSoundEffect
         )}
 
         <div className="p-8 flex flex-col items-center text-center relative z-10">
-          <div className="mb-2 uppercase tracking-widest text-xs font-black text-white/60 bg-black/20 px-3 py-1 rounded-full">
+          <div className="mb-2 text-xs font-bold text-white/60 bg-black/20 px-3 py-1 rounded-full">
             Pencapaian Baru!
           </div>
 
-          <div className={`w-32 h-32 my-6 flex items-center justify-center rounded-full ${ach.bg} ${ach.color} overflow-hidden relative ${ach.borderColor} border-4 shadow-lg animate-bounce`}>
+          <div className={`w-32 h-32 my-6 flex items-center justify-center rounded-full ${ach.bg} ${ach.color} overflow-hidden relative ${ach.borderColor} border-4 shadow-lg animate-in zoom-in-90 duration-300`}>
             {ach.imageUrl ? (
                 <img src={ach.imageUrl} alt={ach.title} className="w-full h-full object-cover mix-blend-screen" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'block'; }} />
             ) : null}
@@ -102,7 +102,7 @@ const AchievementPopup = ({ achievements, onClose, soundEnabled, playSoundEffect
             <button
               onClick={handleShare}
               disabled={!canClose || isSharing}
-              className={`w-full py-4 rounded-2xl flex items-center justify-center gap-2 font-black text-white ${btnBg} shadow-lg ${btnShadow} transition-all ${(!canClose || isSharing) ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90 active:scale-[0.98]'}`}
+              className={`w-full py-4 rounded-2xl flex items-center justify-center gap-2 font-black text-white ${btnBg} shadow-lg ${btnShadow} transition-[color,background-color,border-color,opacity,transform,box-shadow] ${(!canClose || isSharing) ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90 active:scale-[0.98]'}`}
             >
               {isSharing ? (
                 <>

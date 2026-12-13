@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { Camera, Image, Download, Share2, Loader2, ChevronRight, ChevronLeft, Footprints, Clock, Utensils, Flame, Moon, Zap, Activity, HeartPulse, Wind, Dumbbell, Trash2, Globe } from 'lucide-react';
+import { Camera, Image, Share2, Loader2, ChevronRight, ChevronLeft, Footprints, Clock, Utensils, Flame, Moon, Zap, Activity, HeartPulse, Wind, Dumbbell, Trash2, Globe } from 'lucide-react';
 // html-to-image: lebih ringan, pixel-perfect, support CSS modern (blur, gradient, dll)
 const loadToPng = async () => (await import('html-to-image')).toPng;
 import { doc, updateDoc } from 'firebase/firestore';
@@ -552,33 +552,8 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
         }
     };
 
-    const handleDownload = async () => {
-        if (!cardRef.current) return;
-        setIsGenerating(true);
-        try {
-            const toPng = await loadToPng();
-            if (document.fonts?.ready) await document.fonts.ready;
-            // Render dua kali: pertama untuk 'warming up' font/image cache, kedua yang aktual
-            await toPng(cardRef.current, { pixelRatio: 3, skipAutoScale: true, cacheBust: false, filter: el => !el.classList?.contains('ignore-download') });
-            const image = await toPng(cardRef.current, { pixelRatio: 3, skipAutoScale: true, cacheBust: false, filter: el => !el.classList?.contains('ignore-download') });
-            const link = document.createElement('a');
-            link.href = image;
-            link.download = `Logym-${activeTemplate}-${Date.now()}.png`;
-            link.click();
-        } catch (err) {
-            console.error("Error generating image:", err);
-            showToast("Terjadi kesalahan saat memproses gambar.");
-        }
-        setIsGenerating(false);
-    };
-
     const handleShare = async () => {
         if (!cardRef.current) return;
-        
-        if (!navigator.canShare) {
-            showToast("Fitur Share tidak didukung di browser ini. Silakan gunakan Download.");
-            return;
-        }
 
         setIsSharing(true);
         try {
@@ -588,30 +563,31 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
             await toPng(cardRef.current, { pixelRatio: 3, skipAutoScale: true, cacheBust: false, filter: el => !el.classList?.contains('ignore-download') });
             const dataUrl = await toPng(cardRef.current, { pixelRatio: 3, skipAutoScale: true, cacheBust: false, filter: el => !el.classList?.contains('ignore-download') });
             const blob = await (await fetch(dataUrl)).blob();
-            
-            {
-                if (!blob) {
-                    showToast("Gagal memproses gambar.");
-                    setIsSharing(false);
-                    return;
-                }
-                const file = new File([blob], `Logym-${activeTemplate}-${Date.now()}.png`, { type: 'image/png' });
-                
-                if (navigator.canShare({ files: [file] })) {
-                    try {
-                        await navigator.share({
-                            title: 'Status Logym Saya',
-                            text: 'Cek progres latihanku di Logym!',
-                            files: [file]
-                        });
-                    } catch (e) {
-                        console.log("Share cancelled or failed", e);
-                    }
-                } else {
-                    showToast("Browser tidak mendukung share gambar langsung.");
-                }
+
+            if (!blob) {
+                showToast("Gagal memproses gambar.");
                 setIsSharing(false);
+                return;
             }
+            const file = new File([blob], `Logym-${activeTemplate}-${Date.now()}.png`, { type: 'image/png' });
+
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        title: 'Status Logym Saya',
+                        text: 'Cek progres latihanku di Logym!',
+                        files: [file]
+                    });
+                } catch (e) {
+                    console.log("Share cancelled or failed", e);
+                }
+            } else if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                showToast("Gambar kartu disalin ke papan klip!");
+            } else {
+                showToast("Gunakan tombol Komunitas Logym di samping untuk membagikan kartu.");
+            }
+            setIsSharing(false);
         } catch (err) {
             console.error("Error generating image for share:", err);
             showToast("Terjadi kesalahan saat memproses gambar.");
@@ -1174,7 +1150,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
 
                 {bgImage ? (
                     <div className="flex flex-col items-center justify-center flex-1 text-center px-2 overflow-hidden">
-                        <span className="text-[10px] text-white/50 mb-1 w-full leading-snug">geser, zoom, dan rotate biar makin cakep! ✨</span>
+                        <span className="text-sm text-white/60 mb-1 w-full leading-snug">Geser, perbesar, dan putar foto</span>
                         <div className="flex items-center justify-center gap-2">
                             <span className="text-[9px] text-white/40">kuota ganti foto harian {user?.cardBgUploads?.date === getLocalYMD(new Date()) ? user.cardBgUploads.count : 0}/5</span>
                             {(bgZoom !== 100 || bgOffset.x !== 0 || bgOffset.y !== 0 || bgRotate !== 0) && (
@@ -1236,14 +1212,6 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                     </button>
                 )}
 
-                <button 
-                    onClick={handleDownload}
-                    disabled={isGenerating || isSharing}
-                    className="flex shrink-0 items-center justify-center p-3 rounded-2xl bg-black/10 dark:bg-white/5 border border-black/10 dark:border-white/10 hover:bg-black/20 dark:hover:bg-white/10 transition-all text-zinc-600 dark:text-zinc-300 shadow-sm disabled:opacity-50"
-                    title="Download/Simpan Gambar"
-                >
-                    {isGenerating ? <Loader2 className="animate-spin" size={20}/> : <Download size={20}/>}
-                </button>
                 <button 
                     onClick={handleShareToCommunity}
                     disabled={isGenerating || isSharing}

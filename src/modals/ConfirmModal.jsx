@@ -36,7 +36,7 @@ const ConfirmModal = ({ confirmModal, setConfirmModal, t, lang, soundEnabled, pl
             {confirmModal.onConfirm && (
               <button 
                 onClick={() => { playSoundEffect('click', soundEnabled); const cb = confirmModal.onConfirm; setConfirmModal({isOpen:false}); setTimeout(() => cb(), 0); }} 
-                className={`w-full py-3 rounded-2xl font-black text-sm text-white shadow-lg active:scale-[0.98] transition-all ${isDelete ? 'bg-rose-500 shadow-rose-500/20 hover:bg-rose-600' : (t?.bgAccent || 'bg-sky-500') + ' shadow-black/20 hover:opacity-90'}`}
+                className={`w-full py-3 rounded-2xl font-black text-sm text-white shadow-lg active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isDelete ? 'bg-rose-500 shadow-rose-500/20 hover:bg-rose-600' : (t?.bgAccent || 'bg-sky-500') + ' shadow-black/20 hover:opacity-90'}`}
               >
                 {confirmModal.confirmText || (isDelete ? 'Ya, Hapus' : 'Ya, Lanjutkan')}
               </button>
@@ -44,14 +44,14 @@ const ConfirmModal = ({ confirmModal, setConfirmModal, t, lang, soundEnabled, pl
             {confirmModal.onDiscard && (
               <button 
                 onClick={() => { playSoundEffect('click', soundEnabled); const cb = confirmModal.onDiscard; setConfirmModal({isOpen:false}); setTimeout(() => cb(), 0); }} 
-                className={`w-full py-3 rounded-2xl font-bold text-sm text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 active:scale-[0.98] transition-all`}
+                className={`w-full py-3 rounded-2xl font-bold text-sm text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
               >
                 {confirmModal.discardText || 'Buang'}
               </button>
             )}
             <button 
               onClick={() => { if (confirmModal.onCancel) confirmModal.onCancel(); setConfirmModal({isOpen:false}); }} 
-              className={`w-full py-3 rounded-2xl font-bold text-sm ${t?.textMuted} ${t?.btnBg || 'bg-white/10'} active:scale-[0.98] transition-all`}
+              className={`w-full py-3 rounded-2xl font-bold text-sm ${t?.textMuted} ${t?.btnBg || 'bg-white/10'} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
               data-close-modal="true"
             >
               {lang?.cancel || 'Batal'}

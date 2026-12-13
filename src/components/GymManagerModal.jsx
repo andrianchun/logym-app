@@ -100,7 +100,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
         <div className={`w-full max-w-md mx-auto ${t.bgCard} rounded-3xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden border ${t.border} animate-in zoom-in-95 duration-200`} onClick={e => e.stopPropagation()}>
           <div className={`p-4 border-b ${t.border} flex justify-between items-center shrink-0`}>
             <h3 className={`text-lg font-black ${t.textMain}`}>Kelola Profil Gym</h3>
-            <button onClick={onClose} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true"><X size={18} className={t.textMain} /></button>
+            <button onClick={onClose} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true"><X size={18} className={t.textMain} /></button>
           </div>
           
           <div className="p-4 overflow-y-auto flex-1 space-y-3 overscroll-contain touch-pan-y hide-scrollbar">
@@ -115,7 +115,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
                       playSoundEffect('click', soundEnabled);
                     }}
                   >
-                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-all ${isActive ? `${t.bgAccent} border-transparent shadow-sm` : `border-slate-500/30 ${t.bgCard}`}`}>
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isActive ? `${t.bgAccent} border-transparent shadow-sm` : `border-slate-500/30 ${t.bgCard}`}`}>
                       {isActive && <Check size={12} className="text-white" strokeWidth={2.5} />}
                     </div>
                     <div>
@@ -189,7 +189,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
     return (
       <div className="mt-3 pt-3 border-t border-white/10 dark:border-white/10 grid grid-cols-2 gap-3 text-left">
         <div>
-          <label className={`text-xs uppercase font-bold tracking-wider ${t.textMuted} block mb-1.5 truncate text-center`}>
+          <label className={`text-xs font-bold ${t.textMuted} block mb-1.5 truncate text-center`}>
             {isBarbellBased ? 'Berat Bar/Alat (kg)' : isDumbbell ? 'Berat Pegangan (kg)' : 'Beban Dasar Alat (kg)'}
           </label>
           <input 
@@ -209,7 +209,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
         </div>
 
         <div>
-          <label className={`text-xs uppercase font-bold tracking-wider ${t.textMuted} block mb-1.5 truncate text-center`}>
+          <label className={`text-xs font-bold ${t.textMuted} block mb-1.5 truncate text-center`}>
             Kenaikan Beban (kg)
           </label>
           <input 
@@ -234,7 +234,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
         {/* Header */}
         <div className={`flex justify-between items-center p-4 shrink-0 border-b ${t.border}`}>
           <h3 className={`text-lg font-black ${t.textMain}`}>Edit Profil Gym</h3>
-          <button onClick={() => setEditingGym(null)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true">
+          <button onClick={() => setEditingGym(null)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">
             <X size={18} className={t.textMain} />
           </button>
         </div>
@@ -242,7 +242,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
         <div className="flex-1 overflow-y-auto p-4 space-y-5 overscroll-contain touch-pan-y hide-scrollbar">
           {/* Gym Name */}
           <div>
-            <label className={`text-xs font-bold uppercase tracking-wider ${t.textMuted} mb-2 block`}>Nama Profil Gym</label>
+            <label className={`text-xs font-bold ${t.textMuted} mb-2 block`}>Nama Profil Gym</label>
             <input 
               type="text" 
               value={editingGym.name}
@@ -259,14 +259,14 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
               <button 
                 type="button"
                 onClick={() => setEditingGym({...editingGym, equipment: [...equipmentOptions]})}
-                className={`px-3 py-1.5 ${t.bgAccentSoft || 'bg-sky-500/10'} ${t.textAccent || 'text-sky-500'} rounded-xl text-xs uppercase font-black hover:opacity-80 transition-all`}
+                className={`px-3 py-1.5 ${t.bgAccentSoft || 'bg-sky-500/10'} ${t.textAccent || 'text-sky-500'} rounded-xl text-xs uppercase font-black hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
               >
                 Pilih Semua
               </button>
               <button 
                 type="button"
                 onClick={() => setEditingGym({...editingGym, equipment: []})}
-                className="px-3 py-1.5 bg-rose-500/10 text-rose-500 rounded-xl text-xs uppercase font-black hover:bg-rose-500/20 transition-all"
+                className="px-3 py-1.5 bg-rose-500/10 text-rose-500 rounded-xl text-xs uppercase font-black hover:bg-rose-500/20 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
               >
                 Hapus Semua
               </button>
@@ -276,7 +276,7 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
               {equipmentOptions.map(eq => {
                 const isActive = editingGym.equipment.includes(eq);
                 return (
-                  <div key={eq} className={`border ${isActive ? `${t.borderAccent || 'border-sky-500/40'} ${t.bgAccentSoft || 'bg-sky-500/5'}` : t.border} rounded-2xl p-3 ${t.bgCard} transition-all`}>
+                  <div key={eq} className={`border ${isActive ? `${t.borderAccent || 'border-sky-500/40'} ${t.bgAccentSoft || 'bg-sky-500/5'}` : t.border} rounded-2xl p-3 ${t.bgCard} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>
                     <div 
                       className="flex items-center gap-3 cursor-pointer"
                       onClick={() => toggleEquipment(eq)}
@@ -297,8 +297,8 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
         {/* Footer */}
         <div className={`p-4 shrink-0 border-t ${t.border}`}>
           <div className="flex gap-3">
-            <button onClick={() => setEditingGym(null)} className={`w-1/3 py-3 rounded-2xl font-bold text-sm ${t.textMuted} ${t.btnBg} active:scale-[0.98] transition-all`} data-close-modal="true">Batal</button>
-            <button onClick={handleSaveEdit} disabled={!editingGym.name.trim()} className={`flex-1 py-3 rounded-2xl font-black text-sm text-white ${t.bgAccent} shadow-lg shadow-black/20 disabled:opacity-50 active:scale-[0.98] transition-all`}>Simpan</button>
+            <button onClick={() => setEditingGym(null)} className={`w-1/3 py-3 rounded-2xl font-bold text-sm ${t.textMuted} ${t.btnBg} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">Batal</button>
+            <button onClick={handleSaveEdit} disabled={!editingGym.name.trim()} className={`flex-1 py-3 rounded-2xl font-black text-sm text-white ${t.bgAccent} shadow-lg shadow-black/20 disabled:opacity-50 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}>Simpan</button>
           </div>
         </div>
       </div>

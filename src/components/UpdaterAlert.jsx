@@ -141,7 +141,7 @@ export default function UpdaterAlert({
         <div className={`w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl ${t.bgCardSolid} border ${t.border} ${t.textMain} flex flex-col items-center text-center animate-in zoom-in-95 duration-500 overscroll-contain touch-auto select-auto`}>
           <div className="pt-8 pb-4">
             <img src="/icon-512.webp" alt="LOGYM Logo" className="w-24 h-24 mx-auto rounded-2xl shadow-lg mb-4 bg-white/5 border border-white/10 p-2" />
-            <h2 className={`text-2xl font-bold tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-br ${t.gradientText}`}>Update Penting!</h2>
+            <h2 className={`text-2xl font-bold tracking-tight mb-2 ${t.textMain}`}>Update Wajib</h2>
             <p className={`text-sm font-medium ${t.textMuted} px-6`}>
               Versi terbaru LOGYM telah tersedia. Kamu harus mengunduh pembaruan ini untuk melanjutkan.
             </p>
@@ -152,7 +152,7 @@ export default function UpdaterAlert({
 
           {releaseNotes && (
             <div className={`w-full ${t.bgSunken} px-6 py-4 text-left border-y ${t.border}`}>
-              <span className={`text-xs font-bold uppercase tracking-wider ${t.textAccent}`}>Yang Baru:</span>
+              <span className={`text-xs font-bold ${t.textAccent}`}>Yang Baru:</span>
               <p className={`text-sm mt-1 ${t.textMain} whitespace-pre-wrap`}>{releaseNotes}</p>
             </div>
           )}

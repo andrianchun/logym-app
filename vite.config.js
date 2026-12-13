@@ -2,8 +2,41 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
+import path from 'path'
 
 const pkg = JSON.parse(fs.readFileSync('./package.json', 'utf8'))
+
+const createAntiIdmMiddleware = (rootDir) => (req, res, next) => {
+  const rawPath = (req.url || '').split('?')[0];
+  if (!/\.(hxdat|binz)$/i.test(rawPath)) return next();
+  try {
+    const cleanRel = decodeURIComponent(rawPath).replace(/^\/+/, '');
+    const resolvedBase = path.resolve(rootDir);
+    const filePath = path.resolve(resolvedBase, cleanRel);
+    if (!filePath.startsWith(resolvedBase + path.sep) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+      return next();
+    }
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain; charset=x-user-defined');
+    res.setHeader('Accept-Ranges', 'none');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.end(fs.readFileSync(filePath));
+  } catch {
+    next();
+  }
+};
+
+const antiIdmHeadersPlugin = () => ({
+  name: 'anti-idm-headers',
+  configureServer(server) {
+    server.middlewares.use(createAntiIdmMiddleware(path.resolve(process.cwd(), 'public')));
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use(createAntiIdmMiddleware(path.resolve(process.cwd(), 'dist')));
+  },
+});
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -13,6 +46,7 @@ export default defineConfig({
   // label saat download, bisa beda dari isi bundle.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
+    antiIdmHeadersPlugin(),
     react(),
     VitePWA({
       // Ubah dari autoUpdate jadi prompt supaya bisa munculin notif update di dalam app
@@ -61,6 +95,9 @@ export default defineConfig({
   ],
   server: {
     port: Number(process.env.PORT) || 5173,
+    watch: {
+      ignored: ['**/.ota-archive/**', '**/android/**', '**/dist/**', '**/public/apk/**'],
+    },
     headers: {
       // Firebase Auth pakai popup (signInWithPopup) yang butuh window.closed untuk
       // deteksi saat user selesai login. COOP default 'same-origin' memblokir ini
@@ -83,6 +120,8 @@ export default defineConfig({
           if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase') || id.includes('node_modules/@capacitor-firebase')) return 'vendor-firebase';
           if (id.includes('recharts') || id.includes('victory-vendor') || /node_modules\/d3-/.test(id)) return 'vendor-recharts';
           if (id.includes('lucide-react') || id.includes('@dnd-kit')) return 'vendor-ui';
+          if (id.includes('node_modules/three')) return 'vendor-three';
+          if (id.includes('node_modules/@mediapipe')) return 'vendor-mediapipe';
           return 'vendor';
         },
       },

@@ -47,7 +47,7 @@
   --brand-accent-hover: #3b82f6;
 }
 
-.ds-h1 { font-size: var(--text-h1); line-height: 1.2; font-weight: 900; }
+.ds-h1 { font-size: var(--text-h1); line-height: 1.2; font-weight: 800; }
 .ds-h2 { font-size: var(--text-h2); line-height: 1.35; font-weight: 700; }
 .ds-h3 { font-size: var(--text-h3); line-height: 1.4; font-weight: 700; }
 .ds-body { font-size: var(--text-body); line-height: 1.6; }

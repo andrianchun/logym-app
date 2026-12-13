@@ -8,6 +8,7 @@ import { calculateWorkoutCalories, calculateLiveWorkoutCalories, resolveExercise
 import { getCachedExercises } from '../utils/exerciseDbApi';
 import { WorkoutTimerPlugin } from '../utils/workoutTimerPlugin';
 import TwoFrameMotionLoop from './TwoFrameMotionLoop';
+import ProtectedLoopVideo from './ProtectedLoopVideo';
 import { getBaseWeightLabel } from './ExerciseCard';
 import { renderFormattedCoachMessage } from '../utils/miniMarkdown';
 import LogymToast from './LogymToast';
@@ -46,7 +47,7 @@ const LiveWorkoutStats = ({ workoutStartTime, userProfile, validExercises, exerc
 
   return (
     <div className="flex flex-col">
-      <span className={`text-xs font-black uppercase ${t.textMuted} tracking-widest`}>
+      <span className={`text-xs font-bold ${t.textMuted}`}>
         Durasi Latihan
       </span>
       <span className={`h2 ${t.textAccent} flex items-baseline gap-1.5`}>
@@ -124,7 +125,7 @@ const LiveRestStats = ({ restTargetTime, setRestTargetTime, isAllDone, theme, t,
          <Clock size={16} className={t.textMuted} />
       </div>
       <div className="flex flex-col">
-        <span className="text-xs font-black uppercase tracking-wider opacity-50">
+        <span className="text-xs font-bold opacity-50">
           Istirahat
         </span>
         <span className={`text-lg font-black ${restTimer === 0 ? 'text-green-500' : t.text}`}>
@@ -672,17 +673,17 @@ const ImmersiveWorkout = ({
     if (!exercise) return [];
     let items = [];
 
-    // 1. Video AI / HTML5 Video (MP4 / WebM)
+    // 1. Video AI / Terproteksi (.hxdat / MP4 / WebM)
     if (exercise.videoUrl) {
       const urls = exercise.videoUrl.split(/(?:,|\s)+/).filter(v => v.trim());
       urls.forEach(u => {
-        if (u.match(/\.(mp4|webm)$/i)) {
+        if (u.match(/\.(mp4|webm|hxdat)$/i)) {
           if (!items.some(it => it.url === u)) items.push({ type: 'video', url: u });
         }
       });
     }
 
-    if (exercise.gifUrl && exercise.gifUrl.match(/\.(mp4|webm)$/i)) {
+    if (exercise.gifUrl && exercise.gifUrl.match(/\.(mp4|webm|hxdat)$/i)) {
       if (!items.some(it => it.url === exercise.gifUrl)) {
         items.push({ type: 'video', url: exercise.gifUrl });
       }
@@ -717,7 +718,7 @@ const ImmersiveWorkout = ({
     // 3. Fallback: Thumbnail diam HANYA jika tidak ada video maupun motion loop
     if (items.length === 0) {
       const fallbackImg = exercise.thumbnailUrl || exercise.gifUrl;
-      if (fallbackImg && !fallbackImg.match(/\.(mp4|webm)$/i)) {
+      if (fallbackImg && !fallbackImg.match(/\.(mp4|webm|hxdat)$/i)) {
         items.push({ type: 'image', url: fallbackImg });
       }
     }
@@ -750,7 +751,6 @@ const ImmersiveWorkout = ({
   // Active Media Playback Logic
   React.useEffect(() => {
     const iframes = document.querySelectorAll('.immersive-video-iframe');
-    const videoObjs = document.querySelectorAll('.immersive-video-html5');
     
     iframes.forEach((iframe, idx) => {
       try {
@@ -760,16 +760,6 @@ const ImmersiveWorkout = ({
           iframe.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*');
         }
       } catch {}
-    });
-
-    videoObjs.forEach((videoObj, idx) => {
-      if (idx === activeMediaIndex) {
-        videoObj.playbackRate = 1;
-        videoObj.play().catch(() => {});
-      } else {
-        videoObj.playbackRate = 1;
-        videoObj.pause();
-      }
     });
   }, [activeMediaIndex, currentIndex]);
 
@@ -1213,23 +1203,17 @@ const ImmersiveWorkout = ({
                         className="absolute inset-0 w-full h-full object-cover opacity-20 blur-md scale-110 pointer-events-none" 
                       />
                     )}
-                    <video 
-                      src={media.url} 
-                      poster={resolvedEx?.thumbnailUrl || resolvedEx?.gifUrl || ''} 
-                      autoPlay={idx === activeMediaIndex} 
-                      loop 
-                      muted 
-                      playsInline 
-                      preload="auto" 
-                      disablePictureInPicture 
-                      controlsList="nodownload nofullscreen noremoteplayback" 
+                    <ProtectedLoopVideo
+                      src={media.url}
+                      poster={resolvedEx?.thumbnailUrl || resolvedEx?.gifUrl || ''}
+                      active={idx === activeMediaIndex}
                       onError={() => {
                         if (mediaItems.length > 1) {
                           const loopIdx = mediaItems.findIndex(m => m.type === 'motion-loop');
                           if (loopIdx !== -1 && activeMediaIndex === idx) setActiveMediaIndex(loopIdx);
                         }
                       }}
-                      className="immersive-video-html5 relative z-10 w-full h-full object-contain pointer-events-none drop-shadow-2xl" 
+                      className="immersive-video-html5 relative z-10 w-full h-full object-contain pointer-events-none drop-shadow-2xl"
                     />
                   </div>
                 ) : media.type === 'motion-loop' ? (
@@ -1301,7 +1285,7 @@ const ImmersiveWorkout = ({
                 className="p-2 -m-1 flex items-center justify-center focus:outline-none"
               >
                 <span
-                  className={`h-2 rounded-full transition-all duration-200 ${
+                  className={`h-2 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ${
                     idx === activeMediaIndex 
                       ? `w-8 ${t.bgAccent} shadow-md` 
                       : 'w-2 bg-white/40 hover:bg-white/70'
@@ -1314,7 +1298,7 @@ const ImmersiveWorkout = ({
         
         {/* Info Overlay */}
         <div className="absolute top-6 left-5 z-20 flex flex-col items-start drop-shadow-md">
-           <span className="text-white text-xs font-black uppercase tracking-widest leading-none drop-shadow-md shadow-black">
+           <span className="text-white text-xs font-bold leading-none drop-shadow-md shadow-black">
              {ex.equipment || 'Lainnya'}
            </span>
         </div>
@@ -1333,7 +1317,7 @@ const ImmersiveWorkout = ({
                 EXERCISE {currentIndex + 1} OF {validExercises.length}
               </p>
               {ex.supersetId && (
-                <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${t.bgAccent} text-white shadow-[0_0_12px_rgba(255,255,255,0.3)] border border-white/20 shrink-0`}>
+                <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${t.bgAccent} text-white shadow-[0_0_12px_rgba(255,255,255,0.3)] border border-white/20 shrink-0`}>
                   SUPERSET
                 </span>
               )}
@@ -1346,9 +1330,9 @@ const ImmersiveWorkout = ({
             <div className="relative shrink-0 z-50">
               <button 
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowHint(true); }}
-                className={`p-3 ${t.bgAccent} border-none text-white rounded-xl shadow-lg shadow-black/30 dark:shadow-black/60 transition-all flex items-center justify-center`}
+                className={`p-3 ${t.bgAccent} border-none text-white rounded-xl shadow-lg shadow-black/30 dark:shadow-black/60 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center`}
               >
-                <Brain size={24} className="animate-pulse" />
+                <Brain size={24} />
               </button>
               {showHint && createPortal(
                 <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 overscroll-contain touch-none">
@@ -1408,13 +1392,13 @@ const ImmersiveWorkout = ({
                                     <div className="w-16 h-px bg-white/20 mb-3 rounded-full" />
 
                                     {/* 4. Target Hari Ini */}
-                                    <h3 className={`font-black ${hint.isNewRecord ? 'text-lg sm:text-xl text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.8)] animate-pulse' : 'text-xs sm:text-sm text-sky-300/90'} tracking-widest uppercase mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
+                                    <h3 className={`font-bold ${hint.isNewRecord ? 'text-lg sm:text-xl text-sky-400' : 'text-xs sm:text-sm text-sky-300/90'} mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
                                       {hint.title || "TARGET HARI INI"}
                                     </h3>
 
                                     {/* 5. Badge Beban (Beban Plat, Bar, dll jika ada perbedaan beban) */}
                                     {hint.weightLabel && (
-                                      <span className="text-xs font-bold uppercase tracking-wider text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
+                                      <span className="text-xs font-bold text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
                                         Beban {hint.weightLabel}
                                       </span>
                                     )}
@@ -1469,12 +1453,12 @@ const ImmersiveWorkout = ({
                                   </>
                                 ) : (
                                   <>
-                                    <h3 className={`font-black ${hint.isNewRecord ? 'text-lg sm:text-xl text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.8)] animate-pulse' : 'text-xs sm:text-sm text-sky-300/90'} tracking-widest uppercase mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
+                                    <h3 className={`font-bold ${hint.isNewRecord ? 'text-lg sm:text-xl text-sky-400' : 'text-xs sm:text-sm text-sky-300/90'} mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
                                       {hint.title || "TARGET HARI INI"}
                                     </h3>
 
                                     {hint.weightLabel && (
-                                      <span className="text-xs font-bold uppercase tracking-wider text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
+                                      <span className="text-xs font-bold text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
                                         Beban {hint.weightLabel}
                                       </span>
                                     )}
@@ -1533,7 +1517,7 @@ const ImmersiveWorkout = ({
                               </>
                             ) : (
                               <>
-                                <h3 className="font-black text-xs sm:text-sm text-sky-300/90 tracking-widest uppercase mb-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+                                <h3 className="font-bold text-xs sm:text-sm text-sky-300/90 mb-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
                                   TARGET HARI INI
                                 </h3>
                                 <p className="text-slate-200 text-xs sm:text-sm font-medium leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] max-w-[280px]">
@@ -1636,7 +1620,7 @@ const ImmersiveWorkout = ({
                                  <span className="body-md uppercase font-bold">
                                    {isTreadmillMode ? 'Kec (km/j)' : 'Pace'}
                                  </span>
-                                 <button onClick={handleToggleTreadmill} className={`absolute right-0 sm:right-2 p-1.5 rounded-full ${t.bgAccentSoft} ${t.textAccent} hover:scale-110 transition-transform`} title="Ganti Mode (Treadmill / Lari)">
+                                 <button onClick={handleToggleTreadmill} className={`absolute right-0 sm:right-2 p-1.5 rounded-full ${t.bgAccentSoft} ${t.textAccent} transition-transform`} title="Ganti Mode (Treadmill / Lari)">
                                    <ArrowLeftRight size={12} />
                                  </button>
                                </div>
@@ -1649,7 +1633,7 @@ const ImmersiveWorkout = ({
                                ) : (
                                  <div className="w-full h-[120px] flex flex-col items-center justify-center opacity-80 pointer-events-none">
                                    <span className={`text-3xl font-black ${t.textMain}`}>{paceStr}</span>
-                                   <span className={`text-xs font-bold uppercase tracking-widest ${t.textMuted}`}>mnt/km</span>
+                                   <span className={`text-xs font-bold ${t.textMuted}`}>mnt/km</span>
                                  </div>
                                )}
                              </div>
@@ -1722,7 +1706,7 @@ const ImmersiveWorkout = ({
                   setSelectedSetIdx(i);
                 }}
                 style={{ flex: i === activeSetIdx ? 3 : (s.done || s.skipped ? 2 : 1) }}
-                className={`h-3 rounded-full transition-all duration-300 cursor-pointer ${
+                className={`h-3 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 cursor-pointer ${
                   s.type === 'warmup' ? `bg-amber-500` :
                   s.skipped ? `bg-rose-500` :
                   s.done ? `bg-emerald-500` : 
@@ -1852,7 +1836,7 @@ const ImmersiveWorkout = ({
             {activeSetDetail.isCardio ? (
               <div className="flex flex-col gap-5 w-full">
                 <div className="flex flex-col">
-                  <span className="text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Detak Jantung (BPM)</span>
+                  <span className="text-xs font-bold text-slate-500 mb-2">Detak Jantung (BPM)</span>
                   <input 
                     type="number"
                     value={activeSetDetail.heartRate}
@@ -1870,7 +1854,7 @@ const ImmersiveWorkout = ({
                 <div className="flex w-full">
                   {isTreadmillMode ? (
                     <div className="flex flex-col flex-1">
-                      <span className="text-xs font-black uppercase tracking-widest text-slate-500 mb-2 text-center">Incline (%)</span>
+                      <span className="text-xs font-bold text-slate-500 mb-2 text-center">Incline (%)</span>
                       <input 
                         type="number"
                         value={activeSetDetail.incline}
@@ -1887,7 +1871,7 @@ const ImmersiveWorkout = ({
                     </div>
                   ) : (
                     <div className="flex flex-col flex-1">
-                      <span className="text-xs font-black uppercase tracking-widest text-slate-500 mb-2 text-center">Elevasi (m)</span>
+                      <span className="text-xs font-bold text-slate-500 mb-2 text-center">Elevasi (m)</span>
                       <input 
                         type="number"
                         value={activeSetDetail.elevation}
@@ -1948,10 +1932,10 @@ const ImmersiveWorkout = ({
                               rir: tag.rir
                             });
                           }}
-                          className={`px-4 py-3 rounded-2xl text-sm font-bold border ${activeSetDetail.notes === tag.label ? tag.color + ' ring-2 ring-current' : 'bg-black/5 dark:bg-white/5 border-transparent hover:bg-black/10 dark:hover:bg-white/10'} text-left transition-all flex items-center justify-between`}
+                          className={`px-4 py-3 rounded-2xl text-sm font-bold border ${activeSetDetail.notes === tag.label ? tag.color + ' ring-2 ring-current' : 'bg-black/5 dark:bg-white/5 border-transparent hover:bg-black/10 dark:hover:bg-white/10'} text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-between`}
                         >
                           <span>{tag.label}</span>
-                          <span className="text-xs uppercase tracking-widest opacity-60">{rpeMode ? 'RPE ' + tag.rpe : 'RIR ' + tag.rir}</span>
+                          <span className="text-xs opacity-60">{rpeMode ? 'RPE ' + tag.rpe : 'RIR ' + tag.rir}</span>
                         </button>
                       ))}
                     </div>
@@ -1964,7 +1948,7 @@ const ImmersiveWorkout = ({
                       const newMode = !rpeMode;
                       setRpeMode(newMode);
                       localStorage.setItem('logym_rpe_mode', newMode);
-                    }} className="text-xs font-black tracking-widest uppercase text-slate-500 hover:text-blue-500 flex items-center gap-0.5 transition-colors">
+                    }} className="text-xs font-bold text-slate-500 hover:text-blue-500 flex items-center gap-0.5 transition-colors">
                       {rpeMode ? 'RPE' : 'RIR'} <ArrowLeftRight size={10} />
                     </button>
                     <button onClick={() => setShowIntensityInfo(!showIntensityInfo)} className="text-slate-400 hover:text-blue-500 transition-colors"><Info size={12} /></button>
@@ -2022,7 +2006,7 @@ const ImmersiveWorkout = ({
 
                               setActiveSetDetail({...activeSetDetail, rpe, rir, notes});
                             }}
-                            className={`flex-1 min-h-[26px] flex items-center justify-center rounded-full text-xs font-bold transition-all ${isSelected ? t.bgAccent + ' text-white shadow-md scale-110' : 'text-slate-500 hover:bg-black/10 dark:hover:bg-white/10'} `}
+                            className={`flex-1 min-h-[26px] flex items-center justify-center rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isSelected ? t.bgAccent + ' text-white shadow-md scale-110' : 'text-slate-500 hover:bg-black/10 dark:hover:bg-white/10'} `}
                           >
                             {val}
                           </button>
@@ -2048,7 +2032,7 @@ const ImmersiveWorkout = ({
               </button>
               <button 
                 onClick={() => handleSaveSetDetail(ex.id, activeSetDetail.setIdx, activeSetDetail)} 
-                className={`flex-[1.5] py-4 rounded-2xl ${t.bgAccent} text-white font-black text-lg shadow-xl shadow-blue-500/20 hover:scale-[1.02] transition-transform`}
+                className={`flex-[1.5] py-4 rounded-2xl ${t.bgAccent} text-white font-black text-lg shadow-xl shadow-blue-500/20 transition-transform`}
               >
                 Simpan
               </button>

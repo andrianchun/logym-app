@@ -391,17 +391,8 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
       if (navigator.share) {
         await navigator.share({ title: post.userName, text, url: shareUrl });
       } else {
-        const link = document.createElement('a');
-        link.download = `Logym-post-${post.userName}.jpg`;
-        if (el) {
-          const dataUrl = await toJpeg(el, { quality: 0.95, backgroundColor: isDark ? '#0f172a' : '#f1f5f9' });
-          link.href = dataUrl;
-          link.click();
-          await showAlert('Gambar postingan berhasil diunduh!', { type: 'success' });
-        } else {
-          navigator.clipboard?.writeText(text);
-          await showAlert('Teks postingan disalin ke clipboard!', { type: 'success' });
-        }
+        await navigator.clipboard?.writeText(shareUrl || text);
+        await showAlert('Tautan postingan disalin ke papan klip!', { type: 'success' });
       }
     } catch (err) {
       console.error(err);
@@ -415,9 +406,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
         onClick={() => setViewingProfile({ userId, userName, userPhoto })}
         className="shrink-0 relative group"
       >
-        {isTopTen && (
-          <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-cyan-300 via-blue-500 to-indigo-600 animate-pulse-slow opacity-80 blur-[2px]" />
-        )}
         <div className={`relative ${isTopTen ? 'ring-2 ring-blue-400 p-[2px]' : ''} rounded-full bg-${isDark ? 'slate-800' : 'white'} z-10 w-9 h-9 flex items-center justify-center overflow-hidden`}>
           {userPhoto ? (
             <img
@@ -485,7 +473,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                 {post.userName}
               </button>
               {post.sourceApp && (
-                <span className={`px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
+                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                   String(post.sourceApp).toLowerCase() === 'lomeal'
                     ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                     : 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
@@ -820,7 +808,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                     t={t} 
                     onOpenProfile={({ userId, userName, userPhoto }) => setViewingProfile({ userId, userName, userPhoto })}
                   />
-                  <button onClick={handleImportProgram} className={`w-full py-2 rounded-xl text-xs font-black shadow-sm hover:opacity-80 active:scale-95 transition-all ${t.bgAccent}`}>
+                  <button onClick={handleImportProgram} className={`w-full py-2 rounded-xl text-xs font-black shadow-sm hover:opacity-80 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${t.bgAccent}`}>
                     Simpan Program
                   </button>
                 </div>
@@ -831,12 +819,12 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
             {post.type === 'achievement' && (
               <div className={`p-4 rounded-2xl ${isDark ? 'bg-amber-900/10' : 'bg-amber-50'} border ${isDark ? 'border-amber-500/10' : 'border-amber-500/20'} mb-3 flex items-center justify-between`}>
                 <div>
-                  <div className={`text-xs font-bold ${isDark ? 'text-amber-500' : 'text-amber-600'} uppercase tracking-wider mb-1 flex items-center gap-1`}>
+                  <div className={`text-xs font-bold ${isDark ? 'text-amber-500' : 'text-amber-600'} mb-1 flex items-center gap-1`}>
                     <Award size={12} />
                     Lencana Terbuka
                   </div>
                   <h5 className={`font-black text-sm ${t.textMain} leading-snug`}>{post.achievementTitle}</h5>
-                  <p className={`text-xs ${t.textMuted} mt-1`}>Berhasil membuka pencapaian baru!</p>
+                  <p className={`text-xs ${t.textMuted} mt-1`}>Membuka pencapaian baru</p>
                 </div>
                 <div className="shrink-0 -mr-2">
                   <UnifiedBadge achievementId={post.achievementId} achievementTitle={post.achievementTitle} isDark={isDark} t={t} />
@@ -850,7 +838,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
           {/* Like */}
           <button
             onClick={() => handleLike(post)}
-            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-90 ${
+            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-90 ${
               liked ? 'text-rose-500 bg-rose-500/10' : `${t.textMuted} hover:bg-rose-500/10 hover:text-rose-500`
             }`}
           >
@@ -860,7 +848,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
           {/* Comment */}
           <button
             onClick={() => handleExpandComments(post.id)}
-            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold transition-all ${commentsOpen ? `${t.textAccent} ${t.bgAccentSoft}` : `${t.textMuted} hover:${t.bgAccentSoft} hover:${t.textAccent}`}`}
+            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${commentsOpen ? `${t.textAccent} ${t.bgAccentSoft}` : `${t.textMuted} hover:${t.bgAccentSoft} hover:${t.textAccent}`}`}
           >
             <MessageCircle size={13} /> {post.commentCount || 0}
           </button>
@@ -868,7 +856,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
           {/* Repost */}
           <button
             onClick={() => handleRepost(post)}
-            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold ${t.textMuted} hover:bg-green-500/10 hover:text-green-500 transition-all`}
+            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold ${t.textMuted} hover:bg-green-500/10 hover:text-green-500 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
             title="Repost"
           >
             <RefreshCw size={13} />
@@ -877,7 +865,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
           {/* Native share */}
           <button
             onClick={() => handleNativeShare(post)}
-            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold ${t.textMuted} hover:bg-violet-500/10 hover:text-violet-500 transition-all`}
+            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-bold ${t.textMuted} hover:bg-blue-500/10 hover:text-blue-500 transition-colors`}
             title="Bagikan"
           >
             <Share2 size={13} />
@@ -955,7 +943,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                 <button
                   onClick={() => handleSendComment(post)}
                   disabled={!commentInput[post.id]?.trim()}
-                  className={`p-1.5 rounded-xl ${commentInput[post.id]?.trim() ? `${t.bgAccent} text-white` : `${t.textMuted} opacity-40`} transition-all`}
+                  className={`p-1.5 rounded-xl ${commentInput[post.id]?.trim() ? `${t.bgAccent} text-white` : `${t.textMuted} opacity-40`} transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
                 >
                   <Send size={12} />
                 </button>
@@ -1044,7 +1032,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Trophy size={18} className="text-amber-500" />
-                <span className={`text-xs font-black uppercase tracking-wider ${t.textMain}`}>Top Atlet Minggu Ini</span>
+                <span className={`text-xs font-bold ${t.textMain}`}>Top Atlet Minggu Ini</span>
               </div>
               <span className={`text-xs font-bold ${t.textMuted}`}>Reset Senin</span>
             </div>
@@ -1122,7 +1110,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
       {/* FAB Create Post */}
       <button
         onClick={() => setIsCreatingPost(true)}
-        className={`fixed bottom-24 right-4 z-50 w-14 h-14 rounded-full ${t.bgAccent} shadow-xl ${t.shadowAccent} flex justify-center items-center hover:scale-105 active:scale-95 transition-all`}
+        className={`fixed bottom-24 right-4 z-50 w-14 h-14 rounded-full ${t.bgAccent} shadow-xl ${t.shadowAccent} flex justify-center items-center active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
       >
         <Plus size={28} />
       </button>
@@ -1154,7 +1142,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
               <button 
                 onClick={handleEditSave}
                 disabled={isSavingEdit}
-                className={`px-5 py-2.5 rounded-2xl font-black text-sm ${t?.bgAccent || 'bg-blue-500 text-white'} shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0 flex items-center gap-1.5`}
+                className={`px-5 py-2.5 rounded-2xl font-black text-sm ${t?.bgAccent || 'bg-blue-500 text-white'} shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0 flex items-center gap-1.5`}
               >
                 {isSavingEdit ? <Loader2 size={16} className="animate-spin" /> : <><Check size={16} /> Simpan</>}
               </button>
@@ -1214,7 +1202,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                     <button
                       type="button"
                       onClick={() => editFileInputRef.current?.click()}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all ${
+                      className={`text-xs font-bold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         isDark ? 'bg-white/10 border-white/15 text-sky-400 hover:bg-white/15' : 'bg-black/5 border-black/10 text-sky-600 hover:bg-black/10'
                       }`}
                     >
@@ -1255,7 +1243,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                             ...prev,
                             imageUrls: prev.imageUrls.filter((_, idx) => idx !== i)
                           }))}
-                          className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-md transition-all active:scale-90"
+                          className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-90"
                           title="Hapus Foto"
                         >
                           <X size={12} strokeWidth={2.5} />
@@ -1278,7 +1266,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                               ...prev,
                               newFiles: prev.newFiles.filter((_, idx) => idx !== i)
                             }))}
-                            className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-md transition-all active:scale-90"
+                            className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-90"
                             title="Hapus Foto"
                           >
                             <X size={12} strokeWidth={2.5} />

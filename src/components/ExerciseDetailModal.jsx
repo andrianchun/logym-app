@@ -1,12 +1,18 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Dumbbell, History, Calculator, Replace, Video, Info, ChevronLeft, ChevronRight, Loader2, Play } from 'lucide-react';
+import { X, Dumbbell, History, Calculator, Replace, Video, Info, ChevronLeft, ChevronRight, Loader2, Play, Box, Camera } from 'lucide-react';
 import { formatTarget, resolveProjectedProgramId, defaultMasterExercises, findMatchingMasterExercise, cleanExerciseNameForMatching, canonicalizeExercise, exerciseAliasMap, resolveExerciseDbId, resolveLoggedExercise, getExerciseDisplayName } from '../data/constants';
 import { getCachedExercises, fetchExercisesFromApi } from '../utils/exerciseDbApi';
 import { resolveExerciseKind, estimate10RM, estimate1RM, getEquipmentConfig, calculateActualWeight, getSetActualWeight, buildExLookupByName, canonicalExId } from '../utils/workoutCalc';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
 import SwipeInput from './SwipeInput';
 import TwoFrameMotionLoop from './TwoFrameMotionLoop';
+import ProtectedLoopVideo from './ProtectedLoopVideo';
+import exercise3dConfig from '../data/exercise3dConfig.json';
+import { resolveExercise3DConfig } from '../utils/tempoEngine';
+
+const Exercise3DViewer = React.lazy(() => import('./Exercise3DViewer'));
+const ARPostureChecker = React.lazy(() => import('./ARPostureChecker'));
 
 export const isSameExerciseEntity = (e1, e2) => {
   if (!e1 || !e2) return false;
@@ -327,17 +333,17 @@ const ExerciseDetailModal = ({
     let items = [];
     if (!exercise) return items;
 
-    // 1. Video AI / HTML5 Video (MP4 / WebM)
+    // 1. Video AI / Terproteksi (.hxdat / MP4 / WebM)
     if (exercise.videoUrl) {
       const urls = exercise.videoUrl.split(/(?:,|\s)+/).filter(v => v.trim());
       urls.forEach(u => {
-        if (u.match(/\.(mp4|webm)$/i)) {
+        if (u.match(/\.(mp4|webm|hxdat)$/i)) {
           if (!items.some(it => it.url === u)) items.push({ type: 'video', url: u });
         }
       });
     }
 
-    if (exercise.gifUrl && exercise.gifUrl.match(/\.(mp4|webm)$/i)) {
+    if (exercise.gifUrl && exercise.gifUrl.match(/\.(mp4|webm|hxdat)$/i)) {
       if (!items.some(it => it.url === exercise.gifUrl)) {
         items.push({ type: 'video', url: exercise.gifUrl });
       }
@@ -373,7 +379,7 @@ const ExerciseDetailModal = ({
     // Sesuai permintaan user: "ketika dibuka detail latihan, mending thumbnail yg diam itu gausah, langsung saja dikasih gif yang gerak2 itu aja."
     if (items.length === 0) {
       const fallbackImg = exercise.thumbnailUrl || exercise.gifUrl;
-      if (fallbackImg && !fallbackImg.match(/\.(mp4|webm)$/i)) {
+      if (fallbackImg && !fallbackImg.match(/\.(mp4|webm|hxdat)$/i)) {
         items.push({ type: 'image', url: fallbackImg });
       }
     }
@@ -408,10 +414,9 @@ const ExerciseDetailModal = ({
     setIsVideoReady(false);
   }, [activeMediaIndex]);
 
-  // Sinkronisasi pemutaran video YouTube & HTML5 video saat swipe media
+  // Sinkronisasi pemutaran video YouTube saat swipe media
   React.useEffect(() => {
     const iframes = document.querySelectorAll('.exercise-video-iframe');
-    const videoObjs = document.querySelectorAll('.exercise-video-html5');
 
     iframes.forEach((iframe, idx) => {
       try {
@@ -422,16 +427,6 @@ const ExerciseDetailModal = ({
             iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*');
             iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
           }
-        }
-      } catch (err) {}
-    });
-
-    videoObjs.forEach((v, idx) => {
-      try {
-        if (idx === activeMediaIndex) {
-          v.play().catch(() => {});
-        } else {
-          v.pause();
         }
       } catch (err) {}
     });
@@ -496,6 +491,18 @@ const ExerciseDetailModal = ({
   const [tabTouchStart, setTabTouchStart] = useState(null);
   const [tabTouchEnd, setTabTouchEnd] = useState(null);
 
+  const ex3dConfig = useMemo(
+    () => resolveExercise3DConfig(ex, exercise3dConfig),
+    [ex]
+  );
+  const [mediaViewMode, setMediaViewMode] = useState('guide'); // 'guide' | '3d'
+  const [showARChecker, setShowARChecker] = useState(false);
+
+  useEffect(() => {
+    setMediaViewMode('guide');
+    setShowARChecker(false);
+  }, [initialEx]);
+
   // SEMUA HOOK SUDAH DIPANGGIL DI ATAS TITIK INI — jangan pernah menyisipkan `return` sebelumnya.
   //
   // Dulu dua cabang di bawah ini berdiri SEBELUM sembilan hook (mediaItems, activeMediaIndex,
@@ -543,7 +550,7 @@ const ExerciseDetailModal = ({
                     ></iframe>
                   </div>
                   <div className="p-4">
-                    <a href={`https://youtu.be/${vid.videoId}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-red-600 text-white font-bold body-lg hover:bg-red-700 active:scale-95 transition-all">
+                    <a href={`https://youtu.be/${vid.videoId}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-red-600 text-white font-bold body-lg hover:bg-red-700 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]">
                       <Play size={20} className="fill-white" /> Buka di Aplikasi YouTube
                     </a>
                   </div>
@@ -585,8 +592,42 @@ const ExerciseDetailModal = ({
     <div className={`fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in no-swipe overscroll-contain touch-none`} onClick={onClose}>
       <div className={`w-full max-w-md sm:max-w-4xl mx-auto ${t.bgCard} rounded-[2.5rem] overflow-hidden flex flex-col sm:flex-row h-[85vh] sm:h-[80vh] animate-in zoom-in-95 duration-200 shadow-2xl overscroll-contain`} onClick={e => e.stopPropagation()}>
         
-        {/* Kolom Kiri: Header with Video/Image */}
+        {/* Kolom Kiri: Header with Video/Image or 3D Viewer */}
         <div className="w-full sm:w-[45%] flex flex-col relative shrink-0 bg-black h-[50%] sm:h-auto rounded-b-[2.5rem] sm:rounded-none z-10 shadow-[0_8px_30px_rgb(0,0,0,0.15)] overflow-hidden">
+          {mediaViewMode === '3d' && ex3dConfig ? (
+            <div className="relative w-full h-full">
+              <React.Suspense
+                fallback={
+                  <div className="w-full h-full flex items-center justify-center bg-[#070b14] text-white">
+                    <Loader2 size={28} className="animate-spin text-sky-400" />
+                  </div>
+                }
+              >
+                <Exercise3DViewer exercise={ex} t={t} lang={lang} />
+              </React.Suspense>
+
+              <div className="absolute top-3 right-14 sm:right-3 z-30 flex items-center rounded-full bg-black/70 border border-white/15 p-1 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => setMediaViewMode('guide')}
+                  className="min-h-[36px] px-3 rounded-full text-sm font-bold text-slate-200 hover:text-white transition"
+                >
+                  {lang?.id === 'EN' ? 'Guide' : 'Panduan'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMediaViewMode('3d')}
+                  className={`min-h-[36px] px-3 rounded-full text-sm font-bold ${t.bgAccent} shadow`}
+                >
+                  3D
+                </button>
+              </div>
+
+              <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className="absolute top-3 right-3 bg-black/60 text-white p-2 rounded-full hover:bg-black/80 backdrop-blur-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] sm:hidden z-30">
+                <X size={20} />
+              </button>
+            </div>
+          ) : (
           <div 
             className="relative w-full h-full overflow-hidden group touch-pan-y"
             onTouchStart={onTouchStart}
@@ -617,21 +658,17 @@ const ExerciseDetailModal = ({
                             className="absolute inset-0 w-full h-full object-cover opacity-25 blur-2xl scale-125 pointer-events-none" 
                           />
                         )}
-                        <video 
-                          src={media.url} 
-                          poster={ex?.thumbnailUrl || ex?.gifUrl || ''} 
-                          autoPlay={idx === activeMediaIndex} 
-                          loop 
-                          muted 
-                          playsInline 
-                          preload="auto" 
+                        <ProtectedLoopVideo
+                          src={media.url}
+                          poster={ex?.thumbnailUrl || ex?.gifUrl || ''}
+                          active={idx === activeMediaIndex}
                           onError={() => {
                             if (mediaItems.length > 1) {
                               const loopIdx = mediaItems.findIndex(m => m.type === 'motion-loop');
                               if (loopIdx !== -1 && activeMediaIndex === idx) setActiveMediaIndex(loopIdx);
                             }
                           }}
-                          className="exercise-video-html5 relative z-10 w-full h-full object-contain pointer-events-none drop-shadow-2xl transition-all duration-300" 
+                          className="exercise-video-html5 relative z-10 w-full h-full object-contain pointer-events-none drop-shadow-2xl transition-all duration-300"
                         />
                       </div>
                     ) : media.type === 'motion-loop' ? (
@@ -658,13 +695,13 @@ const ExerciseDetailModal = ({
               <div className="absolute inset-y-0 left-0 right-0 flex items-center justify-between px-2 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button 
                   onClick={(e) => { e.stopPropagation(); setActiveMediaIndex(prev => prev > 0 ? prev - 1 : mediaItems.length - 1); }}
-                  className="p-2 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70 transition-all active:scale-95"
+                  className="p-2 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
                 >
                   <ChevronLeft size={20} />
                 </button>
                 <button 
                   onClick={(e) => { e.stopPropagation(); setActiveMediaIndex(prev => prev < mediaItems.length - 1 ? prev + 1 : 0); }}
-                  className="p-2 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70 transition-all active:scale-95"
+                  className="p-2 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
                 >
                   <ChevronRight size={20} />
                 </button>
@@ -677,10 +714,29 @@ const ExerciseDetailModal = ({
               <span>{ex.equipment || 'Body Weight'}</span>
             </div>
 
+            {ex3dConfig && (
+              <div className="absolute top-3 right-14 sm:right-4 z-20 flex items-center rounded-full bg-black/65 border border-white/15 p-1 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setMediaViewMode('guide'); }}
+                  className={`min-h-[36px] px-3 rounded-full text-sm font-bold transition ${mediaViewMode === 'guide' ? `${t.bgAccent} shadow` : 'text-slate-200 hover:text-white'}`}
+                >
+                  {lang?.id === 'EN' ? 'Guide' : 'Panduan'}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setMediaViewMode('3d'); }}
+                  className={`min-h-[36px] px-3 rounded-full text-sm font-bold transition ${mediaViewMode === '3d' ? `${t.bgAccent} shadow` : 'text-slate-200 hover:text-white'}`}
+                >
+                  3D
+                </button>
+              </div>
+            )}
+
             {/* Top gradient for obscuring iframe remnants and better button visibility */}
             <div className="absolute top-0 left-0 w-full h-24 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 pointer-events-none"></div>
 
-            <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 backdrop-blur-sm transition-all sm:hidden z-20">
+            <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 backdrop-blur-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] sm:hidden z-20">
               <X size={20} />
             </button>
             
@@ -708,7 +764,7 @@ const ExerciseDetailModal = ({
                         setActiveMediaIndex(idx);
                       }}
                       aria-label={`Media ${idx + 1}`}
-                      className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      className={`h-2.5 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 cursor-pointer ${
                         idx === activeMediaIndex 
                           ? `w-8 ${t.bgAccent} shadow-md` 
                           : 'w-2.5 bg-white/50 hover:bg-white/80'
@@ -719,12 +775,13 @@ const ExerciseDetailModal = ({
               )}
             </div>
           </div>
+          )}
         </div>
 
         {/* Kolom Kanan: Action Tabs & Tab Content */}
         <div className="w-full sm:w-[55%] flex flex-col bg-transparent overflow-hidden h-full relative">
           {/* Desktop Close Button */}
-          <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className="hidden sm:flex absolute top-3 right-3 bg-black/5 hover:bg-rose-500 hover:text-white dark:bg-white/5 dark:hover:bg-rose-500 text-slate-500 dark:text-slate-300 p-2 rounded-full transition-all z-20">
+          <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className="hidden sm:flex absolute top-3 right-3 bg-black/5 hover:bg-rose-500 hover:text-white dark:bg-white/5 dark:hover:bg-rose-500 text-slate-500 dark:text-slate-300 p-2 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] z-20">
             <X size={20} />
           </button>
 
@@ -745,16 +802,40 @@ const ExerciseDetailModal = ({
                 {/* Tab 1: Instruksi */}
                 <div className="w-1/3 h-full p-6 pb-24 overflow-y-auto hide-scrollbar overscroll-contain touch-pan-y">
                   <div className="space-y-4">
-                    {!ex.ytVideo && (
-                      <a 
-                        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' shorts tutorial @DeltaBolic @fitnessonlineapp @officialdemic')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600 active:scale-[0.98] transition-all shadow-md shadow-rose-500/20"
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowARChecker(true)}
+                        className={`flex-1 min-w-[180px] min-h-[48px] px-4 rounded-2xl ${t.bgAccent} font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all`}
                       >
-                        <Video size={16} /> Cari Online
-                      </a>
-                    )}
+                        <Camera size={18} />
+                        {lang?.id === 'EN' ? 'Check Posture (AI PT)' : 'Cek Postur (AI PT)'}
+                      </button>
+
+                      {ex3dConfig && (
+                        <button
+                          type="button"
+                          onClick={() => setMediaViewMode((m) => (m === '3d' ? 'guide' : '3d'))}
+                          className={`min-h-[48px] px-4 rounded-2xl border ${t.border} ${t.btnBg} ${t.textMain} font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
+                        >
+                          <Box size={18} />
+                          {mediaViewMode === '3d'
+                            ? (lang?.id === 'EN' ? '2D Guide' : 'Panduan 2D')
+                            : (lang?.id === 'EN' ? '3D Viewer' : 'Lihat 3D')}
+                        </button>
+                      )}
+
+                      {!ex.ytVideo && (
+                        <a 
+                          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' shorts tutorial @DeltaBolic @fitnessonlineapp @officialdemic')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-2xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md shadow-rose-500/20"
+                        >
+                          <Video size={16} /> {lang?.id === 'EN' ? 'Search Online' : 'Cari Online'}
+                        </a>
+                      )}
+                    </div>
                     
                     <div>
                       {activeInstructions && activeInstructions.length > 0 ? (
@@ -918,7 +999,7 @@ const ExerciseDetailModal = ({
                              <div className={`p-3.5 rounded-xl ${t.bgCard} border ${t.border} text-left text-xs ${t.textMuted} space-y-2 shadow-lg mb-4`}>
                                 <p>Kalkulator RM (Repetition Maximum) digunakan untuk mengestimasi beban maksimal yang bisa kamu angkat berdasarkan set terbaikmu.</p>
                                 <p>Acuan 10RM kamu diambil dari <b>sesi terakhir</b> latihan ini (<b>{best10RM} {isImp ? 'lbs' : 'kg'}</b>){historyMax10RM > best10RM ? <> — rekor tertingginya <b>{historyMax10RM} {isImp ? 'lbs' : 'kg'}</b></> : null}. Jadi angkanya ikut turun kalau kamu deload, dan salah input bisa terkoreksi sendiri di sesi berikutnya. Mau menetapkan acuan sendiri? Sesuaikan angkanya lalu <b>Simpan</b>.</p>
-                                <p className="text-sky-400/90 font-medium">💡 <b>Catatan Beban:</b> Angka RM menggunakan <b>total beban aktual</b> (termasuk stik barbel/sled), sehingga standar kekuatan konsisten di semua alat.</p>
+                                <p className="text-sky-400/90 font-medium"><b>Catatan beban:</b> Angka RM menggunakan <b>total beban aktual</b> (termasuk stik barbel/sled), sehingga standar kekuatan konsisten di semua alat.</p>
                              </div>
                           )}
    
@@ -950,11 +1031,11 @@ const ExerciseDetailModal = ({
                           <div className={`p-5 rounded-2xl bg-gradient-to-br ${t.gradientBg} shadow-xl border border-white/10`}>
                             <div className="flex justify-between items-center mb-3 border-b border-white/20 pb-3">
                               <div>
-                                <p className="text-white/80 text-xs uppercase tracking-wider mb-0.5">Estimasi 1RM</p>
+                                <p className="text-white/80 text-xs mb-0.5">Estimasi 1RM</p>
                                 <p className="text-white h3">{oneRM} <span className="body-md">{isImp ? 'lbs' : 'kg'}</span></p>
                               </div>
                               <div className="text-right">
-                                <p className="text-white/80 text-xs uppercase tracking-wider mb-0.5">Estimasi 10RM</p>
+                                <p className="text-white/80 text-xs mb-0.5">Estimasi 10RM</p>
                                 <p className="text-white h3">{calculated10RM} <span className="body-md">{isImp ? 'lbs' : 'kg'}</span></p>
                               </div>
                             </div>
@@ -962,9 +1043,9 @@ const ExerciseDetailModal = ({
                             <button 
                               onClick={handleSave10RM}
                               disabled={isRmSaved || calculated10RM === stored10RM || calculated10RM === best10RM}
-                              className={`w-full py-2.5 font-black body-lg rounded-xl shadow-md transition-all ${isRmSaved ? t.bgAccent : (calculated10RM === stored10RM || calculated10RM === best10RM ? 'bg-white/20 text-white/50 cursor-not-allowed' : 'bg-white text-black hover:bg-slate-100 active:scale-95')}`}
+                              className={`w-full py-2.5 font-black body-lg rounded-xl shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isRmSaved ? t.bgAccent : (calculated10RM === stored10RM || calculated10RM === best10RM ? 'bg-white/20 text-white/50 cursor-not-allowed' : 'bg-white text-black hover:bg-slate-100 active:scale-95')}`}
                             >
-                              {isRmSaved ? 'Tersimpan ✓' : (calculated10RM === best10RM ? 'Otomatis Tersimpan' : 'Simpan Acuan Baru')}
+                              {isRmSaved ? 'Tersimpan' : (calculated10RM === best10RM ? 'Otomatis Tersimpan' : 'Simpan Acuan Baru')}
                             </button>
                           </div>
                        </div>
@@ -983,24 +1064,24 @@ const ExerciseDetailModal = ({
             <div className="absolute bottom-6 left-0 right-0 flex justify-between gap-3 px-5 z-20 pointer-events-none w-full max-w-md mx-auto">
               <button 
                 onClick={() => setActiveTab('info')}
-                className={`h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl pointer-events-auto backdrop-blur-xl border border-black/10 dark:border-white/10 ${activeTab === 'info' ? `flex-1 ${t.bgAccent} text-white px-5` : 'w-14 bg-white/50 dark:bg-white/10 ' + t.textMain}`}
+                className={`h-14 rounded-full flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 shadow-xl pointer-events-auto backdrop-blur-xl border border-black/10 dark:border-white/10 ${activeTab === 'info' ? `flex-1 ${t.bgAccent} text-white px-5` : 'w-14 bg-white/50 dark:bg-white/10 ' + t.textMain}`}
               >
                 <Info size={24} className="shrink-0" />
-                <span className={`font-black text-xs uppercase tracking-wider whitespace-nowrap transition-all duration-300 ${activeTab === 'info' ? 'max-w-xs opacity-100 ml-2.5' : 'max-w-0 opacity-0 overflow-hidden m-0'}`}>Instruksi</span>
+                <span className={`font-bold text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${activeTab === 'info' ? 'max-w-xs opacity-100 ml-2.5' : 'max-w-0 opacity-0 overflow-hidden m-0'}`}>Instruksi</span>
               </button>
               <button 
                 onClick={() => setActiveTab('history')}
-                className={`h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl pointer-events-auto backdrop-blur-xl border border-black/10 dark:border-white/10 ${activeTab === 'history' ? `flex-1 ${t.bgAccent} text-white px-5` : 'w-14 bg-white/50 dark:bg-white/10 ' + t.textMain}`}
+                className={`h-14 rounded-full flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 shadow-xl pointer-events-auto backdrop-blur-xl border border-black/10 dark:border-white/10 ${activeTab === 'history' ? `flex-1 ${t.bgAccent} text-white px-5` : 'w-14 bg-white/50 dark:bg-white/10 ' + t.textMain}`}
               >
                 <History size={24} className="shrink-0" />
-                <span className={`font-black text-xs uppercase tracking-wider whitespace-nowrap transition-all duration-300 ${activeTab === 'history' ? 'max-w-xs opacity-100 ml-2.5' : 'max-w-0 opacity-0 overflow-hidden m-0'}`}>Riwayat</span>
+                <span className={`font-bold text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${activeTab === 'history' ? 'max-w-xs opacity-100 ml-2.5' : 'max-w-0 opacity-0 overflow-hidden m-0'}`}>Riwayat</span>
               </button>
               <button 
                 onClick={() => setActiveTab('calc')}
-                className={`h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl pointer-events-auto backdrop-blur-xl border border-black/10 dark:border-white/10 ${activeTab === 'calc' ? `flex-1 ${t.bgAccent} text-white px-5` : 'w-14 bg-white/50 dark:bg-white/10 ' + t.textMain}`}
+                className={`h-14 rounded-full flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 shadow-xl pointer-events-auto backdrop-blur-xl border border-black/10 dark:border-white/10 ${activeTab === 'calc' ? `flex-1 ${t.bgAccent} text-white px-5` : 'w-14 bg-white/50 dark:bg-white/10 ' + t.textMain}`}
               >
                 <Calculator size={24} className="shrink-0" />
-                <span className={`font-black text-xs uppercase tracking-wider whitespace-nowrap transition-all duration-300 ${activeTab === 'calc' ? 'max-w-xs opacity-100 ml-2.5' : 'max-w-0 opacity-0 overflow-hidden m-0'}`}>
+                <span className={`font-bold text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${activeTab === 'calc' ? 'max-w-xs opacity-100 ml-2.5' : 'max-w-0 opacity-0 overflow-hidden m-0'}`}>
                   {initialExType === 'cardio' ? 'Pace' : 'RM Calc'}
                 </span>
               </button>
@@ -1009,6 +1090,17 @@ const ExerciseDetailModal = ({
         </div>
 
       </div>
+      {showARChecker && (
+        <React.Suspense fallback={null}>
+          <ARPostureChecker
+            exercise={ex}
+            t={t}
+            lang={lang}
+            soundEnabled={soundEnabled}
+            onClose={() => setShowARChecker(false)}
+          />
+        </React.Suspense>
+      )}
     </div>,
     document.body
   );

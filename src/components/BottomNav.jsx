@@ -25,7 +25,7 @@ const BottomNav = ({ t, lang, activeTab, setActiveTab, setIsEditingMode }) => {
 
   return (
     <div data-bottom-nav className="fixed bottom-0 left-0 right-0 z-40 pb-safe px-2 pointer-events-none select-none">
-      <div className={`pointer-events-auto grid grid-cols-5 items-center max-w-2xl mx-auto mb-3 px-1 py-1.5 rounded-[28px] border ${t.border} ${t.bottomNavBg || t.navBg} ${t.glow} gap-0.5 touch-manipulation`}>
+      <div className={`pointer-events-auto grid grid-cols-5 items-center max-w-2xl mx-auto mb-3 px-1 py-1 rounded-[28px] border ${t.border} ${t.bottomNavBg || t.navBg} shadow-lg shadow-black/10 gap-0 touch-manipulation`}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -33,10 +33,10 @@ const BottomNav = ({ t, lang, activeTab, setActiveTab, setIsEditingMode }) => {
               key={tab.id}
               type="button"
               onClick={() => handleTabClick(tab.id)}
-              className={`relative flex flex-col items-center justify-center h-[54px] rounded-[22px] border touch-manipulation px-0.5 overflow-hidden active:opacity-80 ${isActive ? `${t.bgAccentSoft} ${t.navBorderActive} ${t.navIconActive}` : `bg-transparent border-transparent ${t.navIconInactive}`}`}
+              className={`relative flex flex-col items-center justify-center h-14 rounded-3xl border touch-manipulation px-0 overflow-hidden transition-colors active:opacity-80 ${isActive ? `${t.bgAccentSoft} ${t.navBorderActive} ${t.navIconActive}` : `bg-transparent border-transparent ${t.navIconInactive}`}`}
             >
               <tab.icon size={20} strokeWidth={isActive ? 2.4 : 1.9} className="shrink-0" />
-              <span className={`text-xs leading-none mt-1 whitespace-nowrap truncate max-w-full ${isActive ? 'font-bold' : 'font-medium opacity-75'}`}>
+              <span className={`text-xs leading-none mt-1 whitespace-nowrap truncate max-w-full ${isActive ? 'font-semibold' : 'font-medium opacity-80'}`}>
                 {tab.label}
               </span>
             </button>

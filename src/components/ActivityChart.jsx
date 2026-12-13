@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import { centerOnClick } from '../utils/stripCenter';
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import { getLocalYMD } from '../data/constants';
 import { formatNumber, formatSleepDuration } from '../utils/numberFormat';
@@ -1236,7 +1237,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
        )}
 
          {chartMetricsList.length > 1 && (
-           <div className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar snap-x" style={{ WebkitOverflowScrolling: 'touch' }}>
+           <div onClick={centerOnClick} className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar snap-x" style={{ WebkitOverflowScrolling: 'touch' }}>
               {chartMetricsList.map(metric => {
                   const isActive = activeMetric === metric.key;
                   return (

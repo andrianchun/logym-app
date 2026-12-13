@@ -15,7 +15,7 @@ export default function UnifiedBadge({ achievementId, achievementTitle, isUnlock
   return (
     <div 
       onClick={onClick}
-      className={`flex flex-col items-center justify-start ${!isUnlocked ? 'opacity-50 grayscale' : ''} shrink-0 w-24 ${onClick ? 'cursor-pointer hover:scale-105 active:scale-95 transition-all' : ''}`}
+      className={`flex flex-col items-center justify-start ${!isUnlocked ? 'opacity-50 grayscale' : ''} shrink-0 w-24 ${onClick ? 'cursor-pointer active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow]' : ''}`}
     >
       <div className={`w-16 h-16 rounded-full ${ach.bg} ${ach.color} flex items-center justify-center mb-2 shadow-sm relative ${ach.borderColor ? `border ${ach.borderColor}` : ''} overflow-hidden`}>
         {ach.imageUrl ? (
@@ -35,7 +35,7 @@ export default function UnifiedBadge({ achievementId, achievementTitle, isUnlock
               style={{ width: `${Math.min(100, Math.max(0, ((currentProgress || 0) / target) * 100))}%` }}
             />
           </div>
-          <div className={`text-xs font-black text-center mt-1 uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-black/40'}`}>
+          <div className={`text-xs font-bold text-center mt-1 ${isDark ? 'text-white/40' : 'text-black/40'}`}>
             {currentProgress || 0} / {target}
           </div>
         </div>

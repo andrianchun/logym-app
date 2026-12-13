@@ -323,7 +323,7 @@ const AlternativeExerciseModal = ({
             <h3 className={`font-black text-lg ${t.textMain}`}>Alternatif Latihan</h3>
             <p className={`text-xs ${t.textMuted}`}>Pengganti untuk {originalEx.name}</p>
           </div>
-          <button onClick={onClose} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true">
+          <button onClick={onClose} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">
             <X size={18} className={t.textMain} />
           </button>
         </div>
@@ -349,7 +349,7 @@ const AlternativeExerciseModal = ({
                     setDebouncedSearch('');
                     playSoundEffect('click', soundEnabled);
                   }} 
-                  className={`shrink-0 p-1.5 -mr-1 rounded-full text-slate-400 hover:text-white hover:bg-black/10 dark:hover:bg-white/10 active:scale-90 transition-all flex items-center justify-center cursor-pointer`}
+                  className={`shrink-0 p-1.5 -mr-1 rounded-full text-slate-400 hover:text-white hover:bg-black/10 dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center cursor-pointer`}
                   title="Hapus pencarian"
                 >
                   <X size={15} />
@@ -360,7 +360,7 @@ const AlternativeExerciseModal = ({
             <button
               type="button"
               onClick={() => { setShowFavoritesOnly(!showFavoritesOnly); playSoundEffect('click', soundEnabled); }}
-              className={`shrink-0 p-3 rounded-xl transition-all ${
+              className={`shrink-0 p-3 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                 showFavoritesOnly 
                   ? 'bg-rose-500 text-white shadow-sm' 
                   : `${t.inputBg} ${t.textMuted}`
@@ -372,7 +372,7 @@ const AlternativeExerciseModal = ({
             <button
               type="button"
               onClick={() => { playSoundEffect('click', soundEnabled); setShowFilters(!showFilters); }}
-              className={`shrink-0 p-3 rounded-xl transition-all flex items-center justify-center ${
+              className={`shrink-0 p-3 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center ${
                 showFilters || muscleFilter.length > 0 || equipFilter.length > 0 || sortOrder !== 'recommendation'
                   ? `${t.bgAccent} text-white shadow-sm`
                   : `${t.inputBg} ${t.textMuted}`
@@ -398,7 +398,7 @@ const AlternativeExerciseModal = ({
                     setDebouncedSearch(term);
                     playSoundEffect('click', soundEnabled);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border shrink-0 ${t.border} ${t.inputBg} ${t.textMain} hover:border-amber-500/50 hover:text-amber-400 active:scale-95`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] border shrink-0 ${t.border} ${t.inputBg} ${t.textMain} hover:border-amber-500/50 hover:text-amber-400 active:scale-95`}
                 >
                   {term}
                 </button>
@@ -436,7 +436,7 @@ const AlternativeExerciseModal = ({
               {/* Sort + Clear */}
               <div className={`flex items-center justify-between pt-3 mt-1 border-t ${t.border}`}>
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs font-black uppercase tracking-wider ${t.textMuted}`}>
+                  <span className={`text-xs font-bold ${t.textMuted}`}>
                     {lang?.sortBy || 'Urutkan'}
                   </span>
                   <div className="relative">
@@ -462,7 +462,7 @@ const AlternativeExerciseModal = ({
                       setSortOrder('recommendation');
                       playSoundEffect('click', soundEnabled);
                     }}
-                    className="text-xs font-bold text-rose-500 hover:text-rose-400 transition-colors uppercase tracking-wider"
+                    className="text-xs font-bold text-rose-500 hover:text-rose-400 transition-colors"
                   >
                     Reset Filter
                   </button>
@@ -495,7 +495,7 @@ const AlternativeExerciseModal = ({
                     const exToAdd = ex.source === 'exercisedb' ? { ...ex, id: Date.now() + Math.floor(Math.random() * 1000) } : ex;
                     onSelectAlternative(exToAdd);
                   }}
-                  className={`p-3 rounded-2xl border ${t.border} ${t.bgCard} flex items-center justify-between gap-3 hover:${t.borderAccentSoft} cursor-pointer transition-all active:scale-95`}
+                  className={`p-3 rounded-2xl border ${t.border} ${t.bgCard} flex items-center justify-between gap-3 hover:${t.borderAccentSoft} cursor-pointer transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95`}
                 >
                   {/* Thumbnail */}
                   <div className="relative inline-block flex-shrink-0">
@@ -510,7 +510,7 @@ const AlternativeExerciseModal = ({
                              return <EquipmentIcon equipment={ex.equipment} size={20} className={t.textMuted} />;
                           }
                        })()}
-                       {isCustom && <div className="absolute bottom-0 inset-x-0 bg-slate-900/90 backdrop-blur text-emerald-400 text-xs font-black uppercase tracking-widest text-center py-0.5 leading-none">CUSTOM</div>}
+                       {isCustom && <div className="absolute bottom-0 inset-x-0 bg-slate-900/90 backdrop-blur text-emerald-400 text-xs font-bold text-center py-0.5 leading-none">CUSTOM</div>}
                     </div>
                     {/* Recommendation Badge */}
                     {ex.score >= 50 && (
@@ -524,8 +524,8 @@ const AlternativeExerciseModal = ({
                     </h4>
                     <div className="flex flex-col gap-1 mt-1">
                       <div className="flex gap-1.5 flex-wrap items-center">
-                         {ex.score >= 50 && <span className="text-xs font-black text-amber-500 uppercase tracking-wider mr-1">Disarankan</span>}
-                         <span className={`text-xs font-black uppercase tracking-wider ${t.textAccent}`}>{ex.equipment || 'Lainnya'}</span>
+                         {ex.score >= 50 && <span className="text-xs font-bold text-amber-500 mr-1">Disarankan</span>}
+                         <span className={`text-xs font-bold ${t.textAccent}`}>{ex.equipment || 'Lainnya'}</span>
                       </div>
                       <div className="flex gap-1 flex-wrap items-center -ml-1.5">{ex.target?.map(m => (
                           <span key={m} className={`px-1.5 py-0.5 rounded-md text-xs font-bold ${t.inputBg} ${t.textMuted} border ${t.border}`}>{formatTarget(m, lang?.id)}</span>

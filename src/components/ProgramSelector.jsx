@@ -1,4 +1,5 @@
 import React from 'react';
+import { centerOnClick } from '../utils/stripCenter';
 import { Edit2 } from 'lucide-react';
 
 const ProgramSelector = ({
@@ -9,12 +10,12 @@ const ProgramSelector = ({
     <div className="flex justify-between items-center mb-4">
       
       {/* DERETAN TAB PROGRAM (Bisa di-scroll / swipe) */}
-      <div className="no-swipe flex overflow-x-auto space-x-2 hide-scrollbar pb-1">
+      <div onClick={centerOnClick} className="no-swipe flex overflow-x-auto space-x-2 hide-scrollbar pb-1">
         {programs.map(p => (
           <button 
             key={p.id} 
             onClick={() => { playSoundEffect('click', soundEnabled); onSelectProgram(p.id); }} 
-            className={`px-5 py-2 rounded-full whitespace-nowrap font-bold body-lg transition-all ${activeProgramId === p.id ? `${t.bgAccent} shadow-md ${t.shadowAccent}` : `${t.btnBg} ${t.textMuted}`}`}
+            className={`px-5 py-2 rounded-full whitespace-nowrap font-bold body-lg transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeProgramId === p.id ? `${t.bgAccent} shadow-md ${t.shadowAccent}` : `${t.btnBg} ${t.textMuted}`}`}
           >
             {p.name}
           </button>

@@ -178,12 +178,12 @@ const FloatingTimer = ({
     // "hilang total".
     <div className="fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom,20px))] left-0 right-0 px-4 z-40 pointer-events-none flex justify-center animate-in slide-in-from-bottom-8 duration-300">
       <div 
-        className={`pointer-events-auto w-full max-w-2xl mx-auto flex items-center justify-between pl-5 sm:pl-6 pr-4 sm:pr-5 py-3 sm:py-3.5 rounded-full ${t.bgAccent} text-white shadow-xl shadow-[color:var(--tw-shadow-color)] cursor-pointer active:scale-95 transition-all border border-white/20`} 
+        className={`pointer-events-auto w-full max-w-2xl mx-auto flex items-center justify-between pl-5 sm:pl-6 pr-4 sm:pr-5 py-3 sm:py-3.5 rounded-full ${t.bgAccent} text-white shadow-xl shadow-[color:var(--tw-shadow-color)] cursor-pointer active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] border border-white/20`} 
         style={{ shadowColor: 'rgba(0,0,0,0.3)' }}
         onClick={handleClick}
       >
       <div className="flex flex-col min-w-0 flex-1 pr-3">
-        <span className="text-xs font-black uppercase text-white/70 tracking-widest truncate">
+        <span className="text-xs font-bold text-white/70 truncate">
            {activeExerciseName || 'Workout Berjalan'}
         </span>
         <span className="h2 text-white leading-tight flex items-baseline gap-1.5 shrink-0">
@@ -202,7 +202,7 @@ const FloatingTimer = ({
               displayRest <= 0 ? 'bg-amber-500 text-white' :
               'bg-black/20 text-white'
             }`}>
-              <span className="text-xs font-black uppercase text-white/80 tracking-widest mr-0.5">
+              <span className="text-xs font-bold text-white/80 mr-0.5">
                  REST
               </span>
               <Clock size={15} className="animate-pulse text-white" />
@@ -213,7 +213,7 @@ const FloatingTimer = ({
           );
         })() : activeSetTimerInfo && activeSetTimerInfo.currentSeconds !== undefined ? (
           <div className="flex items-center rounded-full shadow-inner px-3.5 py-1.5 min-w-[85px] justify-center gap-1.5 bg-rose-500 text-white animate-pulse">
-            <span className="text-xs font-black uppercase text-white/90 tracking-widest mr-0.5">
+            <span className="text-xs font-bold text-white/90 mr-0.5">
                SET
             </span>
             <Clock size={15} className="text-white" />
@@ -222,7 +222,7 @@ const FloatingTimer = ({
             </span>
           </div>
         ) : (
-          <div className="bg-black/20 px-5 py-2 rounded-full text-white font-black body-md uppercase tracking-wider">
+          <div className="bg-black/20 px-5 py-2 rounded-full text-white font-bold body-md">
              Lanjutkan
           </div>
         )}

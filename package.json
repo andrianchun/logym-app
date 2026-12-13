@@ -1,7 +1,7 @@
 {
   "name": "lyfeat.app",
   "private": true,
-  "version": "1.2.25",
+  "version": "1.2.26",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "release": "node scripts/release.js",
     "sync:android": "npm run build:ota && npx cap sync android && node scripts/strip-android-assets.js",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+    "audit:anti-idm": "node tools/audit-anti-idm.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "autoprefixer": "^10.5.0",
     "firebase": "^12.14.0",
     "html-to-image": "^1.11.13",
@@ -37,7 +39,8 @@
     "react-easy-crop": "^6.2.2",
     "recharts": "^3.8.1",
     "tailwindcss": "^3.4.19",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss-animate": "^1.0.7",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

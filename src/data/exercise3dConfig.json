@@ -1,0 +1,136 @@
+{
+  "baseModelUrl": "/assets/models/coach_base.glb",
+  "exercises": {
+    "squat": {
+      "animationUrl": "/assets/animations/anim_squat.glb",
+      "peakRatio": 0.52,
+      "defaultTempo": [3, 1, 1, 0],
+      "prop": "barbell",
+      "propAttach": "shoulders",
+      "recommendedView": "side",
+      "cameraPresets": {
+        "side": {
+          "labelId": "Samping",
+          "labelEn": "Side",
+          "position": [2.8, 1.2, 0],
+          "target": [0, 0.9, 0]
+        },
+        "front": {
+          "labelId": "Depan",
+          "labelEn": "Front",
+          "position": [0, 1.2, 2.8],
+          "target": [0, 0.9, 0]
+        },
+        "kneeFocus": {
+          "labelId": "Fokus Lutut",
+          "labelEn": "Knee Focus",
+          "position": [1.5, 0.6, 0.8],
+          "target": [0, 0.5, 0]
+        }
+      },
+      "trackedJoints": ["hip", "knee", "ankle", "shoulder"],
+      "primaryJoint": "knee",
+      "jointAngleRanges": {
+        "knee": [172, 85],
+        "hip": [174, 82],
+        "shoulder": [30, 35]
+      },
+      "aliases": [
+        "squat",
+        "smith machine squat",
+        "goblet squat",
+        "barbell squat",
+        "back squat",
+        "front squat"
+      ]
+    },
+    "split_squat": {
+      "animationUrl": "/assets/animations/anim_split_squat.glb",
+      "peakRatio": 0.5,
+      "defaultTempo": [3, 1, 1, 0],
+      "prop": "dumbbell",
+      "propAttach": "hands",
+      "recommendedView": "side",
+      "cameraPresets": {
+        "side": {
+          "labelId": "Samping",
+          "labelEn": "Side",
+          "position": [2.8, 1.15, 0.2],
+          "target": [0, 0.85, 0]
+        },
+        "front": {
+          "labelId": "Depan",
+          "labelEn": "Front",
+          "position": [0, 1.15, 2.8],
+          "target": [0, 0.85, 0]
+        },
+        "kneeFocus": {
+          "labelId": "Fokus Lutut",
+          "labelEn": "Knee Focus",
+          "position": [1.55, 0.55, 0.9],
+          "target": [0, 0.48, 0.1]
+        }
+      },
+      "trackedJoints": ["hip", "knee", "ankle", "shoulder"],
+      "primaryJoint": "knee",
+      "jointAngleRanges": {
+        "knee": [170, 90],
+        "hip": [172, 95],
+        "shoulder": [15, 18]
+      },
+      "aliases": [
+        "split squat",
+        "split squat with dumbbells",
+        "bulgarian split squat",
+        "lunge",
+        "dumbbell lunge"
+      ]
+    },
+    "bicep_curl": {
+      "animationUrl": "/assets/animations/anim_bicep_curl.glb",
+      "peakRatio": 0.48,
+      "defaultTempo": [2, 0, 1, 1],
+      "prop": "dumbbell",
+      "propAttach": "hands",
+      "recommendedView": "side",
+      "cameraPresets": {
+        "side": {
+          "labelId": "Samping",
+          "labelEn": "Side",
+          "position": [2.4, 1.25, 0.4],
+          "target": [0, 1.1, 0]
+        },
+        "front": {
+          "labelId": "Depan",
+          "labelEn": "Front",
+          "position": [0, 1.25, 2.5],
+          "target": [0, 1.1, 0]
+        },
+        "armFocus": {
+          "labelId": "Fokus Lengan",
+          "labelEn": "Arm Focus",
+          "position": [1.15, 1.15, 1.15],
+          "target": [0.18, 1.08, 0.08]
+        }
+      },
+      "trackedJoints": ["elbow", "shoulder", "hip"],
+      "primaryJoint": "elbow",
+      "jointAngleRanges": {
+        "elbow": [165, 42],
+        "shoulder": [12, 18],
+        "hip": [176, 174]
+      },
+      "aliases": [
+        "bicep curl",
+        "biceps curl",
+        "dumbbell alternate bicep curl",
+        "dumbbell bicep curl",
+        "standing biceps cable curl",
+        "dumbbell curl",
+        "barbell curl",
+        "hammer curl",
+        "cable curl"
+      ]
+    }
+  }
+}

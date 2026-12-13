@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import { centerOnClick } from '../utils/stripCenter';
 import { LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import { getLocalYMD } from '../data/constants';
 import { formatNumber } from '../utils/numberFormat';
@@ -520,7 +521,7 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
                <div style={{
                  width: `${chartWidth}px`,
                  height: '224px',
-               }} className="cursor-crosshair relative shrink-0 transition-all duration-200 ease-out">
+               }} className="cursor-crosshair relative shrink-0 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ease-out">
                  {/* Gimmick Grid Lines */}
                  <svg className="absolute inset-0 w-full h-full pointer-events-none z-0" style={{ padding: '10px 0 30px 0' }}>
                      {[0, 25, 50, 75, 100].map((pct, i) => (
@@ -615,14 +616,14 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
                  {chartMetricsList.filter(m => activeChartMetrics.includes(m.key)).map(metric => (
                      <div key={metric.key} className="flex items-center space-x-1.5">
                          <div className="w-2.5 h-2.5 rounded-[3px]" style={{ backgroundColor: metric.color }}></div>
-                         <span className="text-xs font-bold text-white/70 uppercase tracking-widest">{metric.label}</span>
+                         <span className="text-xs font-bold text-white/70">{metric.label}</span>
                      </div>
                  ))}
              </div>
          )}
          
          {!isSubCard && (
-         <div className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar snap-x" style={{ WebkitOverflowScrolling: 'touch' }}>
+         <div onClick={centerOnClick} className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar snap-x" style={{ WebkitOverflowScrolling: 'touch' }}>
             {chartMetricsList.map(metric => {
                 const isActive = activeChartMetrics.includes(metric.key);
                 return (
@@ -638,7 +639,7 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
                         onMouseLeave={endPillPress}
                         onClick={() => handlePillClick(metric.key)}
                         onContextMenu={(e) => e.preventDefault()}
-                        className="px-3 py-1.5 rounded-full caption font-black transition-all border active:scale-95 whitespace-nowrap snap-start flex items-center justify-center h-8 select-none"
+                        className="px-3 py-1.5 rounded-full caption font-black transition-[color,background-color,border-color,opacity,transform,box-shadow] border active:scale-95 whitespace-nowrap snap-start flex items-center justify-center h-8 select-none"
                         style={{ backgroundColor: isActive ? metric.color : 'transparent', borderColor: metric.color, color: isActive ? '#fff' : metric.color, opacity: isActive ? 1 : 0.5 }}
                      >
                          {metric.label}

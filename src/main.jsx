@@ -6,6 +6,27 @@ import App from './App.jsx'
 import './index.css'
 import './styles/tokens.css'
 
+// Pembersih pasif elemen overlay ekstensi browser (IDM / grabber pihak ketiga)
+if (typeof window !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const IDM_SELECTOR = '[id*="idm" i], [class*="idm" i], [id*="__idm_"], [class*="__idm_"]';
+  const purgeIdmNodes = (node) => {
+    if (!(node instanceof Element)) return;
+    if (node.matches(IDM_SELECTOR)) {
+      node.remove();
+      return;
+    }
+    node.querySelectorAll?.(IDM_SELECTOR).forEach((el) => el.remove());
+  };
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const added of m.addedNodes) {
+        purgeIdmNodes(added);
+      }
+    }
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+}
+
 // notifyAppReady() SENGAJA TIDAK DIPANGGIL DI SINI LAGI. Lihat App.jsx — sekarang dipanggil dari
 // useEffect, yaitu SESUDAH React berhasil merender sekali tanpa melempar.
 //

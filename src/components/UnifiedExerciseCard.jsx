@@ -10,7 +10,7 @@ const UnifiedExerciseCard = React.memo(function UnifiedExerciseCard({ t, lang, e
   
   return (
     <div
-      className={`relative flex items-stretch p-0 rounded-xl border ${t.border} ${t.bgCard} shadow-sm hover:shadow-md transition-all duration-200 group overflow-hidden`}
+      className={`relative flex items-stretch p-0 rounded-xl border ${t.border} ${t.bgCard} shadow-sm hover:shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 group overflow-hidden`}
       style={index !== undefined ? { animationDelay: `${(index % 15) * 20}ms` } : {}}
     >
       {/* Background Image (Right side) */}
@@ -77,9 +77,9 @@ const UnifiedExerciseCard = React.memo(function UnifiedExerciseCard({ t, lang, e
           </h4>
         <div className="flex flex-col gap-1.5 mt-1">
           <div className="flex gap-1.5 flex-wrap items-center">
-             <span className={`text-xs font-black uppercase tracking-wider ${t.textAccent}`}>{ex.equipment || 'Lainnya'}</span>
+             <span className={`text-xs font-bold ${t.textAccent}`}>{ex.equipment || 'Lainnya'}</span>
              <span className={`text-xs font-bold ${t.textMuted}`}>•</span>
-             <span className={`text-xs font-bold uppercase tracking-wider ${t.textMuted}`}>{exerciseTypeLabels[ex.type] || ex.type}</span>
+             <span className={`text-xs font-bold ${t.textMuted}`}>{exerciseTypeLabels[ex.type] || ex.type}</span>
           </div>
           <div className="flex gap-1 flex-wrap items-center -ml-1.5">{Array.isArray(ex.target) ? ex.target.map(m => (
               <span key={m} className={`px-1.5 py-0.5 rounded-md text-xs font-bold ${t.inputBg} ${t.textMuted} border ${t.border}`}>{formatTarget(m, lang?.id)}</span>
@@ -95,14 +95,14 @@ const UnifiedExerciseCard = React.memo(function UnifiedExerciseCard({ t, lang, e
           <>
               <button
                   onClick={(e) => { e.stopPropagation(); onToggleFavorite && onToggleFavorite(ex); }}
-                  className={`p-2.5 rounded-xl shadow-sm border ${t.border} ${t.bgCard} transition-all ${isFav ? `${t.textAccent}` : 'text-slate-500 hover:opacity-80'} active:scale-90`}
+                  className={`p-2.5 rounded-xl shadow-sm border ${t.border} ${t.bgCard} transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isFav ? `${t.textAccent}` : 'text-slate-500 hover:opacity-80'} active:scale-90`}
                   title={isFav ? "Hapus dari Favorit" : "Tambah ke Favorit"}
                 >
                   <Heart size={16} fill={isFav ? "currentColor" : "none"} />
                 </button>
                 <button
                   onClick={(e) => { e.stopPropagation(); onEdit && onEdit(ex); }}
-                  className={`p-2.5 rounded-xl shadow-sm border ${t.border} ${t.bgCard} ${t.textAccent} active:scale-90 transition-all hover:opacity-80`}
+                  className={`p-2.5 rounded-xl shadow-sm border ${t.border} ${t.bgCard} ${t.textAccent} active:scale-90 transition-[color,background-color,border-color,opacity,transform,box-shadow] hover:opacity-80`}
                   title="Edit"
                 >
                   <Edit2 size={16} />
@@ -110,7 +110,7 @@ const UnifiedExerciseCard = React.memo(function UnifiedExerciseCard({ t, lang, e
               {isCustom && (
                 <button
                   onClick={(e) => { e.stopPropagation(); onDelete && onDelete(ex); }}
-                  className={`p-2.5 rounded-xl shadow-sm border ${t.border} ${t.bgCard} text-rose-500 active:scale-90 transition-all hover:opacity-80`}
+                  className={`p-2.5 rounded-xl shadow-sm border ${t.border} ${t.bgCard} text-rose-500 active:scale-90 transition-[color,background-color,border-color,opacity,transform,box-shadow] hover:opacity-80`}
                   title="Hapus"
                 >
                   <X size={16} />
@@ -119,7 +119,7 @@ const UnifiedExerciseCard = React.memo(function UnifiedExerciseCard({ t, lang, e
           </>
         )}
         {isCustom && (
-          <div className={`absolute bottom-2.5 left-1/2 -translate-x-1/2 ml-1 ${t.bgAccent} text-white px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-widest leading-none shadow-sm pointer-events-none`}>
+          <div className={`absolute bottom-2.5 left-1/2 -translate-x-1/2 ml-1 ${t.bgAccent} text-white px-2.5 py-1 rounded-md text-xs font-bold leading-none shadow-sm pointer-events-none`}>
             CUSTOM
           </div>
         )}

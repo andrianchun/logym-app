@@ -118,10 +118,16 @@ export default function App() {
     const unsub = onSnapshot(doc(db, 'logym_users', user.uid), (snap) => {
       const today = snap.data()?.lomealSync?.today || null;
       const targets = snap.data()?.lomealSync?.targets || null;
-      setLomealToday(today);
-      setLomealTargets(targets);
-      if (today) writeCache('__CACHED_LOMEAL_TODAY', today);
-      if (targets) writeCache('__CACHED_LOMEAL_TARGETS', targets);
+      setLomealToday((prev) => {
+        if (JSON.stringify(prev) === JSON.stringify(today)) return prev;
+        if (today) writeCache('__CACHED_LOMEAL_TODAY', today);
+        return today;
+      });
+      setLomealTargets((prev) => {
+        if (JSON.stringify(prev) === JSON.stringify(targets)) return prev;
+        if (targets) writeCache('__CACHED_LOMEAL_TARGETS', targets);
+        return targets;
+      });
     });
     return unsub;
   }, [user?.uid]);
@@ -2756,12 +2762,17 @@ export default function App() {
   const lastLogymSyncRef = useRef('');
   const pendingLogymSyncRef = useRef(null);
 
+  const getLogymSyncKey = (payload) => {
+    const { updatedAt: _ignored, ...stableToday } = payload?.logymSync?.today || {};
+    return JSON.stringify(stableToday);
+  };
+
   const pushLogymSyncImmediately = useCallback((customHistory = null) => {
     if (!user?.uid || !isDataLoaded) return;
     try {
       const targetHistory = customHistory || history;
       const syncPayload = buildLogymSyncPayload(targetHistory, userProfile, null, lomealToday);
-      const syncStr = JSON.stringify(syncPayload);
+      const syncStr = getLogymSyncKey(syncPayload);
       if (lastLogymSyncRef.current === syncStr) return;
       lastLogymSyncRef.current = syncStr;
       const safePayload = cleanFirestoreData(syncPayload);
@@ -2780,7 +2791,7 @@ export default function App() {
     if (!user?.uid || !isDataLoaded) return;
     try {
       const syncPayload = buildLogymSyncPayload(history, userProfile, null, lomealToday);
-      const syncStr = JSON.stringify(syncPayload);
+      const syncStr = getLogymSyncKey(syncPayload);
       if (lastLogymSyncRef.current === syncStr) return;
 
       const attemptSave = () => {
@@ -2886,9 +2897,7 @@ export default function App() {
 
         if (!isRetroactiveSpam) {
           if (soundEnabled) {
-            const audio = new Audio('/cheer.wav');
-            audio.volume = 1.0;
-            audio.play().catch(() => {});
+            playSoundEffect('cheer', true);
           }
           setUnlockedAchievementsPopup(prev => [...prev, ...newlyEarned]);
         }
@@ -2914,9 +2923,7 @@ export default function App() {
       } catch (e) {}
       
       if (soundEnabled) {
-        const audio = new Audio('/cheer.wav');
-        audio.volume = 1.0;
-        audio.play().catch(() => {});
+        playSoundEffect('cheer', true);
       }
       setUnlockedAchievementsPopup(prev => [...prev, detail]);
     };
@@ -3520,36 +3527,6 @@ export default function App() {
        setHistory(nextState.history);
        setPrograms(nextState.programs);
        setRedoStack(redoStack.slice(0, -1));
-  };
-
-  const exportData = () => {
-      const data = { history, programs, exerciseLibrary };
-      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `Logym_Backup_${getLocalYMD(new Date())}.json`;
-      a.click();
-  };
-
-  const handleImportFile = (e) => {
-      const file = e.target.files[0];
-      if(!file) return;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-          try {
-              const data = JSON.parse(event.target.result);
-              saveStateToHistory(); 
-              setUserProfile(data.userProfile || {});
-              localStorage.setItem('__CACHED_PROFILE', JSON.stringify(data.userProfile || {}));
-
-              if(data.history) setHistory(data.history);
-              if(data.programs) setPrograms(data.programs);
-              if(data.exerciseLibrary) setExerciseLibrary(data.exerciseLibrary);
-              alert("Data berhasil diimpor! Cloud akan otomatis menyinkronkan data ini.");
-              setShowSettings(false);
-          } catch (err) { alert("Gagal membaca file backup JSON."); }
-      };
-      reader.readAsText(file);
   };
 
   const handleLogout = async () => {
@@ -5275,7 +5252,6 @@ export default function App() {
              units={units} setUnits={setUnits}
              undoStack={undoStack} redoStack={redoStack} handleUndo={handleUndo} handleRedo={handleRedo}
              setShowHelp={setShowHelp}
-             exportData={exportData} handleImportFile={handleImportFile}
              user={user} handleLogout={handleLogout} handleDeleteAccount={handleDeleteAccount}
              setConfirmModal={setConfirmModal}
              connectedApps={connectedApps} setConnectedApps={setConnectedApps}

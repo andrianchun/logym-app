@@ -168,7 +168,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
             <button
               onClick={() => iAmFollowing ? handleUnfollow(u.uid) : handleFollow(u.uid)}
               disabled={!!isActingFollow}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all disabled:opacity-50 ${
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 ${
                 iAmFollowing
                   ? (isDark ? 'bg-white/10 text-white' : 'bg-black/10 text-black')
                   : (t?.bgAccent || 'bg-[#3b82f6] text-white')
@@ -187,7 +187,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
             onClick={() => iBlocked ? handleUnblock(u.uid) : handleBlock(u.uid)}
             disabled={!!isActingBlock}
             title={iBlocked ? 'Unblock' : 'Block'}
-            className={`p-1.5 rounded-full transition-all disabled:opacity-50 ${
+            className={`p-1.5 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 ${
               iBlocked
                 ? 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
                 : (isDark ? 'bg-white/5 text-white/40 hover:bg-red-500/10 hover:text-red-500' : 'bg-black/5 text-black/30 hover:bg-red-500/10 hover:text-red-500')
@@ -240,7 +240,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
                 <>
                   <div className={`px-4 py-2 flex items-center gap-2 border-t ${isDark ? 'border-white/10' : 'border-black/8'} mt-1`}>
                     <Shield size={12} className="text-amber-500" />
-                    <span className={`text-xs font-black uppercase tracking-wider ${isDark ? 'text-white/30' : 'text-black/30'}`}>Diblokir</span>
+                    <span className={`text-xs font-bold ${isDark ? 'text-white/30' : 'text-black/30'}`}>Diblokir</span>
                   </div>
                   {list.filter(u => blockedSet.has(u.uid)).map(u => renderRow(u))}
                 </>

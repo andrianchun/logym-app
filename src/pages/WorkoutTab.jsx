@@ -1465,9 +1465,7 @@ const WorkoutTab = ({
           onSaveWorkout={() => {
             setIsImmersiveMode(false);
             if (soundEnabled) {
-              const audio = new Audio('/cheer.wav');
-              audio.volume = 1.0;
-              audio.play().catch(() => {});
+              playSoundEffect('cheer', true);
             }
             setCelebrationSession(sessionToRun);
             setShowCelebration(true);
@@ -1555,7 +1553,7 @@ const WorkoutTab = ({
                             onClick={() => { playSoundEffect('click', soundEnabled); toggleSession(prog.workoutId); }}
                             className="flex flex-col items-start flex-1 min-w-0 pr-4 cursor-pointer"
                           >
-                            <span className="text-xs font-bold uppercase tracking-wider text-sky-400 opacity-90 mb-1">
+                            <span className="text-xs font-bold text-sky-400 opacity-90 mb-1">
                               {prog.isExtra ? (lang?.id === 'en' ? 'Extra' : 'Ekstra') : (lang?.id === 'en' ? 'Session' : 'Sesi')}
                             </span>
                             <h2 className="text-lg sm:text-xl font-black uppercase tracking-wide break-words leading-tight">
@@ -1739,7 +1737,7 @@ const WorkoutTab = ({
                       onClick={() => { playSoundEffect('click', soundEnabled); toggleSession('extra'); }}
                       className="flex flex-col items-start gap-0.5 flex-1 min-w-0 pr-4 cursor-pointer"
                     >
-                      <span className="text-xl sm:text-2xl uppercase tracking-widest break-words leading-tight">Sesi Ekstra</span>
+                      <span className="text-xl sm:text-2xl break-words leading-tight">Sesi Ekstra</span>
                     </div>
 
                     {/* Sisi Kanan: Chevron Toggle */}
@@ -1870,7 +1868,7 @@ const WorkoutTab = ({
                   onClick={() => { playSoundEffect('click', soundEnabled); onAddExtraClick(); }}
                   className={`flex-1 py-4 sm:py-5 rounded-[2rem] border-2 border-dashed ${t.borderAccentSoft} ${t.textAccent} font-black hover:${t.bgAccentSoft} transition-colors flex items-center justify-center gap-2`}
                 >
-                  <Plus size={22} /> <span className="text-xs sm:text-sm tracking-widest uppercase">{lang.addExtra || 'Tambah Latihan Ekstra'}</span>
+                  <Plus size={22} /> <span className="text-xs sm:text-sm">{lang.addExtra || 'Tambah Latihan Ekstra'}</span>
                 </button>
                 {effectiveCooldownVideos && (
                   <button
@@ -2009,9 +2007,7 @@ const WorkoutTab = ({
                   onClick={() => {
                     if (onSaveWorkout && targetSaveId) {
                       if (soundEnabled) {
-                        const audio = new Audio('/cheer.wav');
-                        audio.volume = 1.0;
-                        audio.play().catch(() => {});
+                        playSoundEffect('cheer', true);
                       }
                       setCelebrationSession(targetSaveId);
                       setShowCelebration(true);
@@ -2021,7 +2017,7 @@ const WorkoutTab = ({
                       }, 2000);
                     }
                   }}
-                  className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform hover:scale-[1.02] active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_8px_30px_rgb(0,0,0,0.25)]`}
+                  className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_8px_30px_rgb(0,0,0,0.25)]`}
                 >
                   <CheckCircle size={24} /> SIMPAN SESI
                 </button>
@@ -2056,9 +2052,7 @@ const WorkoutTab = ({
                 onClick={() => {
                   if (onSaveWorkout && saveTargetId) {
                     if (soundEnabled) {
-                      const audio = new Audio('/cheer.wav');
-                      audio.volume = 1.0;
-                      audio.play().catch(() => {});
+                      playSoundEffect('cheer', true);
                     }
                     setCelebrationSession(saveTargetId);
                     setShowCelebration(true);
@@ -2068,7 +2062,7 @@ const WorkoutTab = ({
                     }, 2000);
                   }
                 }}
-                className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform hover:scale-[1.02] active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_8px_30px_rgb(0,0,0,0.25)]`}
+                className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_8px_30px_rgb(0,0,0,0.25)]`}
               >
                 <CheckCircle size={24} /> SIMPAN SESI
               </button>
@@ -2094,7 +2088,7 @@ const WorkoutTab = ({
                 }, 100);
                 handleStartWorkout(targetSession.workoutId);
               }}
-              className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform hover:scale-[1.02] active:scale-95 ${t.bgAccent} shadow-[0_8px_30px_rgb(0,0,0,0.25)] text-white`}
+              className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform active:scale-95 ${t.bgAccent} shadow-[0_8px_30px_rgb(0,0,0,0.25)] text-white`}
             >
               {btnIcon} {btnText}
             </button>
@@ -2110,10 +2104,10 @@ const WorkoutTab = ({
            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200vw] h-[200vw] bg-[radial-gradient(ellipse_at_center,rgba(59,130,246,0.2)_0%,transparent_50%)] animate-spin-slow pointer-events-none"></div>
            <div className="relative z-10 flex flex-col items-center animate-in zoom-in-95 fade-in slide-in-from-bottom-10 duration-500">
              <div className={`w-32 h-32 rounded-full ${t.bgAccent} shadow-[0_0_40px_rgba(59,130,246,0.5)] flex items-center justify-center mb-6`}>
-                <Flame size={64} className="text-white animate-pulse" />
+                <Flame size={64} className="text-white" />
              </div>
-             <h1 className="text-4xl font-black text-white tracking-widest text-center drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] uppercase">Latihan Selesai!</h1>
-             <p className="text-white/80 mt-2 font-bold text-lg">Kerja Bagus Hari Ini! 💪</p>
+             <h1 className="text-4xl font-bold text-white text-center">Latihan Selesai</h1>
+             <p className="text-white/80 mt-2 font-bold text-lg">Kerja bagus hari ini</p>
            </div>
         </div>,
         document.body

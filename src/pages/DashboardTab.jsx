@@ -24,7 +24,7 @@ const MetricBox = ({ label, value, unit, icon, color, t, theme }) => (
             <div className={`w-6 h-6 rounded-full flex items-center justify-center bg-${color}-500/20 text-${color}-500`}>
                 {icon}
             </div>
-            <span className={`text-xs font-bold ${t.textMuted} uppercase tracking-wider`}>{label}</span>
+            <span className={`text-xs font-bold ${t.textMuted}`}>{label}</span>
         </div>
         <div className="flex items-baseline space-x-1 justify-end mt-2">
             <span className={`h1 ${t.textMain}`}>{value || '-'}</span>
@@ -99,7 +99,7 @@ const StackedBar = ({ parts, basis, language, align = 'left', showLegend = true 
 const MiniBox = ({ label, value, unit, t, theme }) => (
     <div className={`p-3 rounded-xl flex flex-col items-center justify-center text-center ${t.bgCardSoft} border ${t.border} transition-transform duration-300 active:scale-[0.98]`}>
         <span className={`h2 ${t.textMain}`}>{value || '-'}</span>
-        <span className={`text-xs font-bold ${t.textMuted} mt-1 uppercase tracking-wider`}>{label}</span>
+        <span className={`text-xs font-bold ${t.textMuted} mt-1`}>{label}</span>
     </div>
 );
 
@@ -1208,8 +1208,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       {/* HEADER & INTEGRASI APPS */}
       <div className="pt-2 px-4 flex justify-between items-center mb-2 anim-rise">
          <div>
-            <h1 className="h1"><span className={t.textMain}>Halo, </span><span className={`bg-gradient-to-r ${t.gradientText} bg-clip-text text-transparent`}>{user?.name || userProfile?.name || 'Kawan'}</span></h1>
-            <p className={`body-base font-medium ${t.textMuted} mt-1 leading-snug`}>{t.greetingText}</p>
+            <h1 className={`h1 ${t.textMain}`}>Halo, <span className={t.textAccent}>{user?.name || userProfile?.name || 'Kawan'}</span></h1>
             <div className="flex items-center space-x-2 mt-1">
                <p className={`body-md ${t.textMuted}`}>{new Date().toLocaleDateString(lang.workout === 'Latihan' ? 'id-ID' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
                <span className={`text-xs ${t.textMuted}`}>•</span>
@@ -1259,7 +1258,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
         <div className="relative flex flex-col w-full min-w-0">
            <div className="relative z-20">
            {/* Latar Belakang Kartu (Glassmorphism untuk background app) */}
-           <div className={`absolute top-14 inset-x-0 bottom-0 border ${t.border} ${theme === 'dark' ? 'bg-black/40 backdrop-blur-md' : 'bg-white/45 backdrop-blur-md'} shadow-sm transition-all duration-300 ${isKomposisiExpanded ? 'rounded-t-2xl border-b-0' : 'rounded-2xl'} z-0`}></div>
+           <div className={`absolute top-14 inset-x-0 bottom-0 border ${t.border} ${theme === 'dark' ? 'bg-black/40 backdrop-blur-md' : 'bg-white/45 backdrop-blur-md'} shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${isKomposisiExpanded ? 'rounded-t-2xl border-b-0' : 'rounded-2xl'} z-0`}></div>
 
            {/* Coach: Tajam di atas latar belakang kartu */}
            <div
@@ -1360,7 +1359,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                    role="button" 
                    tabIndex={0} 
                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('score'); } }} 
-                   className="flex flex-col justify-end items-end pb-1 pr-1 cursor-pointer active:scale-95 transition-all select-none"
+                   className="flex flex-col justify-end items-end pb-1 pr-1 cursor-pointer active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none"
                    title={isID ? 'Buka Analisis Skor Tubuh' : 'Open Body Score Analysis'}
                 >
                      <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
@@ -1379,52 +1378,52 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
    
             <div className={`grid grid-cols-4 gap-2 relative z-10 mt-1`}>
                  {/* 1. FFMI */}
-                 <div onClick={() => handleOpenBioDetails('ffmi')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('ffmi'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis FFMI' : 'Open FFMI Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('ffmi')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('ffmi'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis FFMI' : 'Open FFMI Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap`}>{mainFfmi}</span>
                      <span className="text-xs font-bold text-sky-400 leading-none mt-0.5">{mainFfmi !== '-' ? 'index' : '-'}</span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>FFMI</span>
                  </div>
 
                  {/* 2. Otot (+ Kadar Otot) */}
-                 <div onClick={() => handleOpenBioDetails('muscleMass')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('muscleMass'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Otot' : 'Open Muscle Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('muscleMass')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('muscleMass'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Otot' : 'Open Muscle Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap inline-flex items-baseline justify-center gap-0.5`}>{dispMainMuscle !== '-' ? formatNumber(dispMainMuscle, language) : '-'} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{isImp ? 'lbs' : 'kg'}</span></span>
                      <span className="text-xs font-bold text-sky-400 leading-none mt-0.5">{bioData.musclePercent ? `${formatNumber(bioData.musclePercent, language)}%` : '-'}</span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>{isID ? 'Otot' : 'Muscle'}</span>
                  </div>
 
                  {/* 3. Kadar Protein */}
-                 <div onClick={() => handleOpenBioDetails('proteinPercent')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('proteinPercent'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Kadar Protein' : 'Open Protein Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('proteinPercent')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('proteinPercent'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Kadar Protein' : 'Open Protein Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap inline-flex items-baseline justify-center gap-0.5`}>{formatNumber(bioData.proteinPercent, language) || '-'} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">%</span></span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>Kadar<br/>Protein</span>
                  </div>
 
                  {/* 4. Kadar Air */}
-                 <div onClick={() => handleOpenBioDetails('waterPercent')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('waterPercent'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Kadar Air' : 'Open Water Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('waterPercent')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('waterPercent'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Kadar Air' : 'Open Water Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap inline-flex items-baseline justify-center gap-0.5`}>{formatNumber(bioData.waterPercent, language) || '-'} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">%</span></span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>Kadar<br/>Air</span>
                  </div>
                  
                  {/* 5. Lemak Visceral */}
-                 <div onClick={() => handleOpenBioDetails('visceralFat')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('visceralFat'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Lemak Visceral' : 'Open Visceral Fat Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('visceralFat')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('visceralFat'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Lemak Visceral' : 'Open Visceral Fat Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap`}>{formatNumber(bioData.visceralFat, language) || '-'}</span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>Lemak<br/>Visceral</span>
                  </div>
 
                  {/* 6. Lingkar Perut (+ WtHR) */}
-                 <div onClick={() => handleOpenBioDetails('waist')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('waist'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Perut & WTHR' : 'Open Waist & WTHR Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('waist')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('waist'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Perut & WTHR' : 'Open Waist & WTHR Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap inline-flex items-baseline justify-center gap-0.5`}>{dispMainWaist !== '-' ? formatNumber(dispMainWaist, language) : '-'} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{isImp ? 'in' : 'cm'}</span></span>
                      <span className="text-xs font-bold text-sky-400 leading-none mt-0.5">{mainWthr !== '-' ? formatNumber(mainWthr, language) : '-'}</span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>WTHR</span>
                  </div>
 
                  {/* 7. Mineral Tulang */}
-                 <div onClick={() => handleOpenBioDetails('boneMass')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('boneMass'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Mineral Tulang' : 'Open Bone Mass Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('boneMass')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('boneMass'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Mineral Tulang' : 'Open Bone Mass Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap inline-flex items-baseline justify-center gap-0.5`}>{formatNumber(bioData.boneMass, language) || '-'} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">%</span></span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>Mineral<br/>Tulang</span>
                  </div>
 
                  {/* 8. Usia Tubuh */}
-                 <div onClick={() => handleOpenBioDetails('bodyAge')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('bodyAge'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-all select-none`} title={isID ? 'Buka Analisis Usia Tubuh' : 'Open Body Age Analysis'}>
+                 <div onClick={() => handleOpenBioDetails('bodyAge')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenBioDetails('bodyAge'); } }} className={`p-1.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 flex flex-col items-center justify-center text-center min-h-[72px] cursor-pointer active:scale-95 hover:bg-blue-500/15 dark:hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] select-none`} title={isID ? 'Buka Analisis Usia Tubuh' : 'Open Body Age Analysis'}>
                      <span className={`body-lg font-black ${t.textMain} leading-tight whitespace-nowrap inline-flex items-baseline justify-center gap-0.5`}>{formatNumber(bioData.bodyAge, language) || '-'} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">th</span></span>
                      <span className={`text-xs font-bold ${t.textMuted} mt-0.5 leading-tight`}>Usia<br/>Tubuh</span>
                  </div>
@@ -1450,14 +1449,14 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                        }
                    }, 320);
                }}
-               className={`self-center mt-3 p-2 rounded-full bg-blue-500/10 dark:bg-blue-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all relative z-20`}
+               className={`self-center mt-3 p-2 rounded-full bg-blue-500/10 dark:bg-blue-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20`}
            >
                {isKomposisiExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
            </button>
           </div>
          </div>
 
-          <div id="komposisi-subcard" className={`grid relative z-10 transition-all duration-300 ease-in-out ${isKomposisiExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
+          <div id="komposisi-subcard" className={`grid relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ease-in-out ${isKomposisiExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
             <div className="overflow-hidden">
               {isKomposisiExpanded && (
                 <div className={`rounded-b-2xl border border-t-0 ${t.border} ${t.bgSunken} shadow-inner relative z-10 no-swipe`} onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
@@ -1478,7 +1477,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       <div className="relative flex flex-col mt-6 w-full min-w-0 anim-rise" style={{ animationDelay: '90ms' }}>
          <div className="relative z-20">
          {/* Card Background Layer */}
-         <div className={`absolute top-14 inset-x-0 bottom-0 border ${t.border} ${theme === 'dark' ? 'bg-black/40 backdrop-blur-md' : 'bg-white/45 backdrop-blur-md'} shadow-sm ${isAktivitasExpanded ? 'rounded-t-2xl border-b-0' : 'rounded-2xl'} z-0 transition-all duration-300`}></div>
+         <div className={`absolute top-14 inset-x-0 bottom-0 border ${t.border} ${theme === 'dark' ? 'bg-black/40 backdrop-blur-md' : 'bg-white/45 backdrop-blur-md'} shadow-sm ${isAktivitasExpanded ? 'rounded-t-2xl border-b-0' : 'rounded-2xl'} z-0 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300`}></div>
 
          {/* Extracted Image */}
          <div
@@ -1669,14 +1668,14 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                          }
                      }, 320);
                  }}
-                 className={`self-center mt-4 p-2 rounded-full bg-blue-500/10 dark:bg-blue-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all relative z-20`}
+                 className={`self-center mt-4 p-2 rounded-full bg-blue-500/10 dark:bg-blue-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20`}
              >
                  {isAktivitasExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
              </button>
           </div>
           </div>
           
-          <div id="aktivitas-subcard" className={`grid relative z-10 transition-all duration-300 ease-in-out ${isAktivitasExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
+          <div id="aktivitas-subcard" className={`grid relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ease-in-out ${isAktivitasExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
              <div className="overflow-hidden">
                {isAktivitasExpanded && (
                  <div className={`rounded-b-2xl border border-t-0 ${t.border} ${t.bgSunken} shadow-inner relative z-10 no-swipe`} onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
@@ -1764,13 +1763,13 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                          }
                      }, 320);
                  }}
-                 className={`self-center mt-3 mb-2 p-2 rounded-full bg-blue-500/10 dark:bg-blue-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all relative z-20`}
+                 className={`self-center mt-3 mb-2 p-2 rounded-full bg-blue-500/10 dark:bg-blue-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20`}
              >
                  {isProgressExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
              </button>
           </div>
         </div>
-      <div id="progress-subcard" className={`grid relative z-10 transition-all duration-300 ease-in-out ${isProgressExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
+      <div id="progress-subcard" className={`grid relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ease-in-out ${isProgressExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
         <div className="overflow-hidden">
           {isProgressExpanded && (
             <div className={`rounded-b-2xl border border-t-0 ${t.border} ${t.bgSunken} shadow-inner relative z-10`}>
@@ -1817,7 +1816,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      <button
                         onClick={() => { playSoundEffect('click', soundEnabled); setSleepOffset((o) => Math.min(30, o + 1)); }}
                         disabled={sleepOffset >= 30}
-                        className={`p-2 rounded-full ${t.btnBg} shadow-sm ${t.textMuted} border ${t.border} transition-all relative z-20 disabled:opacity-30`}
+                        className={`p-2 rounded-full ${t.btnBg} shadow-sm ${t.textMuted} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20 disabled:opacity-30`}
                         aria-label="Tidur hari sebelumnya"
                      >
                          <ChevronLeft size={16} />
@@ -1825,12 +1824,12 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      <button
                         onClick={() => { playSoundEffect('click', soundEnabled); setSleepOffset((o) => Math.max(0, o - 1)); }}
                         disabled={sleepOffset === 0}
-                        className={`p-2 rounded-full ${t.btnBg} shadow-sm ${t.textMuted} border ${t.border} transition-all relative z-20 disabled:opacity-30`}
+                        className={`p-2 rounded-full ${t.btnBg} shadow-sm ${t.textMuted} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20 disabled:opacity-30`}
                         aria-label="Tidur hari berikutnya"
                      >
                          <ChevronRight size={16} />
                      </button>
-                     <button onClick={() => { playSoundEffect('click', soundEnabled); setModalDate(sleepDate); setManualTab('harian'); setShowManualModal(true); }} className={`p-2 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all relative z-20`}>
+                     <button onClick={() => { playSoundEffect('click', soundEnabled); setModalDate(sleepDate); setManualTab('harian'); setShowManualModal(true); }} className={`p-2 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20`}>
                          <Pencil size={16} />
                      </button>
                  </div>
@@ -1859,7 +1858,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      return (
                          <div>
                              <div className="flex items-center justify-between gap-2 mb-1">
-                                 <span className={`text-sm font-bold uppercase tracking-widest ${t.textMuted}`}>Skor Energi</span>
+                                 <span className={`text-sm font-bold ${t.textMuted}`}>Skor Energi</span>
                                  {sleepReadiness.status !== 'unknown' && sleepReadiness.curve?.avgScore != null && (
                                      <span className="text-xs font-bold text-slate-400 tabular-nums">
                                          {sleepDate === todayStr
@@ -1876,7 +1875,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                      <span className={`text-sm font-bold ${t.textMuted}`}>/ 100</span>
                                  </div>
                                  {energyScore > 0 && (
-                                     <span className={`px-2 py-0.5 rounded-full text-xs uppercase font-bold tracking-wider ${badgeColor} border shadow-sm`}>
+                                     <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${badgeColor} border shadow-sm`}>
                                          {statusText}
                                      </span>
                                  )}
@@ -1928,7 +1927,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                              title="Klik untuk menentukan target durasi tidur"
                          >
                              <div className="flex items-center justify-between gap-2 mb-1">
-                                 <span className={`text-sm font-bold uppercase tracking-widest ${t.textMuted} group-hover:text-indigo-400 transition-colors`}>Skor Tidur</span>
+                                 <span className={`text-sm font-bold ${t.textMuted} group-hover:text-indigo-400 transition-colors`}>Skor Tidur</span>
                                  <span className="text-xs font-bold text-slate-400 tabular-nums">
                                      {durasiRingkas} / {targetSleepLabel}
                                  </span>
@@ -1941,7 +1940,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                      <span className={`text-sm font-bold ${t.textMuted}`}>/ 100</span>
                                  </div>
                                  {sScore > 0 && (
-                                     <span className={`px-2 py-0.5 rounded-full text-xs uppercase font-bold tracking-wider ${sBadgeColor} border shadow-sm`}>
+                                     <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${sBadgeColor} border shadow-sm`}>
                                          {sleepScoreObj.label}
                                      </span>
                                  )}
@@ -1979,14 +1978,14 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                           }
                       }, 320);
                   }}
-                  className={`self-center mt-6 mb-2 p-2 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all relative z-20`}
+                  className={`self-center mt-6 mb-2 p-2 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-[color,background-color,border-color,opacity,transform,box-shadow] relative z-20`}
               >
                   {isSleepExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
               </button>
           </div>
         </div>
         
-        <div id="sleep-subcard" className={`grid relative z-10 transition-all duration-300 ease-in-out ${isSleepExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
+        <div id="sleep-subcard" className={`grid relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ease-in-out ${isSleepExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
           <div className="overflow-hidden">
             {isSleepExpanded && (
               <div className={`rounded-b-2xl border border-t-0 ${t.border} ${t.bgSunken} shadow-inner relative z-10 p-6 no-swipe`} onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
@@ -2545,7 +2544,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                        <input type="date" value={modalDate} onChange={(e) => setModalDate(e.target.value)} onClick={(e) => { try { e.target.showPicker() } catch(err){} }} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
                                    </div>
                                </div>
-                               <div id="bio-detail-score" className="flex flex-col items-end text-right transition-all duration-300">
+                               <div id="bio-detail-score" className="flex flex-col items-end text-right transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300">
                                    <span className="caption font-semibold text-slate-400">{isID ? 'Skor Tubuh' : 'Body Score'}</span>
                                    <span className={`h2 font-black ${t.textMain} leading-tight mt-0.5`}>{displayBioData.bodyScore || '-'}</span>
                                </div>
@@ -2557,9 +2556,9 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                              style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
                            >
                                 {/* Hero Weight & Height */}
-                                <div className="grid grid-cols-2 gap-3 py-2 relative transition-all duration-300">
+                                <div className="grid grid-cols-2 gap-3 py-2 relative transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300">
                                     {/* Berat Badan */}
-                                    <div id="bio-detail-weight" className={`p-4 rounded-2xl flex flex-col items-center justify-center border ${t.border} ${t.bgCard} shadow-sm transition-all duration-300`}>
+                                    <div id="bio-detail-weight" className={`p-4 rounded-2xl flex flex-col items-center justify-center border ${t.border} ${t.bgCard} shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300`}>
                                         <span className="caption font-semibold text-slate-400 mb-1">{isID ? 'Berat Badan' : 'Body Weight'}</span>
                                         <div className="flex items-baseline">
                                             <span className={`text-3xl sm:text-4xl font-black tracking-tight ${t.textMain}`}>{dispWeight}</span>
@@ -2568,7 +2567,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                     </div>
 
                                     {/* Tinggi Badan */}
-                                    <div id="bio-detail-height" className={`p-4 rounded-2xl flex flex-col items-center justify-center border ${t.border} ${t.bgCard} shadow-sm transition-all duration-300`}>
+                                    <div id="bio-detail-height" className={`p-4 rounded-2xl flex flex-col items-center justify-center border ${t.border} ${t.bgCard} shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300`}>
                                         <span className="caption font-semibold text-slate-400 mb-1">{isID ? 'Tinggi Badan' : 'Body Height'}</span>
                                         <div className="flex items-baseline">
                                             <span className={`text-3xl sm:text-4xl font-black tracking-tight ${t.textMain}`}>{dispHeight}</span>
@@ -2746,12 +2745,12 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                            }
                            
                            return (
-                                <div key={idx} id={item.id ? `bio-detail-${item.id}` : undefined} className={`p-5 rounded-2xl flex flex-col border ${t.border} ${t.bgCard} shadow-sm transition-all duration-300`}>
+                                <div key={idx} id={item.id ? `bio-detail-${item.id}` : undefined} className={`p-5 rounded-2xl flex flex-col border ${t.border} ${t.bgCard} shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300`}>
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="flex flex-col pr-3 min-w-0">
                                             <span className={`body-lg font-bold ${t.textMain} leading-snug`}>{item.label}</span>
                                             {item.subtitle && <span className="caption font-medium text-slate-300 dark:text-slate-300 mt-0.5 leading-snug">{item.subtitle}</span>}
-                                            {item.status && <span className={`caption font-extrabold ${item.sColor} uppercase tracking-wider mt-1.5`}>{item.status}</span>}
+                                            {item.status && <span className={`caption font-extrabold ${item.sColor} mt-1.5`}>{item.status}</span>}
                                         </div>
                                         <div className="text-right shrink-0">
                                             <div className="flex items-baseline space-x-1 justify-end">
@@ -2854,7 +2853,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
 
                   {/* Input Target (Hero input, no wrapper box) */}
                   <div className="mb-4">
-                      <label className={`caption font-bold uppercase tracking-wider ${t.textMuted} block mb-2`}>
+                      <label className={`caption font-bold ${t.textMuted} block mb-2`}>
                           Tentukan Target Harian
                       </label>
                       <div className="relative">
@@ -2865,7 +2864,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                               placeholder="10000"
                               soundEnabled={soundEnabled}
                               language={language}
-                              className={`w-full ${t.inputBg} border ${t.border} focus:border-blue-500 ${t.textMain} py-3.5 px-4 rounded-2xl outline-none font-black text-center text-3xl transition-all shadow-inner`}
+                              className={`w-full ${t.inputBg} border ${t.border} focus:border-blue-500 ${t.textMain} py-3.5 px-4 rounded-2xl outline-none font-black text-center text-3xl transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-inner`}
                           />
                           <span className={`absolute right-4 top-1/2 -translate-y-1/2 caption font-bold ${t.textMuted} pointer-events-none`}>
                               Langkah
@@ -2875,7 +2874,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
 
                   {/* Quick Presets */}
                   <div className="mb-6">
-                      <span className={`text-xs font-bold uppercase tracking-wider ${t.textMuted} block mb-2`}>
+                      <span className={`text-xs font-bold ${t.textMuted} block mb-2`}>
                           Pilihan Cepat
                       </span>
                       <div className="grid grid-cols-5 gap-1.5">
@@ -2886,7 +2885,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                       key={s}
                                       type="button"
                                       onClick={() => { playSoundEffect('click', soundEnabled); setEditSteps(s); }}
-                                      className={`py-2 px-1 rounded-xl text-xs font-bold transition-all text-center ${
+                                      className={`py-2 px-1 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] text-center ${
                                           isSelected 
                                               ? 'bg-blue-500 text-white shadow-md shadow-blue-500/25 scale-[1.02]' 
                                               : `${t.btnBg} ${t.textMuted} hover:${t.textMain} border ${t.border} active:scale-95`
@@ -2904,13 +2903,13 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                       <button 
                           data-close-modal="true"
                           onClick={() => { playSoundEffect('click', soundEnabled); setShowStepsModal(false); }}
-                          className={`w-1/3 py-3 rounded-xl font-bold body-md ${t.textMuted} ${t.btnBg} border ${t.border} hover:${t.textMain} active:scale-[0.98] transition-all`}
+                          className={`w-1/3 py-3 rounded-xl font-bold body-md ${t.textMuted} ${t.btnBg} border ${t.border} hover:${t.textMain} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
                       >
                           Batal
                       </button>
                       <button 
                           onClick={() => handleSaveStepsTarget(editSteps)}
-                          className="flex-1 py-3 rounded-xl font-bold body-md text-white bg-blue-500 hover:bg-blue-600 shadow-lg shadow-blue-500/25 active:scale-[0.98] transition-all"
+                          className="flex-1 py-3 rounded-xl font-bold body-md text-white bg-blue-500 hover:bg-blue-600 shadow-lg shadow-blue-500/25 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                       >
                           Simpan
                       </button>
@@ -2973,7 +2972,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
 
                   {/* Input Target (Jam & Menit side-by-side, no wrapper box) */}
                   <div className="mb-4">
-                      <label className={`caption font-bold uppercase tracking-wider ${t.textMuted} block mb-2`}>
+                      <label className={`caption font-bold ${t.textMuted} block mb-2`}>
                           Atur Durasi Tidur
                       </label>
                       <div className="flex gap-2.5">
@@ -2985,7 +2984,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                   placeholder="8"
                                   soundEnabled={soundEnabled}
                                   language={language}
-                                  className={`w-full ${t.inputBg} border ${t.border} focus:border-indigo-500 ${t.textMain} py-3.5 px-4 rounded-2xl outline-none font-black text-center text-2xl transition-all shadow-inner`}
+                                  className={`w-full ${t.inputBg} border ${t.border} focus:border-indigo-500 ${t.textMain} py-3.5 px-4 rounded-2xl outline-none font-black text-center text-2xl transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-inner`}
                               />
                               <span className={`absolute right-3.5 top-1/2 -translate-y-1/2 caption font-bold ${t.textMuted} pointer-events-none`}>Jam</span>
                           </div>
@@ -2997,7 +2996,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                   placeholder="0"
                                   soundEnabled={soundEnabled}
                                   language={language}
-                                  className={`w-full ${t.inputBg} border ${t.border} focus:border-indigo-500 ${t.textMain} py-3.5 px-4 rounded-2xl outline-none font-black text-center text-2xl transition-all shadow-inner`}
+                                  className={`w-full ${t.inputBg} border ${t.border} focus:border-indigo-500 ${t.textMain} py-3.5 px-4 rounded-2xl outline-none font-black text-center text-2xl transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-inner`}
                               />
                               <span className={`absolute right-3.5 top-1/2 -translate-y-1/2 caption font-bold ${t.textMuted} pointer-events-none`}>Mnt</span>
                           </div>
@@ -3006,7 +3005,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
 
                   {/* Quick Presets */}
                   <div className="mb-4">
-                      <span className={`text-xs font-bold uppercase tracking-wider ${t.textMuted} block mb-2`}>
+                      <span className={`text-xs font-bold ${t.textMuted} block mb-2`}>
                           Rekomendasi Cepat
                       </span>
                       <div className="grid grid-cols-3 gap-2">
@@ -3028,7 +3027,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                           setEditSleepHours(preset.h);
                                           setEditSleepMinutes(preset.m);
                                       }}
-                                      className={`py-2 px-1 rounded-xl text-xs font-bold transition-all text-center ${
+                                      className={`py-2 px-1 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] text-center ${
                                           isSelected 
                                               ? 'bg-indigo-500 text-white shadow-md shadow-indigo-500/25 scale-[1.02]' 
                                               : `${t.btnBg} ${t.textMuted} hover:${t.textMain} border ${t.border} active:scale-95`
@@ -3050,13 +3049,13 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                       <button 
                           data-close-modal="true"
                           onClick={() => { playSoundEffect('click', soundEnabled); setShowSleepTargetModal(false); }}
-                          className={`w-1/3 py-3 rounded-xl font-bold body-md ${t.textMuted} ${t.btnBg} border ${t.border} hover:${t.textMain} active:scale-[0.98] transition-all`}
+                          className={`w-1/3 py-3 rounded-xl font-bold body-md ${t.textMuted} ${t.btnBg} border ${t.border} hover:${t.textMain} active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
                       >
                           Batal
                       </button>
                       <button 
                           onClick={() => handleSaveSleepTarget(editSleepHours, editSleepMinutes)}
-                          className="flex-1 py-3 rounded-xl font-bold body-md text-white bg-indigo-500 hover:bg-indigo-600 shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-all"
+                          className="flex-1 py-3 rounded-xl font-bold body-md text-white bg-indigo-500 hover:bg-indigo-600 shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                       >
                           Simpan
                       </button>
@@ -3099,7 +3098,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
               {/* Total Banner */}
               <div className="mt-4 pt-3 border-t border-dashed border-white/10 flex items-baseline justify-between">
                 <div>
-                  <span className="caption text-slate-300 font-semibold uppercase tracking-wider">Total Kalori Dibakar</span>
+                  <span className="caption text-slate-300 font-semibold">Total Kalori Dibakar</span>
                   <div className="text-xs text-slate-400 mt-0.5">Target Rencana: {formatNumber(plannedBurnTarget, language)} kcal</div>
                 </div>
                 <div className="flex items-baseline gap-1">
@@ -3224,7 +3223,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
 
               {/* Total Banner */}
               <div className="mt-4 pt-3 border-t border-dashed border-white/10 flex items-baseline justify-between">
-                <span className="caption text-slate-300 font-semibold uppercase tracking-wider">Total Hari Ini</span>
+                <span className="caption text-slate-300 font-semibold">Total Hari Ini</span>
                 <div className="flex items-baseline gap-1">
                   <span className="text-2xl font-black text-blue-400">
                     {mergedDailyActiveMinutes > 0 ? formatNumber(mergedDailyActiveMinutes, language) : '0'}
@@ -3316,7 +3315,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
             {/* Target Durasi Mingguan (WHO) */}
             <div className="mt-4 pt-4 border-t border-white/10 space-y-3">
               <div>
-                <label className="caption text-slate-300 font-semibold uppercase tracking-wider block mb-2">
+                <label className="caption text-slate-300 font-semibold block mb-2">
                   Target Durasi Mingguan
                 </label>
 
@@ -3348,7 +3347,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                         setEditWeeklyDuration(mins);
                         handleSaveWeeklyDurationTarget(mins);
                       }}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         editWeeklyDuration === mins
                           ? 'bg-sky-500 text-white shadow-sm'
                           : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
@@ -3378,7 +3377,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                   />
                 </div>
                 {(mergedWeeklyActiveMinutes || 0) >= editWeeklyDuration && (
-                  <p className="text-xs text-emerald-400 font-semibold mt-1">✔ Target mingguan tercapai!</p>
+                  <p className="text-xs text-emerald-400 font-semibold mt-1">Target mingguan tercapai</p>
                 )}
               </div>
             </div>

@@ -148,7 +148,7 @@ export default function LegalModal({ type, onClose, t, isDark }) {
         <button
           data-close-modal="true"
           onClick={onClose}
-          className={`w-full py-3.5 rounded-2xl font-bold transition-all active:scale-[0.98] bg-[var(--color-accent)] text-white shadow-lg shadow-[var(--color-accent)]/20`}
+          className={`w-full py-3.5 rounded-2xl font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-[0.98] bg-[var(--color-accent)] text-white shadow-lg shadow-[var(--color-accent)]/20`}
         >
           Saya Mengerti
         </button>

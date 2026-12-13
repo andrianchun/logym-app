@@ -60,7 +60,7 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
   };
 
   return (
-    <div className={`relative rounded-3xl border overflow-hidden transition-all shadow-xl ${
+    <div className={`relative rounded-3xl border overflow-hidden transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xl ${
       isDark ? 'bg-[#0c1427]/90 border-white/10 shadow-black/60' : 'bg-slate-900 border-black/10 shadow-slate-900/30'
     } text-white`}>
 
@@ -69,7 +69,7 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onRemove(); }}
-          className="absolute top-3 right-3 z-30 p-2 rounded-full bg-rose-500 hover:bg-rose-600 active:scale-95 text-white shadow-xl shadow-rose-950/60 transition-all cursor-pointer"
+          className="absolute top-3 right-3 z-30 p-2 rounded-full bg-rose-500 hover:bg-rose-600 active:scale-95 text-white shadow-xl shadow-rose-950/60 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           title="Hapus Lampiran Program"
         >
           <X size={16} strokeWidth={2.5} />
@@ -119,7 +119,7 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
         <div className="flex items-start justify-between gap-3 mb-2.5">
           <div className="flex-1 min-w-0 pr-6">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="text-xs font-black uppercase tracking-widest text-sky-400">
+              <span className="text-xs font-bold text-sky-400">
                 Program Latihan
               </span>
               
@@ -132,8 +132,8 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
                 <button
                   type="button"
                   onClick={handleBadgeClick}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/30 backdrop-blur-md transition-all ${
-                    onOpenProfile ? 'hover:bg-sky-500/30 hover:scale-105 active:scale-95 cursor-pointer' : 'cursor-default'
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/30 backdrop-blur-md transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
+                    onOpenProfile ? 'hover:bg-sky-500/30 active:scale-95 cursor-pointer' : 'cursor-default'
                   }`}
                   title={onOpenProfile ? `Lihat profil ${badgeLabel}` : undefined}
                 >
@@ -152,7 +152,7 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
           </div>
 
           <div className="shrink-0 text-right">
-            <span className="inline-block px-2.5 py-1 rounded-xl bg-white/10 border border-white/10 text-xs font-black text-white uppercase tracking-wider backdrop-blur-md">
+            <span className="inline-block px-2.5 py-1 rounded-xl bg-white/10 border border-white/10 text-xs font-bold text-white backdrop-blur-md">
               {hasRoutines ? `${routines.length} Rutinitas` : `${exercises.length} Latihan`}
             </span>
           </div>
@@ -167,7 +167,7 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
               const routineExercises = routine.exercises || [];
 
               return (
-                <div key={ri} className="rounded-2xl bg-[#090e1a]/85 border border-white/10 overflow-hidden backdrop-blur-xl transition-all">
+                <div key={ri} className="rounded-2xl bg-[#090e1a]/85 border border-white/10 overflow-hidden backdrop-blur-xl transition-[color,background-color,border-color,opacity,transform,box-shadow]">
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setOpenRoutineIdx(isOpen ? null : ri); }}

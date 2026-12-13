@@ -34,8 +34,8 @@ const EmptyWorkoutState = ({
         
         {(!activePlanIds || activePlanIds.length === 0) ? (
           <>
-            <h2 className={`text-3xl font-black ${t.textMain} mb-2 leading-tight tracking-tight`}>Belum Ada<br/>Program</h2>
-            <p className={`body-md mb-8 ${t.textMuted} leading-relaxed`}>Silakan pilih atau buat program latihan terlebih dahulu di tab Program untuk mulai.</p>
+            <h2 className={`text-3xl font-extrabold ${t.textMain} mb-2 leading-tight tracking-tight`}>Belum Ada<br/>Program</h2>
+            <p className={`body-md mb-8 ${t.textMuted} leading-relaxed`}>Pilih atau buat program di tab Program untuk mulai.</p>
             <div className="flex items-center space-x-3">
               <button 
                 onClick={() => { playSoundEffect('click', soundEnabled); setActiveTab('program'); }} 
@@ -50,8 +50,8 @@ const EmptyWorkoutState = ({
           </>
         ) : (
           <>
-            <h2 className={`text-3xl font-black ${t.textMain} mb-2 leading-tight tracking-tight`}>Selamat<br/>Beristirahat.</h2>
-            <p className={`body-md mb-8 ${t.textMuted} leading-relaxed`}>Atau pilih menu di bawah ini jika ini bukan jadwal Rest Day-mu!</p>
+            <h2 className={`text-3xl font-extrabold ${t.textMain} mb-2 leading-tight tracking-tight`}>Hari<br/>Istirahat</h2>
+            <p className={`body-md mb-8 ${t.textMuted} leading-relaxed`}>Bukan hari istirahatmu? Pilih salah satu di bawah.</p>
             
             <div className="flex items-center space-x-3 mb-3">
               <button 

@@ -96,7 +96,7 @@ export const SharedStepRenderer = ({
             <div className="w-12 h-12 mx-auto mb-3 bg-black rounded-xl flex items-center justify-center shadow-lg p-1.5">
               <img src="/lomeal-icon.webp" alt="Lomeal" className="w-full h-full object-contain" onError={(e) => e.target.style.display = 'none'} />
             </div>
-            <p className={`body-md font-bold ${t.textMain}`}>Data Profil Terhubung!</p>
+            <p className={`body-md font-bold ${t.textMain}`}>Data profil terhubung</p>
             <p className={`caption font-medium mt-1 ${t.textMuted}`}>Semua data yang tersedia di ekosistem Hexa-Life sudah ditarik otomatis — cek di langkah berikutnya.</p>
             <div className={`w-full h-px ${isDark ? 'bg-white/10' : 'bg-black/10'} my-3`} />
             <p className={`caption mt-1 ${t.textMuted}`}>Pantau dan lengkapi target asupan nutrisi harianmu dengan Lomeal.</p>
@@ -152,16 +152,16 @@ export const SharedStepRenderer = ({
             placeholder="Siapa namamu?"
             value={answers.name || ''} 
             onChange={(e) => setAnswers(prev => ({...prev, name: e.target.value}))} 
-            className={`w-full p-4 rounded-xl border-2 font-bold ${answers.name?.trim().length > 0 ? t.borderAccent : 'border-transparent'} ${t.inputBg} ${t.textMain} outline-none transition-all`}
+            className={`w-full p-4 rounded-xl border-2 font-bold ${answers.name?.trim().length > 0 ? t.borderAccent : 'border-transparent'} ${t.inputBg} ${t.textMain} outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
           />
         </div>
         <div>
           <label className={`text-sm font-bold ${!isDark ? 'text-black' : t.textMain} mb-2 block`}>Jenis Kelamin</label>
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={() => setAnswers(prev => ({...prev, gender: 'male'}))} className={`p-4 rounded-xl border-2 font-bold transition-all flex items-center justify-center gap-3 ${answers.gender === 'male' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
+            <button onClick={() => setAnswers(prev => ({...prev, gender: 'male'}))} className={`p-4 rounded-xl border-2 font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-3 ${answers.gender === 'male' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="14" r="5"></circle><line x1="13.5" y1="10.5" x2="21" y2="3"></line><polyline points="16 3 21 3 21 8"></polyline></svg>
             </button>
-            <button onClick={() => setAnswers(prev => ({...prev, gender: 'female'}))} className={`p-4 rounded-xl border-2 font-bold transition-all flex items-center justify-center gap-3 ${answers.gender === 'female' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
+            <button onClick={() => setAnswers(prev => ({...prev, gender: 'female'}))} className={`p-4 rounded-xl border-2 font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-3 ${answers.gender === 'female' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="5"></circle><line x1="12" y1="15" x2="12" y2="22"></line><line x1="9" y1="19" x2="15" y2="19"></line></svg>
             </button>
           </div>
@@ -174,7 +174,7 @@ export const SharedStepRenderer = ({
             value={answers.dob || ''} 
             onChange={(e) => setAnswers(prev => ({...prev, dob: e.target.value}))} 
             style={{ colorScheme: isDark ? 'dark' : 'light' }}
-            className={`w-full p-4 rounded-xl border-2 font-bold ${answers.dob ? (isValidAge(answers.dob) ? t.borderAccent : 'border-rose-500 text-rose-500') : 'border-transparent'} ${t.inputBg} ${answers.dob && !isValidAge(answers.dob) ? '' : t.textMain} outline-none transition-all`}
+            className={`w-full p-4 rounded-xl border-2 font-bold ${answers.dob ? (isValidAge(answers.dob) ? t.borderAccent : 'border-rose-500 text-rose-500') : 'border-transparent'} ${t.inputBg} ${answers.dob && !isValidAge(answers.dob) ? '' : t.textMain} outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow]`}
           />
           {answers.dob && !isValidAge(answers.dob) ? (
             <p className={`text-xs mt-2 text-center font-bold text-rose-500 animate-in fade-in slide-in-from-top-1`}>Usia kamu harus di atas 13 tahun untuk menggunakan Logym.</p>

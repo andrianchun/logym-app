@@ -24,7 +24,7 @@ const HelpModal = ({ showHelp, setShowHelp, t, lang }) => {
                <h3 className={`font-black text-lg ${t.textMain} flex items-center gap-2`}>
                   <HelpCircle size={20} className={t.textAccent || 'text-sky-500'}/> {lang?.help || 'Tutorial'}
                </h3>
-               <button onClick={() => setShowHelp(false)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-all`} data-close-modal="true">
+               <button onClick={() => setShowHelp(false)} className={`p-1.5 rounded-full ${t.btnBg} hover:opacity-80 transition-[color,background-color,border-color,opacity,transform,box-shadow]`} data-close-modal="true">
                   <X size={18} className={t.textMain}/>
                </button>
             </div>

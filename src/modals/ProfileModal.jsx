@@ -404,7 +404,7 @@ export default function ProfileModal({
                                     <button
                                         key={f}
                                         onClick={() => setActiveFilter(f)}
-                                        className={`flex-1 py-1.5 rounded-full text-xs font-black transition-all text-center ${
+                                        className={`flex-1 py-1.5 rounded-full text-xs font-black transition-[color,background-color,border-color,opacity,transform,box-shadow] text-center ${
                                             activeFilter === f
                                                 ? `${t.bgAccent} shadow-sm`
                                                 : `${t.textMuted} hover:${t.textMain}`
@@ -664,8 +664,8 @@ export default function ProfileModal({
                         <div>
                             <label className={`text-xs font-bold ${t.textMuted} mb-2 block`}>Jenis Kelamin</label>
                             <div className="grid grid-cols-2 gap-2">
-                                <button onClick={() => setEditGender('male')} className={`py-3 rounded-xl font-bold border-2 transition-all text-sm ${editGender === 'male' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>Laki-laki</button>
-                                <button onClick={() => setEditGender('female')} className={`py-3 rounded-xl font-bold border-2 transition-all text-sm ${editGender === 'female' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>Perempuan</button>
+                                <button onClick={() => setEditGender('male')} className={`py-3 rounded-xl font-bold border-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] text-sm ${editGender === 'male' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>Laki-laki</button>
+                                <button onClick={() => setEditGender('female')} className={`py-3 rounded-xl font-bold border-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] text-sm ${editGender === 'female' ? `${t.borderAccent} ${t.bgAccent} text-white` : `border-transparent ${t.inputBg} ${t.textMuted}`}`}>Perempuan</button>
                             </div>
                         </div>
 
@@ -778,7 +778,7 @@ export default function ProfileModal({
                                 }
                                 setShowEditPersonal(false);
                             }}
-                            className={`flex-1 py-3 rounded-xl font-bold transition-all text-sm ${(editName.trim() && editUsername?.trim() && editGender && isValidAge(editDob)) ? `${t.bgAccent} text-white hover:opacity-90` : `${t.inputBg} ${t.textMuted} opacity-50 cursor-not-allowed`}`}
+                            className={`flex-1 py-3 rounded-xl font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] text-sm ${(editName.trim() && editUsername?.trim() && editGender && isValidAge(editDob)) ? `${t.bgAccent} text-white hover:opacity-90` : `${t.inputBg} ${t.textMuted} opacity-50 cursor-not-allowed`}`}
                         >
                             Simpan
                         </button>
@@ -810,8 +810,8 @@ export default function ProfileModal({
                         
                         <h3 className={`text-xl font-black mb-1 ${isDark ? 'text-white' : 'text-black'}`}>{selectedAchievement.title}</h3>
                         
-                        <div className={`text-xs font-black tracking-wider uppercase px-3 py-1 rounded-full mb-4 ${userAchievements?.includes(selectedAchievement.id) ? 'bg-emerald-500/20 text-emerald-500' : 'bg-slate-500/20 text-slate-500'}`}>
-                            {userAchievements?.includes(selectedAchievement.id) ? '🏆 Tercapai' : '🔒 Terkunci'}
+                        <div className={`text-xs font-bold px-3 py-1 rounded-full mb-4 ${userAchievements?.includes(selectedAchievement.id) ? 'bg-emerald-500/20 text-emerald-500' : 'bg-slate-500/20 text-slate-500'}`}>
+                            {userAchievements?.includes(selectedAchievement.id) ? 'Tercapai' : 'Terkunci'}
                         </div>
 
                         <p className={`text-sm leading-relaxed mb-6 ${isDark ? 'text-white/70' : 'text-black/60'}`}>
@@ -836,7 +836,7 @@ export default function ProfileModal({
                                     }
                                 }}
                                 disabled={isSharingBadge}
-                                className={`w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all active:scale-95 ${t.bgAccent} shadow-md ${t.textAccent === 'text-white' ? 'text-white' : 'text-slate-900'} ${isSharingBadge ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                className={`w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${t.bgAccent} shadow-md ${t.textAccent === 'text-white' ? 'text-white' : 'text-slate-900'} ${isSharingBadge ? 'opacity-60 cursor-not-allowed' : ''}`}
                             >
                                 {isSharingBadge ? <Loader2 size={18} className="animate-spin" /> : <Share2 size={18} />} 
                                 {isSharingBadge ? 'Membagikan...' : 'Bagikan ke Feed Komunitas'}

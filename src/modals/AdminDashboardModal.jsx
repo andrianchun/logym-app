@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { centerOnClick } from '../utils/stripCenter';
 import { X, ShieldAlert, MessageSquare, Bug, Check, Trash2, Loader2, Search, ExternalLink } from 'lucide-react';
 import { db } from '../firebase';
 import { collection, query, orderBy, getDocs, doc, deleteDoc, updateDoc } from 'firebase/firestore';
@@ -135,7 +136,7 @@ export default function AdminDashboardModal({ showModal, setShowModal, user }) {
             </div>
 
             {/* Tabs */}
-            <div className="flex px-4 pt-4 bg-slate-900 border-b border-white/10 shrink-0 overflow-x-auto hide-scrollbar gap-4 no-swipe">
+            <div onClick={centerOnClick} className="flex px-4 pt-4 bg-slate-900 border-b border-white/10 shrink-0 overflow-x-auto hide-scrollbar gap-4 no-swipe">
                 <button 
                     onClick={() => setActiveTab('ai_inbox')}
                     className={`pb-3 font-bold text-sm whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${activeTab === 'ai_inbox' ? 'border-red-500 text-red-500' : 'border-transparent text-slate-500 hover:text-white'}`}

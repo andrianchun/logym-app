@@ -54,7 +54,7 @@ export default function BleDeviceCard({ t, bleManager }) {
 
   return (
     <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
-      <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+      <p className={`body-md ${t.textMuted} mb-2 flex items-center gap-2`}>
         <Bluetooth size={16} /> Alat Medis
       </p>
 
@@ -82,7 +82,7 @@ export default function BleDeviceCard({ t, bleManager }) {
               <button
                 disabled={st === 'connecting'}
                 onClick={() => listen(d)}
-                className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold transition-all disabled:opacity-50 ${st === 'listening' ? `${t.bgAccent} text-white shadow-sm` : `${t.bgCard} ${t.textMuted}`}`}
+                className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 ${st === 'listening' ? `${t.bgAccent} text-white shadow-sm` : `${t.bgCard} ${t.textMuted}`}`}
               >
                 {st === 'connecting' ? 'Menyambung...' : st === 'listening' ? 'Terhubung' : 'Sambungkan'}
               </button>

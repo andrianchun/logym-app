@@ -136,9 +136,7 @@ const ExerciseCard = ({
 
       if (currentVal > 0 && currentVal > alreadyCelebrated) {
         if (soundEnabled) {
-          const audio = new Audio('/success.wav');
-          audio.volume = 1.0;
-          audio.play().catch(() => {});
+          playSoundEffect('record', true);
         }
         lastCelebrated10RM.current = currentVal;
         if (typeof window !== 'undefined') {
@@ -444,18 +442,18 @@ const ExerciseCard = ({
             {/* Top Container */}
             <div className="absolute top-5 left-5 right-5 flex justify-between items-start z-10">
                <div className="flex gap-1.5 flex-wrap max-w-[65%]">
-                 <span className="px-2.5 py-1 rounded-xl bg-white/20 border border-white/30 text-white text-xs font-black uppercase tracking-wider shadow-sm">
+                 <span className="px-2.5 py-1 rounded-xl bg-white/20 border border-white/30 text-white text-xs font-bold shadow-sm">
                    {ex.equipment || 'Lainnya'}
                  </span>
 
                  {isCustom && (
-                   <span className="px-2.5 py-1 rounded-xl bg-emerald-500/80 border border-emerald-400/50 text-white text-xs font-black uppercase tracking-wider shadow-sm">
+                   <span className="px-2.5 py-1 rounded-xl bg-emerald-500/80 border border-emerald-400/50 text-white text-xs font-bold shadow-sm">
                      CUSTOM
                    </span>
                  )}
 
                  {exType !== 'weight' && isSkip && (
-                     <span className="px-2.5 py-1 rounded-xl bg-rose-500/90 border border-rose-500/50 text-white text-xs font-black uppercase tracking-wider shadow-sm">
+                     <span className="px-2.5 py-1 rounded-xl bg-rose-500/90 border border-rose-500/50 text-white text-xs font-bold shadow-sm">
                          SKIPPED
                      </span>
                  )}
@@ -534,7 +532,7 @@ const ExerciseCard = ({
                        <SkipForward size={18} className={isSkip ? "text-white" : ""} />
                    </button>
                    {isSkip && (
-                       <span className="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 dark:text-rose-400 text-xs font-black uppercase tracking-wider shadow-sm">
+                       <span className="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 dark:text-rose-400 text-xs font-bold shadow-sm">
                            SKIPPED
                        </span>
                    )}
@@ -549,8 +547,8 @@ const ExerciseCard = ({
                    )}
                  {exType === 'weight' && !isSkip && (
                     <div className="relative">
-                      <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onActiveExercise?.(ex.id); setShowHint(true); }} className={`w-10 h-10 rounded-full ${t.bgAccent} text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center`} title="Coach">
-                          <Brain size={18} className="animate-pulse" />
+                      <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onActiveExercise?.(ex.id); setShowHint(true); }} className={`w-10 h-10 rounded-full ${t.bgAccent} text-white shadow-lg transition-transform flex items-center justify-center`} title="Coach">
+                          <Brain size={18} />
                       </button>
                       {showHint && createPortal(
                         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-300 overscroll-contain touch-none" data-close-modal="true" onClick={() => setShowHint(false)}>
@@ -606,13 +604,13 @@ const ExerciseCard = ({
                                         <div className="w-16 h-px bg-white/20 mb-3 rounded-full" />
 
                                         {/* 4. Target Hari Ini */}
-                                        <h3 className={`font-black ${overloadHint.isNewRecord ? 'text-lg sm:text-xl text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.8)] animate-pulse' : 'text-xs sm:text-sm text-sky-300/90'} tracking-widest uppercase mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
+                                        <h3 className={`font-bold ${overloadHint.isNewRecord ? 'text-lg sm:text-xl text-sky-400' : 'text-xs sm:text-sm text-sky-300/90'} mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
                                           {overloadHint.title || "TARGET HARI INI"}
                                         </h3>
 
                                         {/* 5. Badge Beban (Beban Plat, Bar, dll jika ada perbedaan beban) */}
                                         {overloadHint.weightLabel && (
-                                          <span className="text-xs font-bold uppercase tracking-wider text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
+                                          <span className="text-xs font-bold text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
                                             Beban {overloadHint.weightLabel}
                                           </span>
                                         )}
@@ -667,12 +665,12 @@ const ExerciseCard = ({
                                       </>
                                     ) : (
                                       <>
-                                        <h3 className={`font-black ${overloadHint.isNewRecord ? 'text-lg sm:text-xl text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.8)] animate-pulse' : 'text-xs sm:text-sm text-sky-300/90'} tracking-widest uppercase mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
+                                        <h3 className={`font-bold ${overloadHint.isNewRecord ? 'text-lg sm:text-xl text-sky-400' : 'text-xs sm:text-sm text-sky-300/90'} mb-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]`}>
                                           {overloadHint.title || "TARGET HARI INI"}
                                         </h3>
 
                                         {overloadHint.weightLabel && (
-                                          <span className="text-xs font-bold uppercase tracking-wider text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
+                                          <span className="text-xs font-bold text-sky-400/90 mb-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
                                             Beban {overloadHint.weightLabel}
                                           </span>
                                         )}
@@ -731,7 +729,7 @@ const ExerciseCard = ({
                                   </>
                                 ) : (
                                   <>
-                                    <h3 className="font-black text-xs sm:text-sm text-sky-300/90 tracking-widest uppercase mb-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+                                    <h3 className="font-bold text-xs sm:text-sm text-sky-300/90 mb-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
                                       TARGET HARI INI
                                     </h3>
                                     <p className="text-slate-200 text-xs sm:text-sm font-medium leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] max-w-[280px]">
@@ -757,7 +755,7 @@ const ExerciseCard = ({
              {exType === 'cardio' ? (
                  <>
                      {/* HEADER KOLOM KARDIO */}
-                     <div className={`grid grid-cols-[40px_1fr_2.1fr_1fr_44px] gap-1 mb-2 text-xs font-black text-slate-400 uppercase tracking-wider text-center items-center`}>
+                     <div className={`grid grid-cols-[40px_1fr_2.1fr_1fr_44px] gap-1 mb-2 text-xs font-bold text-slate-400 text-center items-center`}>
                         <div></div>
                         <div>Jarak <br /><span className="normal-case text-xs tracking-normal font-bold text-slate-500">(km)</span></div>
                         <div>Waktu <br /><span className="normal-case text-xs tracking-normal font-bold text-slate-500">(mnt)</span></div>
@@ -784,7 +782,7 @@ const ExerciseCard = ({
                              }
 
                              return (
-                                 <div key={setIdx} className={`flex flex-col gap-0.5 transition-all ${s.skipped ? 'opacity-50' : s.done ? 'opacity-60' : ''}`}>
+                                 <div key={setIdx} className={`flex flex-col gap-0.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${s.skipped ? 'opacity-50' : s.done ? 'opacity-60' : ''}`}>
                                     <div className="grid grid-cols-[40px_1fr_2.1fr_1fr_44px] gap-1 items-center text-center">
                                        
                                        {/* Set Number & Delete Button */}
@@ -801,7 +799,7 @@ const ExerciseCard = ({
                                              }
                                            }}
                                            onBlur={() => setDeletingSetIdx(null)}
-                                           className={`w-10 h-10 rounded-full flex items-center justify-center transition-all font-black text-sm ${deletingSetIdx === setIdx ? 'bg-rose-500 text-white shadow-lg scale-110' : (s.type === 'warmup' ? 'bg-amber-500/10 text-amber-500' : 'bg-black/5 dark:bg-white/5 text-slate-500 dark:text-slate-400')}`}
+                                           className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] font-black text-sm ${deletingSetIdx === setIdx ? 'bg-rose-500 text-white shadow-lg scale-110' : (s.type === 'warmup' ? 'bg-amber-500/10 text-amber-500' : 'bg-black/5 dark:bg-white/5 text-slate-500 dark:text-slate-400')}`}
                                          >
                                            {deletingSetIdx === setIdx ? <X size={16}/> : (s.type === 'warmup' ? <Flame size={16} className="opacity-80"/> : getWorkingSetNumber(setIdx))}
                                          </button>
@@ -828,7 +826,7 @@ const ExerciseCard = ({
                                                  <SwipeInput language={lang?.id || 'ID'} value={s.duration || ''} onChange={(val)=>handleCardioChange(setIdx, 'duration', val)} disabled={s.done} step={1} min={0} soundEnabled={soundEnabled} isTimeFormat={true} className={`w-full bg-black/5 dark:bg-white/5 h-10 ${s.done ? 'rounded-xl' : 'rounded-l-xl'} text-center font-black ${t.textMain} no-spinners transition-colors text-sm sm:text-base focus:bg-black/10 dark:focus:bg-white/10`} />
                                               )}
                                               {!s.done && (
-                                                <button onClick={() => toggleTimer(setIdx, s.duration)} className={`h-10 w-11 shrink-0 rounded-r-xl flex items-center justify-center text-white transition-all ${activeTimer.idx === setIdx ? 'bg-rose-500 shadow-md' : t.bgAccent + ' hover:opacity-80'}`}>
+                                                <button onClick={() => toggleTimer(setIdx, s.duration)} className={`h-10 w-11 shrink-0 rounded-r-xl flex items-center justify-center text-white transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTimer.idx === setIdx ? 'bg-rose-500 shadow-md' : t.bgAccent + ' hover:opacity-80'}`}>
                                                    {activeTimer.idx === setIdx ? <Square size={16}/> : <Play size={16} className="ml-[2px]"/>}
                                                 </button>
                                               )}
@@ -846,7 +844,7 @@ const ExerciseCard = ({
 
                                        {/* Checkmark Button */}
                                        <div className="flex justify-center">
-                                         <button onClick={() => handleCheckSet(setIdx)} className={`w-11 h-11 rounded-full flex justify-center items-center font-bold transition-all ${s.skipped ? 'bg-rose-500/20 text-rose-500 border border-rose-500/50 hover:bg-rose-500/30' : s.done ? t.bgAccent + ' text-white shadow-lg scale-105' : 'bg-transparent border-2 ' + t.borderAccentSoft + ' ' + t.textAccent + ' hover:bg-black/5 dark:hover:bg-white/5'}`}>
+                                         <button onClick={() => handleCheckSet(setIdx)} className={`w-11 h-11 rounded-full flex justify-center items-center font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${s.skipped ? 'bg-rose-500/20 text-rose-500 border border-rose-500/50 hover:bg-rose-500/30' : s.done ? t.bgAccent + ' text-white shadow-lg scale-105' : 'bg-transparent border-2 ' + t.borderAccentSoft + ' ' + t.textAccent + ' hover:bg-black/5 dark:hover:bg-white/5'}`}>
                                            {s.skipped ? <X size={18} /> : <CheckCircle size={18} />}
                                          </button>
                                        </div>
@@ -858,7 +856,7 @@ const ExerciseCard = ({
                                         <div className="flex justify-center mt-0 mb-0 relative z-10">
                                           <button 
                                             onClick={() => { playSoundEffect('click', soundEnabled); setShowCardioExtras(prev => ({...prev, [setIdx]: !prev[setIdx]})); }}
-                                            className={`px-4 py-0.5 flex justify-center items-center rounded-full transition-all text-xs gap-1 ${(s.heartRate || s.elevation || s.incline) ? `${t.bgAccent} text-white shadow-md` : `text-slate-400 bg-black/5 dark:bg-white/5 hover:${t.textAccent} hover:bg-black/10 dark:hover:bg-white/10`}`}
+                                            className={`px-4 py-0.5 flex justify-center items-center rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs gap-1 ${(s.heartRate || s.elevation || s.incline) ? `${t.bgAccent} text-white shadow-md` : `text-slate-400 bg-black/5 dark:bg-white/5 hover:${t.textAccent} hover:bg-black/10 dark:hover:bg-white/10`}`}
                                             title="Detak Jantung & Elevasi"
                                           >
                                             {showCardioExtras[setIdx] ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -871,12 +869,12 @@ const ExerciseCard = ({
                                         <div className="flex gap-2 pl-[44px] pr-[48px] pt-1 pb-2 animate-in slide-in-from-top-2 fade-in duration-200 items-end">
                                             {/* HR */}
                                             <div className="relative flex-1">
-                                               <div className={`absolute -top-3.5 inset-x-0 text-xs font-black uppercase tracking-wider text-center ${t.textMuted}`}>HR (BPM)</div>
+                                               <div className={`absolute -top-3.5 inset-x-0 text-xs font-bold text-center ${t.textMuted}`}>HR (BPM)</div>
                                                <SwipeInput language={lang?.id || 'ID'} value={s.heartRate || ''} onChange={(val)=>onUpdateSet(ex.id, setIdx, 'heartRate', val)} disabled={s.done} step={1} min={0} soundEnabled={soundEnabled} className={`w-full bg-black/5 dark:bg-white/5 h-10 rounded-xl text-center font-black ${t.textMain} no-spinners transition-colors text-sm focus:bg-black/10 dark:focus:bg-white/10`} />
                                             </div>
                                             {/* Elevasi / Incline */}
                                             <div className="relative flex-1">
-                                               <div className={`absolute -top-3.5 inset-x-0 text-xs font-black uppercase tracking-wider text-center ${t.textMuted}`}>{isTreadmillMode ? 'Incline (%)' : 'Elev (m)'}</div>
+                                               <div className={`absolute -top-3.5 inset-x-0 text-xs font-bold text-center ${t.textMuted}`}>{isTreadmillMode ? 'Incline (%)' : 'Elev (m)'}</div>
                                                <SwipeInput language={lang?.id || 'ID'} value={isTreadmillMode ? s.incline || '' : s.elevation || ''} onChange={(val)=>onUpdateSet(ex.id, setIdx, isTreadmillMode ? 'incline' : 'elevation', val)} disabled={s.done} step={isTreadmillMode ? 0.5 : 1} min={0} soundEnabled={soundEnabled} className={`w-full bg-black/5 dark:bg-white/5 h-10 rounded-xl text-center font-black ${t.textMain} no-spinners transition-colors text-sm focus:bg-black/10 dark:focus:bg-white/10`} />
                                             </div>
                                         </div>
@@ -888,7 +886,7 @@ const ExerciseCard = ({
                  </>
              ) : (
                  <>
-                     <div className={`grid ${exType==='weight' ? 'grid-cols-[1fr_2fr_2fr_1fr_1fr]' : 'grid-cols-[1fr_3fr_1fr_1fr]'} gap-2 mb-3 text-xs font-black text-slate-400 uppercase tracking-wider text-center items-center`}>
+                     <div className={`grid ${exType==='weight' ? 'grid-cols-[1fr_2fr_2fr_1fr_1fr]' : 'grid-cols-[1fr_3fr_1fr_1fr]'} gap-2 mb-3 text-xs font-bold text-slate-400 text-center items-center`}>
                         <div>Set</div>
                           {exType === 'weight' && (
                             <div className="flex items-center justify-center gap-1 relative z-20">
@@ -897,7 +895,7 @@ const ExerciseCard = ({
                                 <button 
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); setShowWeightInfo(prev => !prev); }}
-                                  className={`p-0.5 rounded-full transition-all ${showWeightInfo ? 'text-sky-400 scale-110' : 'text-slate-400 hover:text-sky-400'}`}
+                                  className={`p-0.5 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] ${showWeightInfo ? 'text-sky-400 scale-110' : 'text-slate-400 hover:text-sky-400'}`}
                                   title="Info Aturan Input & Total Beban"
                                 >
                                   <Info size={13} strokeWidth={2.2} />
@@ -1006,7 +1004,7 @@ const ExerciseCard = ({
                                   <SwipeInput language={lang?.id || 'ID'} value={effectiveD || ''} onChange={(val)=>onUpdateSet(ex.id, setIdx, 'd', val)} disabled={s.done} step={5} min={0} soundEnabled={soundEnabled} isTimeFormat={true} isSecondsFormat={true} className={`w-full bg-black/5 dark:bg-white/5 h-11 ${s.done ? 'rounded-2xl' : 'rounded-l-2xl'} text-center font-black ${t.textMain} no-spinners transition-colors text-lg focus:bg-black/10 dark:focus:bg-white/10`} />
                                )}
                                {!s.done && (
-                                 <button onClick={() => toggleTimer(setIdx, effectiveD)} className={`h-11 w-12 shrink-0 rounded-r-2xl flex items-center justify-center text-white transition-all ${activeTimer.idx === setIdx ? 'bg-rose-500 shadow-md' : t.bgAccent + ' hover:opacity-80'}`}>
+                                 <button onClick={() => toggleTimer(setIdx, effectiveD)} className={`h-11 w-12 shrink-0 rounded-r-2xl flex items-center justify-center text-white transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTimer.idx === setIdx ? 'bg-rose-500 shadow-md' : t.bgAccent + ' hover:opacity-80'}`}>
                                     {activeTimer.idx === setIdx ? <Square size={18}/> : <Play size={18} className="ml-[2px]"/>}
                                  </button>
                                )}
@@ -1026,7 +1024,7 @@ const ExerciseCard = ({
                     <div className="flex flex-col items-center justify-center">
                       <button 
                         onClick={() => { playSoundEffect('click', soundEnabled); setActiveSetDetail({ setIdx, rir: s.rir !== undefined ? s.rir : '', rpe: s.rpe !== undefined ? s.rpe : '', notes: s.notes || '' }); }}
-                        className={`w-11 h-11 flex justify-center items-center rounded-2xl transition-all ${(s.notes || s.rir || s.rpe) ? `${t.bgAccent} text-white shadow-md` : `text-slate-400 bg-black/5 dark:bg-white/5 hover:${t.textAccent} hover:bg-black/10 dark:hover:bg-white/10`}`}
+                        className={`w-11 h-11 flex justify-center items-center rounded-2xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${(s.notes || s.rir || s.rpe) ? `${t.bgAccent} text-white shadow-md` : `text-slate-400 bg-black/5 dark:bg-white/5 hover:${t.textAccent} hover:bg-black/10 dark:hover:bg-white/10`}`}
                       >
                         <ClipboardEdit size={16} />
                       </button>
@@ -1037,7 +1035,7 @@ const ExerciseCard = ({
                       {/* Sama seperti set beban di atas: mencentang berbunyi 'done_set', membatalkan
                           berbunyi 'click'. Dulu set durasi selalu 'click' — menyelesaikan plank
                           terdengar sama saja dengan menekan tombol biasa. */}
-                      <button onClick={() => handleCheckSet(setIdx)} className={`w-11 h-11 rounded-2xl flex justify-center items-center font-bold transition-all ${s.skipped ? 'bg-rose-500/20 text-rose-500 border border-rose-500/50 hover:bg-rose-500/30' : s.done ? t.bgAccent + ' text-white shadow-lg scale-105' : 'bg-transparent border-2 ' + t.borderAccentSoft + ' ' + t.textAccent + ' hover:bg-black/5 dark:hover:bg-white/5'}`}>
+                      <button onClick={() => handleCheckSet(setIdx)} className={`w-11 h-11 rounded-2xl flex justify-center items-center font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${s.skipped ? 'bg-rose-500/20 text-rose-500 border border-rose-500/50 hover:bg-rose-500/30' : s.done ? t.bgAccent + ' text-white shadow-lg scale-105' : 'bg-transparent border-2 ' + t.borderAccentSoft + ' ' + t.textAccent + ' hover:bg-black/5 dark:hover:bg-white/5'}`}>
                         {s.skipped ? <X size={18} /> : <CheckCircle size={18} />}
                       </button>
                       {hasWeightDiff && <div className="h-3.5 mt-1"></div>}
@@ -1051,7 +1049,7 @@ const ExerciseCard = ({
              )}
                
                <div className="mt-5">
-                 <button onClick={() => { playSoundEffect('click', soundEnabled); onAddSet(ex.id); }} className={`w-full py-4 rounded-2xl text-xs font-black tracking-widest uppercase border-2 border-dashed ${t.border} ${t.textMuted} hover:${t.textAccent} hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-2`}>
+                 <button onClick={() => { playSoundEffect('click', soundEnabled); onAddSet(ex.id); }} className={`w-full py-4 rounded-2xl text-xs font-bold border-2 border-dashed ${t.border} ${t.textMuted} hover:${t.textAccent} hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-2`}>
                    <Plus size={16} /> {lang.addSet || 'Tambah Set'}
                  </button>
                </div>
@@ -1112,10 +1110,10 @@ const ExerciseCard = ({
                               rir: tag.rir
                             });
                           }}
-                          className={`px-4 py-3 rounded-2xl text-sm font-bold border ${activeSetDetail.notes === tag.label ? tag.color + ' ring-2 ring-current' : 'bg-black/5 dark:bg-white/5 border-transparent hover:bg-black/10 dark:hover:bg-white/10'} text-left transition-all flex items-center justify-between`}
+                          className={`px-4 py-3 rounded-2xl text-sm font-bold border ${activeSetDetail.notes === tag.label ? tag.color + ' ring-2 ring-current' : 'bg-black/5 dark:bg-white/5 border-transparent hover:bg-black/10 dark:hover:bg-white/10'} text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-between`}
                         >
                           <span>{tag.label}</span>
-                          <span className="text-xs uppercase tracking-wider opacity-75">{rpeMode ? 'RPE ' + tag.rpe : 'RIR ' + tag.rir}</span>
+                          <span className="text-xs opacity-75">{rpeMode ? 'RPE ' + tag.rpe : 'RIR ' + tag.rir}</span>
                         </button>
                       ))}
                     </div>
@@ -1128,7 +1126,7 @@ const ExerciseCard = ({
                       const newMode = !rpeMode;
                       setRpeMode(newMode);
                       localStorage.setItem('logym_rpe_mode', newMode);
-                    }} className="text-xs font-black tracking-wider uppercase text-slate-500 hover:text-sky-400 flex items-center gap-0.5 transition-colors">
+                    }} className="text-xs font-bold text-slate-500 hover:text-sky-400 flex items-center gap-0.5 transition-colors">
                       {rpeMode ? 'RPE' : 'RIR'} <ArrowLeftRight size={10} />
                     </button>
                     <button onClick={() => setShowIntensityInfo(!showIntensityInfo)} className="text-slate-400 hover:text-sky-400 transition-colors"><Info size={12} /></button>
@@ -1186,7 +1184,7 @@ const ExerciseCard = ({
 
                               setActiveSetDetail({...activeSetDetail, rpe, rir, notes});
                             }}
-                            className={`flex-1 min-h-[26px] flex items-center justify-center rounded-full text-xs font-bold transition-all ${isSelected ? t.bgAccent + ' text-white shadow-md scale-110' : 'text-slate-500 hover:bg-black/10 dark:hover:bg-white/10'} `}
+                            className={`flex-1 min-h-[26px] flex items-center justify-center rounded-full text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isSelected ? t.bgAccent + ' text-white shadow-md scale-110' : 'text-slate-500 hover:bg-black/10 dark:hover:bg-white/10'} `}
                           >
                             {val}
                           </button>
@@ -1209,7 +1207,7 @@ const ExerciseCard = ({
                 </button>
                 <button 
                   onClick={() => handleSaveSetDetail(ex.id, activeSetDetail.setIdx, activeSetDetail)} 
-                  className={`flex-[1.5] py-4 rounded-2xl ${t.bgAccent} text-white font-black text-lg shadow-xl shadow-blue-500/20 hover:scale-[1.02] transition-transform`}
+                  className={`flex-[1.5] py-4 rounded-2xl ${t.bgAccent} text-white font-black text-lg shadow-xl shadow-blue-500/20 transition-transform`}
                 >
                   Simpan
                 </button>
