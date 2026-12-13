@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { playSoundEffect } from '../utils/audio';
 import { formatNumber, parseFormattedNumber } from '../utils/numberFormat';
+import { usesCommaDecimal } from '../utils/i18n';
 
 const formatTimeClock = (rawVal, isSecondsFormat) => {
   const num = Number(rawVal);
@@ -25,7 +26,7 @@ const formatDisplayText = (rawVal, { isFocused, isTimeFormat, isSecondsFormat, f
   if (!isFocused) return formatNumber(rawVal, language);
 
   const str = rawVal.toString();
-  const decSep = language === 'ID' ? ',' : '.';
+  const decSep = usesCommaDecimal(language) ? ',' : '.';
   const hasDot = str.includes('.');
   const [integerPart, fractionalPart] = str.split('.');
   const formattedInteger = formatNumber(integerPart, language);
@@ -327,7 +328,7 @@ const SwipeInput = ({
     let val = e.target.value;
     val = val.replace(/^0+(?=\d)/, '');
 
-    if (language === 'ID' && val.endsWith('.')) {
+    if (usesCommaDecimal(language) && val.endsWith('.')) {
       if (!val.slice(0, -1).includes(',')) val = val.slice(0, -1) + ',';
     }
 

@@ -162,8 +162,8 @@ const ExerciseDetailModal = ({
     const parts = dateStr.split('-');
     if (parts.length !== 3) return dateStr;
     const [y, m, d] = parts;
-    const isIndo = lang?.id === 'ID' || t?.settings !== 'Settings';
-    return isIndo ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
+    const isMDY = lang?.locale === 'en-US';
+    return isMDY ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
   };
 
   const chartData = useMemo(() => {
@@ -318,8 +318,9 @@ const ExerciseDetailModal = ({
 
   const activeInstructions = useMemo(() => {
     if (!ex) return [];
-    if (lang?.id === 'EN') {
+    if (lang?.id && lang.id !== 'ID') {
       if (Array.isArray(ex.instructions_en) && ex.instructions_en.length > 0) return ex.instructions_en;
+      if (Array.isArray(ex.instructions_id) && ex.instructions_id.length > 0) return ex.instructions_id;
       if (Array.isArray(ex.instructions) && ex.instructions.length > 0) return ex.instructions;
       return [];
     }
@@ -589,7 +590,7 @@ const ExerciseDetailModal = ({
   };
 
   return createPortal(
-    <div className={`fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in no-swipe overscroll-contain touch-none`} onClick={onClose}>
+    <div className={`fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in no-swipe overscroll-contain touch-pan-y`} onClick={onClose}>
       <div className={`w-full max-w-md sm:max-w-4xl mx-auto ${t.bgCard} rounded-[2.5rem] overflow-hidden flex flex-col sm:flex-row h-[85vh] sm:h-[80vh] animate-in zoom-in-95 duration-200 shadow-2xl overscroll-contain`} onClick={e => e.stopPropagation()}>
         
         {/* Kolom Kiri: Header with Video/Image or 3D Viewer */}
@@ -612,7 +613,7 @@ const ExerciseDetailModal = ({
                   onClick={() => setMediaViewMode('guide')}
                   className="min-h-[36px] px-3 rounded-full text-sm font-bold text-slate-200 hover:text-white transition"
                 >
-                  {lang?.id === 'EN' ? 'Guide' : 'Panduan'}
+                  {lang?.tr ? lang.tr('guide', 'Panduan') : 'Panduan'}
                 </button>
                 <button
                   type="button"
@@ -711,7 +712,7 @@ const ExerciseDetailModal = ({
             {/* Top Left Equipment Badge */}
             <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 text-white/90 border border-white/10 backdrop-blur-md text-xs font-semibold shadow-lg">
               <Dumbbell size={13} className="text-sky-400" />
-              <span>{ex.equipment || 'Body Weight'}</span>
+              <span>{ex.equipment || (lang?.tr ? lang.tr('bodyWeight', 'Berat Badan') : 'Berat Badan')}</span>
             </div>
 
             {ex3dConfig && (
@@ -719,14 +720,14 @@ const ExerciseDetailModal = ({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setMediaViewMode('guide'); }}
-                  className={`min-h-[36px] px-3 rounded-full text-sm font-bold transition ${mediaViewMode === 'guide' ? `${t.bgAccent} shadow` : 'text-slate-200 hover:text-white'}`}
+                  className={`min-h-[42px] px-3 rounded-full text-sm font-bold transition ${mediaViewMode === 'guide' ? `${t.bgAccent} shadow` : 'text-slate-200 hover:text-white'}`}
                 >
-                  {lang?.id === 'EN' ? 'Guide' : 'Panduan'}
+                  {lang?.tr ? lang.tr('guide', 'Panduan') : 'Panduan'}
                 </button>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setMediaViewMode('3d'); }}
-                  className={`min-h-[36px] px-3 rounded-full text-sm font-bold transition ${mediaViewMode === '3d' ? `${t.bgAccent} shadow` : 'text-slate-200 hover:text-white'}`}
+                  className={`min-h-[42px] px-3 rounded-full text-sm font-bold transition ${mediaViewMode === '3d' ? `${t.bgAccent} shadow` : 'text-slate-200 hover:text-white'}`}
                 >
                   3D
                 </button>
@@ -809,7 +810,7 @@ const ExerciseDetailModal = ({
                         className={`flex-1 min-w-[180px] min-h-[48px] px-4 rounded-2xl ${t.bgAccent} font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all`}
                       >
                         <Camera size={18} />
-                        {lang?.id === 'EN' ? 'Check Posture (AI PT)' : 'Cek Postur (AI PT)'}
+                        {lang?.tr ? lang.tr('checkPosture', 'Cek Postur (AI PT)') : 'Cek Postur (AI PT)'}
                       </button>
 
                       {ex3dConfig && (
@@ -820,8 +821,8 @@ const ExerciseDetailModal = ({
                         >
                           <Box size={18} />
                           {mediaViewMode === '3d'
-                            ? (lang?.id === 'EN' ? '2D Guide' : 'Panduan 2D')
-                            : (lang?.id === 'EN' ? '3D Viewer' : 'Lihat 3D')}
+                            ? (lang?.tr ? lang.tr('guide2d', 'Panduan 2D') : 'Panduan 2D')
+                            : (lang?.tr ? lang.tr('viewer3d', 'Lihat 3D') : 'Lihat 3D')}
                         </button>
                       )}
 
@@ -832,7 +833,7 @@ const ExerciseDetailModal = ({
                           rel="noopener noreferrer"
                           className="flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-2xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md shadow-rose-500/20"
                         >
-                          <Video size={16} /> {lang?.id === 'EN' ? 'Search Online' : 'Cari Online'}
+                          <Video size={16} /> {lang?.tr ? lang.tr('searchOnline', 'Cari Online') : 'Cari Online'}
                         </a>
                       )}
                     </div>
@@ -845,7 +846,7 @@ const ExerciseDetailModal = ({
                           ))}
                         </ol>
                       ) : (
-                        <p className={`body-lg ${t.textMuted} italic`}>{lang?.id === 'EN' ? 'No specific instructions available.' : 'Tidak ada instruksi khusus dari database.'}</p>
+                        <p className={`body-lg ${t.textMuted} italic`}>{lang?.tr ? lang.tr('noInstructions', 'Tidak ada instruksi khusus dari database.') : 'Tidak ada instruksi khusus dari database.'}</p>
                       )}
                     </div>
                   </div>
@@ -867,7 +868,7 @@ const ExerciseDetailModal = ({
                                <h3 className={`body-lg font-bold ${t.textMain}`}>Progresivitas Latihan (10RM)</h3>
                              </div>
                              <div className="w-full h-[120px] -ml-2">
-                               <ResponsiveContainer width="100%" height="100%">
+                               <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                  <AreaChart data={chartData} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                                    <defs>
                                      <linearGradient id="colorRm10" x1="0" y1="0" x2="0" y2="1">
@@ -878,7 +879,7 @@ const ExerciseDetailModal = ({
                                    <XAxis dataKey="date" hide />
                                    <YAxis domain={['auto', 'auto']} hide />
                                    <Tooltip 
-                                     contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '10px' }}
+                                     contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '1rem' }}
                                      itemStyle={{ color: '#3b82f6', fontWeight: 'bold' }}
                                      labelStyle={{ color: '#aaa', marginBottom: '4px' }}
                                    />

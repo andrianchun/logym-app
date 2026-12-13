@@ -724,43 +724,43 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                 <div>
                                     <h3 className="text-lg font-black text-white uppercase tracking-wider mb-0.5">Komposisi Tubuh</h3>
                                     {bioDataDate && (
-                                        <p className="text-[9px] text-white/70 font-bold tracking-wide uppercase">Data: {new Date(bioDataDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</p>
+                                        <p className="text-xs text-white/70 font-bold tracking-wide uppercase">Data: {new Date(bioDataDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</p>
                                     )}
                                 </div>
                                 
                                 <div className="flex justify-between items-end w-full mb-1 flex-1 mt-1">
                                     <div className="w-[55%] flex flex-col space-y-1 justify-end h-full">
                                         <div className="flex flex-col">
-                                            <span className="text-[9px] text-white/70 mb-0 font-bold uppercase tracking-wider">Fisik</span>
+                                            <span className="text-xs text-white/70 mb-0 font-bold uppercase tracking-wider">Fisik</span>
                                             <div className="flex items-baseline space-x-1">
-                                                <span className="text-xl font-black text-white leading-tight">{bioData.weight || '-'} <span className="text-[8px] font-normal text-white/50">kg</span></span>
-                                                <span className="text-white/30 text-[9px]">|</span>
-                                                <span className="text-xl font-black text-white leading-tight">{bioData.height || '-'} <span className="text-[8px] font-normal text-white/50">cm</span></span>
+                                                <span className="text-xl font-black text-white leading-tight">{bioData.weight || '-'} <span className="text-xs font-normal text-white/50">kg</span></span>
+                                                <span className="text-white/30 text-xs">|</span>
+                                                <span className="text-xl font-black text-white leading-tight">{bioData.height || '-'} <span className="text-xs font-normal text-white/50">cm</span></span>
                                             </div>
                                         </div>
 
                                         <div className="flex flex-col">
-                                            <span className="text-[9px] text-white/70 mb-0 font-bold uppercase tracking-wider">BMI</span>
+                                            <span className="text-xs text-white/70 mb-0 font-bold uppercase tracking-wider">BMI</span>
                                             <div className="flex items-baseline space-x-1">
                                                 <span className="text-xl font-black text-white leading-tight">{formatNumber(bioData.bmi) || '-'}</span>
-                                                <span className={`text-[9px] font-bold ${bioData.bmiStatus === 'Normal' ? 'text-emerald-500' : bioData.bmiStatus === 'Overweight' ? 'text-amber-400' : bioData.bmiStatus === 'Obese' ? 'text-rose-500' : 'text-blue-400'}`}>{bioData.bmiStatus}</span>
+                                                <span className={`text-xs font-bold ${bioData.bmiStatus === 'Normal' ? 'text-emerald-500' : bioData.bmiStatus === 'Overweight' ? 'text-amber-400' : bioData.bmiStatus === 'Obese' ? 'text-rose-500' : 'text-blue-400'}`}>{bioData.bmiStatus}</span>
                                             </div>
                                         </div>
 
                                         <div className="flex flex-col">
-                                            <span className="text-[9px] text-white/70 mb-0 font-bold uppercase tracking-wider">Body Fat</span>
+                                            <span className="text-xs text-white/70 mb-0 font-bold uppercase tracking-wider">Body Fat</span>
                                             <div className="flex items-baseline space-x-1">
-                                                <span className="text-xl font-black text-white leading-tight">{formatNumber(bioData.bodyFat) || '-'} <span className="text-[8px] font-normal text-white/50">%</span></span>
-                                                <span className={`text-[9px] font-bold ${bioData.bodyFatStatus === 'Normal' ? 'text-emerald-500' : (bioData.bodyFatStatus === 'Tinggi' || bioData.bodyFatStatus === 'Overfat') ? 'text-amber-400' : (bioData.bodyFatStatus === 'Sangat Tinggi' || bioData.bodyFatStatus === 'Obese') ? 'text-rose-500' : 'text-blue-400'}`}>
+                                                <span className="text-xl font-black text-white leading-tight">{formatNumber(bioData.bodyFat) || '-'} <span className="text-xs font-normal text-white/50">%</span></span>
+                                                <span className={`text-xs font-bold ${bioData.bodyFatStatus === 'Normal' ? 'text-emerald-500' : (bioData.bodyFatStatus === 'Tinggi' || bioData.bodyFatStatus === 'Overfat') ? 'text-amber-400' : (bioData.bodyFatStatus === 'Sangat Tinggi' || bioData.bodyFatStatus === 'Obese') ? 'text-rose-500' : 'text-blue-400'}`}>
                                                     {bioData.bodyFatStatus === 'Obese' ? 'Sangat Tinggi' : bioData.bodyFatStatus === 'Overfat' ? 'Tinggi' : bioData.bodyFatStatus}
                                                 </span>
                                             </div>
                                         </div>
 
                                         <div className="flex flex-col">
-                                            <span className="text-[9px] text-white/70 mb-0 font-bold uppercase tracking-wider">BMR</span>
+                                            <span className="text-xs text-white/70 mb-0 font-bold uppercase tracking-wider">BMR</span>
                                             <div>
-                                                <span className="text-xl font-black text-white leading-tight">{formatNumber(bioData.bmr) || '-'} <span className="text-[8px] font-normal text-white/50">kcal</span></span>
+                                                <span className="text-xl font-black text-white leading-tight">{formatNumber(bioData.bmr) || '-'} <span className="text-xs font-normal text-white/50">kcal</span></span>
                                             </div>
                                         </div>
                                     </div>
@@ -768,23 +768,23 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                     <div className="w-[40%] flex justify-end items-center mt-4">
                                         <div className="relative w-[75px] h-[75px] rounded-full border-[5px] border-[#3b82f6]/30 flex flex-col items-center justify-center bg-[#061626]/80 shadow-[0_0_15px_rgba(65,117,155,0.3)]">
                                             <span className={`text-2xl font-black leading-tight ${scoreStyle.replace('border-', 'text-')}`}>{formatNumber(bioData.bodyScore) || '-'}</span>
-                                            <span className="text-[7px] font-black tracking-widest text-[#3b82f6] mt-[-2px]">SCORE</span>
+                                            <span className="text-xs font-black tracking-widest text-[#3b82f6] mt-[-2px]">SCORE</span>
                                             {/* decorative arc */}
                                             <div className={`absolute inset-[-5px] rounded-full border-[5px] border-transparent ${scoreStyle.replace('border-', 'border-t-').replace('border-', 'border-r-')} transform rotate-45`}></div>
                                         </div>
                                     </div>
                                 </div>
                         
-                                <div className="grid grid-cols-4 gap-1.5 mt-1">
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{bioData.muscleMass || '-'} <span className="text-[8px] font-normal text-white/50">kg</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Massa<br/>Otot</span></div>
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.musclePercent) || '-'} <span className="text-[8px] font-normal text-white/50">%</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Kadar<br/>Otot</span></div>
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.proteinPercent) || '-'} <span className="text-[8px] font-normal text-white/50">%</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Kadar<br/>Protein</span></div>
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.waterPercent) || '-'} <span className="text-[8px] font-normal text-white/50">%</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Kadar<br/>Air</span></div>
+                                <div className="grid grid-cols-2 gap-1.5 mt-1">
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{bioData.muscleMass || '-'} <span className="text-xs font-normal text-white/50">kg</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Massa<br/>Otot</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.musclePercent) || '-'} <span className="text-xs font-normal text-white/50">%</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Kadar<br/>Otot</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.proteinPercent) || '-'} <span className="text-xs font-normal text-white/50">%</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Kadar<br/>Protein</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.waterPercent) || '-'} <span className="text-xs font-normal text-white/50">%</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Kadar<br/>Air</span></div>
                                     
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.visceralFat) || '-'}</span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Lemak<br/>Visceral</span></div>
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{bioData.waist || '-'} <span className="text-[8px] font-normal text-white/50">cm</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Lingkar<br/>Perut</span></div>
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.boneMass) || '-'} <span className="text-[8px] font-normal text-white/50">%</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Mineral<br/>Tulang</span></div>
-                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.bodyAge) || '-'} <span className="text-[8px] font-normal text-white/50">th</span></span><span className="text-[8px] font-bold text-white/60 mt-0.5 leading-tight uppercase">Usia<br/>Tubuh</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.visceralFat) || '-'}</span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Lemak<br/>Visceral</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{bioData.waist || '-'} <span className="text-xs font-normal text-white/50">cm</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Lingkar<br/>Perut</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.boneMass) || '-'} <span className="text-xs font-normal text-white/50">%</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Mineral<br/>Tulang</span></div>
+                                    <div className="p-1.5 rounded-xl bg-black/40 border border-white/10 flex flex-col items-center justify-center text-center"><span className="text-sm font-black text-white leading-tight">{formatNumber(bioData.bodyAge) || '-'} <span className="text-xs font-normal text-white/50">th</span></span><span className="text-xs font-bold text-white/60 mt-0.5 leading-tight uppercase">Usia<br/>Tubuh</span></div>
                                 </div>
                             </div>
                         )}
@@ -795,18 +795,18 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                             <div className="flex flex-col h-full justify-between">
                                 <div className="mb-2">
                                     <h3 className="text-lg font-black text-white uppercase tracking-wider mb-0.5">Aktivitas Harian</h3>
-                                    <p className="text-[9px] text-white/70 font-bold tracking-wide uppercase">Hari ini: {new Date(todayStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</p>
+                                    <p className="text-xs text-white/70 font-bold tracking-wide uppercase">Hari ini: {new Date(todayStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</p>
                                 </div>
 
                                 <div className="flex flex-col flex-1 justify-between pt-0">
                                     <div className="grid grid-cols-2 gap-x-3 gap-y-2 h-full content-between">
                                         
                                         <div className="flex flex-col h-full">
-                                            <div className="flex items-center space-x-1 mb-0 text-emerald-400"><Footprints size={12}/> <span className="text-[9px] text-white/70 font-bold uppercase tracking-widest">Langkah</span></div>
+                                            <div className="flex items-center space-x-1 mb-0 text-emerald-400"><Footprints size={12}/> <span className="text-xs text-white/70 font-bold uppercase tracking-widest">Langkah</span></div>
                                             <div className="flex flex-col flex-1 justify-end">
                                                 <div className="flex items-baseline space-x-1 mb-1">
                                                     <span className="text-2xl font-black text-white leading-tight">{formatNumber(bioData.steps) || '0'}</span>
-                                                    <span className="text-[9px] text-white/50 font-bold">/ {formatNumber(activityTargets?.steps || 10000)}</span>
+                                                    <span className="text-xs text-white/50 font-bold">/ {formatNumber(activityTargets?.steps || 10000)}</span>
                                                 </div>
                                                 <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
                                                     <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${Math.min(100, (Number(bioData.steps || 0) / (activityTargets?.steps || 10000)) * 100)}%` }}></div>
@@ -815,11 +815,11 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         </div>
                                         
                                         <div className="flex flex-col h-full text-right items-end">
-                                            <div className="flex items-center justify-end space-x-1 mb-0 text-blue-400"><span className="text-[9px] text-white/70 font-bold uppercase tracking-widest">Durasi</span> <Clock size={12}/></div>
+                                            <div className="flex items-center justify-end space-x-1 mb-0 text-blue-400"><span className="text-xs text-white/70 font-bold uppercase tracking-widest">Durasi</span> <Clock size={12}/></div>
                                             <div className="flex flex-col flex-1 justify-end w-full">
                                                 <div className="flex items-baseline justify-end space-x-1 mb-1">
                                                     <span className="text-2xl font-black text-white leading-tight">{formatNumber(mergedDailyActiveMinutes) || '0'}</span>
-                                                    <span className="text-[9px] text-white/50 font-bold">/ {formatNumber(activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 5) : 30))}</span>
+                                                    <span className="text-xs text-white/50 font-bold">/ {formatNumber(activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 5) : 30))}</span>
                                                 </div>
                                                 <div className="h-1.5 w-full bg-white/10 rounded-full mt-1.5 overflow-hidden">
                                                     <div className="h-full bg-blue-400 rounded-full" style={{ width: `${Math.min(100, (mergedDailyActiveMinutes / (activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 5) : 30))) * 100)}%` }}></div>
@@ -828,7 +828,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         </div>
 
                                         <div className="flex flex-col h-full">
-                                            <div className="flex items-center space-x-1 mb-0 text-orange-400"><Utensils size={12}/> <span className="text-[9px] text-white/70 font-bold uppercase tracking-widest">K. Makan</span></div>
+                                            <div className="flex items-center space-x-1 mb-0 text-orange-400"><Utensils size={12}/> <span className="text-xs text-white/70 font-bold uppercase tracking-widest">K. Makan</span></div>
                                             <div className="flex flex-col flex-1 justify-end">
                                                 {(() => {
                                                     const foodTargetVal = calcDynamicTarget(userProfile?.lomealSync?.targets || null, mergedDailyCalories, userProfile?.gender) || Math.max(0, (activityTargets?.activityCalories || 2000) + (activityTargets?.calorieDelta || 0));
@@ -836,7 +836,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                                         <>
                                                             <div className="flex items-baseline space-x-1 mb-1">
                                                                 <span className="text-2xl font-black text-white leading-tight">{formatNumber(bioData.nutritionCalories) || '0'}</span>
-                                                                <span className="text-[9px] text-white/50 font-bold">/ {formatNumber(foodTargetVal)}</span>
+                                                                <span className="text-xs text-white/50 font-bold">/ {formatNumber(foodTargetVal)}</span>
                                                             </div>
                                                             <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
                                                                 <div className="h-full bg-orange-400 rounded-full" style={{ width: `${Math.min(100, (Number(bioData.nutritionCalories || 0) / Math.max(1, foodTargetVal)) * 100)}%` }}></div>
@@ -848,11 +848,11 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         </div>
 
                                         <div className="flex flex-col h-full text-right items-end">
-                                            <div className="flex items-center justify-end space-x-1 mb-0 text-rose-500"><Flame size={12}/> <span className="text-[9px] text-white/70 font-bold uppercase tracking-widest">K. Bakar</span></div>
+                                            <div className="flex items-center justify-end space-x-1 mb-0 text-rose-500"><Flame size={12}/> <span className="text-xs text-white/70 font-bold uppercase tracking-widest">K. Bakar</span></div>
                                             <div className="flex flex-col flex-1 justify-end w-full">
                                                 <div className="flex items-baseline justify-end space-x-1 mb-1">
                                                     <span className="text-2xl font-black text-white leading-tight">{formatNumber(mergedDailyCalories) || '0'}</span>
-                                                    <span className="text-[9px] text-white/50 font-bold">/ {formatNumber(activityTargets?.activityCalories || 2000)}</span>
+                                                    <span className="text-xs text-white/50 font-bold">/ {formatNumber(activityTargets?.activityCalories || 2000)}</span>
                                                 </div>
                                                 <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden flex justify-end">
                                                     <div className="h-full bg-rose-500 rounded-full" style={{ width: `${Math.min(100, (Number(mergedDailyCalories || 0) / (activityTargets?.activityCalories || 2000)) * 100)}%` }}></div>
@@ -861,7 +861,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         </div>
 
                                         <div className="flex flex-col h-full">
-                                            <div className="flex items-center space-x-1 mb-0 text-indigo-400"><Moon size={12}/> <span className="text-[9px] text-white/70 font-bold uppercase tracking-widest">Tidur</span></div>
+                                            <div className="flex items-center space-x-1 mb-0 text-indigo-400"><Moon size={12}/> <span className="text-xs text-white/70 font-bold uppercase tracking-widest">Tidur</span></div>
                                             <div className="flex flex-col flex-1 justify-end">
                                                 <div className="flex items-baseline space-x-1 mb-1">
                                                     <span className="text-2xl font-black text-white leading-tight">{bioData.sleep || '0h 0m'}</span>
@@ -873,11 +873,11 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         </div>
 
                                         <div className="flex flex-col h-full text-right items-end">
-                                            <div className="flex items-center justify-end space-x-1 mb-0 text-amber-400"><Zap size={12}/> <span className="text-[9px] text-white/70 font-bold uppercase tracking-widest">Energi</span></div>
+                                            <div className="flex items-center justify-end space-x-1 mb-0 text-amber-400"><Zap size={12}/> <span className="text-xs text-white/70 font-bold uppercase tracking-widest">Energi</span></div>
                                             <div className="flex flex-col flex-1 justify-end w-full">
                                                 <div className="flex items-baseline justify-end space-x-1 mb-1">
                                                     <span className="text-2xl font-black text-white leading-tight">{formatNumber(bioData.energyScore) || '-'}</span>
-                                                    <span className="text-[9px] text-white/50 font-bold">/ 100</span>
+                                                    <span className="text-xs text-white/50 font-bold">/ 100</span>
                                                 </div>
                                                 <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden flex justify-end">
                                                     <div className="h-full bg-amber-400 rounded-full" style={{ width: `${Math.min(100, Number(bioData.energyScore || 0))}%` }}></div>
@@ -887,16 +887,16 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         
                                         <div className="col-span-2 grid grid-cols-3 gap-x-2 pt-2 border-t border-white/10">
                                             <div className="flex flex-col">
-                                                <div className="flex items-center space-x-1 mb-0.5 text-sky-400"><Activity size={10}/> <span className="text-[8px] text-white/70 uppercase font-bold tracking-widest">Tensi</span></div>
+                                                <div className="flex items-center space-x-1 mb-0.5 text-sky-400"><Activity size={10}/> <span className="text-xs text-white/70 uppercase font-bold tracking-widest">Tensi</span></div>
                                                 <span className="text-lg font-black text-white leading-tight">{bioData.bloodPressure || '-'}</span>
                                             </div>
                                             <div className="flex flex-col items-center">
-                                                <div className="flex items-center space-x-1 mb-0.5 text-sky-400"><HeartPulse size={10}/> <span className="text-[8px] text-white/70 uppercase font-bold tracking-widest">Detak</span></div>
-                                                <span className="text-lg font-black text-white leading-tight">{formatNumber(bioData.heartRate) || '-'} <span className="text-[8px] font-normal text-white/50">bpm</span></span>
+                                                <div className="flex items-center space-x-1 mb-0.5 text-sky-400"><HeartPulse size={10}/> <span className="text-xs text-white/70 uppercase font-bold tracking-widest">Detak</span></div>
+                                                <span className="text-lg font-black text-white leading-tight">{formatNumber(bioData.heartRate) || '-'} <span className="text-xs font-normal text-white/50">bpm</span></span>
                                             </div>
                                             <div className="flex flex-col items-end text-right">
-                                                <div className="flex items-center space-x-1 mb-0.5 text-sky-400"><Wind size={10}/> <span className="text-[8px] text-white/70 uppercase font-bold tracking-widest">SpO2</span></div>
-                                                <span className="text-lg font-black text-white leading-tight">{formatNumber(bioData.oxygenSaturation) || '-'} <span className="text-[8px] font-normal text-white/50">%</span></span>
+                                                <div className="flex items-center space-x-1 mb-0.5 text-sky-400"><Wind size={10}/> <span className="text-xs text-white/70 uppercase font-bold tracking-widest">SpO2</span></div>
+                                                <span className="text-lg font-black text-white leading-tight">{formatNumber(bioData.oxygenSaturation) || '-'} <span className="text-xs font-normal text-white/50">%</span></span>
                                             </div>
                                         </div>
                                     </div>
@@ -931,16 +931,16 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                 <div className="flex flex-col h-full justify-between">
                                     <div className="mb-2">
                                         <h3 className="text-2xl font-black text-white uppercase tracking-wider mb-0.5">Aktivitas Bulanan</h3>
-                                        <p className="text-[10px] text-white/70 font-bold tracking-wide uppercase">{refDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
+                                        <p className="text-xs text-white/70 font-bold tracking-wide uppercase">{refDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
                                     </div>
 
                                     <div className="flex gap-6 mb-4">
                                         <div className="flex flex-col">
-                                            <span className="text-[9px] font-bold text-white/60 uppercase mb-0.5">Total Kalori</span>
-                                            <span className="text-base font-black text-white">{formatNumber(monthCalories)} <span className="text-[10px] font-normal text-white/50">kcal</span></span>
+                                            <span className="text-xs font-bold text-white/60 uppercase mb-0.5">Total Kalori</span>
+                                            <span className="text-base font-black text-white">{formatNumber(monthCalories)} <span className="text-xs font-normal text-white/50">kcal</span></span>
                                         </div>
                                         <div className="flex flex-col">
-                                            <span className="text-[9px] font-bold text-white/60 uppercase mb-0.5">Durasi Total</span>
+                                            <span className="text-xs font-bold text-white/60 uppercase mb-0.5">Durasi Total</span>
                                             <span className="text-base font-black text-white">{Math.floor(monthDuration / 60)}j {monthDuration % 60}m</span>
                                         </div>
                                     </div>
@@ -948,7 +948,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                     <div className="flex-1 flex flex-col justify-center bg-black/20 rounded-xl p-3 border border-white/5">
                                         <div className="grid grid-cols-7 gap-1 mb-2">
                                             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
-                                                <div key={i} className="text-center text-[9px] font-bold uppercase text-white/50">{day}</div>
+                                                <div key={i} className="text-center text-xs font-bold uppercase text-white/50">{day}</div>
                                             ))}
                                         </div>
                                         <div className="grid grid-cols-7 gap-y-1 gap-x-1" style={{ gridAutoRows: '48px' }}>
@@ -996,7 +996,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                                 return (
                                                     <div key={dateKey} className="relative flex flex-col items-center justify-center w-full h-full">
                                                         {ringRender}
-                                                        <span className="text-[10px] font-bold text-white/90 z-10">{day}</span>
+                                                        <span className="text-xs font-bold text-white/90 z-10">{day}</span>
                                                     </div>
                                                 );
                                             })}
@@ -1004,9 +1004,9 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                     </div>
                                     
                                     <div className="flex justify-between mt-4 px-2 mb-2">
-                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#f43f5e]"></div><span className="text-[9px] font-bold text-white/60">Kalori</span></div>
-                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></div><span className="text-[9px] font-bold text-white/60">Latihan</span></div>
-                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#3b82f6]"></div><span className="text-[9px] font-bold text-white/60">Langkah</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#f43f5e]"></div><span className="text-xs font-bold text-white/60">Kalori</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></div><span className="text-xs font-bold text-white/60">Latihan</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#3b82f6]"></div><span className="text-xs font-bold text-white/60">Langkah</span></div>
                                     </div>
                                 </div>
                             );
@@ -1049,13 +1049,13 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                         <div className="flex flex-col w-full relative z-20">
                                             {/* HEADER & STATS */}
                                             <div className="w-[50%] mb-2 flex flex-col items-start">
-                                                <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest mb-1 flex flex-wrap items-center gap-1.5">
+                                                <div className="text-xs text-white/70 font-bold uppercase tracking-widest mb-1 flex flex-wrap items-center gap-1.5">
                                                     {formatDateWithDay(latestWorkoutDate, language)}
                                                     {workoutsList.length > 1 && (
-                                                        <span className="bg-white/10 px-1.5 py-0.5 rounded text-[8px] whitespace-nowrap">Sesi {safeSessionIndex + 1}/{workoutsList.length}</span>
+                                                        <span className="bg-white/10 px-1.5 py-0.5 rounded text-xs whitespace-nowrap">Sesi {safeSessionIndex + 1}/{workoutsList.length}</span>
                                                     )}
                                                 </div>
-                                                <div className="text-[10px] text-white/70 font-bold uppercase tracking-wider mb-0.5">
+                                                <div className="text-xs text-white/70 font-bold uppercase tracking-wider mb-0.5">
                                                     {programs?.find(p => p.id === latestWorkout.programId)?.planName || programs?.find(p => p.id === latestWorkout.programId)?.name || 'Workout Selesai'}
                                                 </div>
                                                 <h3 className="text-xl font-black text-white leading-tight uppercase mb-2">
@@ -1068,17 +1068,17 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                     <div className="flex items-center gap-1.5 bg-white/10 px-2 py-1 rounded border border-white/10">
                                                         <Clock size={12} className="text-sky-400" />
-                                                        <span className="text-[9px] font-black text-white">{getWorkoutDurationMins(latestWorkout)} m</span>
+                                                        <span className="text-xs font-black text-white">{getWorkoutDurationMins(latestWorkout)} m</span>
                                                     </div>
                                                     <div className="flex items-center gap-1.5 bg-white/10 px-2 py-1 rounded border border-white/10">
                                                         <Flame size={12} className="text-orange-400" />
-                                                        <span className="text-[9px] font-black text-white">{calculateSmartWorkoutCalories(bioData.weight, latestWorkout, latestWorkout.log)} kcal</span>
+                                                        <span className="text-xs font-black text-white">{calculateSmartWorkoutCalories(bioData.weight, latestWorkout, latestWorkout.log)} kcal</span>
                                                     </div>
                                                 </div>
                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                     <div className="flex items-center gap-1.5 bg-white/10 px-2 py-1 rounded border border-white/10">
                                                         <Dumbbell size={12} className="text-amber-400" />
-                                                        <span className="text-[9px] font-black text-white">{formatNumber(getWorkoutVolume(latestWorkout))} kg</span>
+                                                        <span className="text-xs font-black text-white">{formatNumber(getWorkoutVolume(latestWorkout))} kg</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1088,9 +1088,9 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                                 {(() => {
                                                     const exNames = (latestWorkout.overriddenExercises || programs?.find(p => p.id === latestWorkout.programId)?.exercises || []).map(ex => ex.name).join(' • ');
                                                     const len = exNames.length;
-                                                    let fontSize = 'text-[10px]';
+                                                    let fontSize = 'text-xs';
                                                     if (len < 50) fontSize = 'text-xs';
-                                                    else if (len > 100) fontSize = 'text-[9px]';
+                                                    else if (len > 100) fontSize = 'text-xs';
                                                     return (
                                                         <p className={`${fontSize} text-white/80 font-medium leading-tight`}>
                                                             {exNames}
@@ -1152,15 +1152,15 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                     <div className="flex flex-col items-center justify-center flex-1 text-center px-2 overflow-hidden">
                         <span className="text-sm text-white/60 mb-1 w-full leading-snug">Geser, perbesar, dan putar foto</span>
                         <div className="flex items-center justify-center gap-2">
-                            <span className="text-[9px] text-white/40">kuota ganti foto harian {user?.cardBgUploads?.date === getLocalYMD(new Date()) ? user.cardBgUploads.count : 0}/5</span>
+                            <span className="text-xs text-white/40">kuota ganti foto harian {user?.cardBgUploads?.date === getLocalYMD(new Date()) ? user.cardBgUploads.count : 0}/5</span>
                             {(bgZoom !== 100 || bgOffset.x !== 0 || bgOffset.y !== 0 || bgRotate !== 0) && (
                                 <React.Fragment>
-                                    <span className="text-white/20 text-[9px]">•</span>
+                                    <span className="text-white/20 text-xs">•</span>
                                     <button 
                                         onClick={() => { 
                                             setBgZoom(100); setBgOffset({x:0, y:0}); setBgRotate(0); playSoundEffect('click', soundEnabled); 
                                         }} 
-                                        className="text-[9px] text-sky-400/80 hover:text-sky-400 underline transition-colors"
+                                        className="text-xs text-sky-400/80 hover:text-sky-400 underline transition-colors"
                                     >
                                         Reset Posisi
                                     </button>
@@ -1170,7 +1170,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                     </div>
                 ) : (
                     <div className="flex flex-col items-center justify-center flex-1 text-center px-2">
-                        <span className="text-[10px] text-white/50">Geser untuk melihat template lain</span>
+                        <span className="text-xs text-white/50">Geser untuk melihat template lain</span>
                     </div>
                 )}
 

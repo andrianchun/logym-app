@@ -416,7 +416,7 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
                                         </filter>
                                     </defs>
                                     <PolarGrid stroke={theme === 'dark' ? '#3f3f46' : '#cbd5e1'} />
-                                    <PolarAngleAxis dataKey="muscle" tick={{ fill: theme === 'dark' ? '#a1a1aa' : '#64748b', fontSize: 10, fontWeight: 700 }} />
+                                    <PolarAngleAxis dataKey="muscle" tick={{ fill: theme === 'dark' ? '#a1a1aa' : '#64748b', fontSize: 16, fontWeight: 700 }} />
                                     <Radar name="Skor Otot" dataKey="score" stroke={theme === 'dark' ? '#06b6d4' : '#0891b2'} strokeWidth={2} fill={theme === 'dark' ? '#3b82f6' : '#2563eb'} fillOpacity={0.5} isAnimationActive={!disableChartAnimation} />
                                     <Tooltip 
                                         contentStyle={{ backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', border: 'none', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
@@ -453,40 +453,40 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
                     <div className="flex flex-col">
                         {selectedMuscle.muscle === 'back-deltoids' ? (
                             <>
-                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-                                    {lang?.id === 'EN' ? 'Lateral Delt' : 'Bahu Samping'}
+                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
+                                    {lang?.tr ? lang.tr('lateralDelt', 'Bahu Samping') : 'Bahu Samping'}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '11px', fontWeight: 900, marginBottom: '6px' }}>
+                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '1rem', fontWeight: 900, marginBottom: '6px' }}>
                                     Skor Otot : {Math.round((muscleStats['deltoid_lateral'] || 0) / muscleMaxScore * 100)}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-                                    {lang?.id === 'EN' ? 'Rear Delt' : 'Bahu Blk'}
+                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
+                                    {lang?.tr ? lang.tr('rearDelt', 'Bahu Belakang') : 'Bahu Blk'}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '11px', fontWeight: 900 }}>
+                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '1rem', fontWeight: 900 }}>
                                     Skor Otot : {Math.round((muscleStats['deltoid_rear'] || 0) / muscleMaxScore * 100)}
                                 </span>
                             </>
                         ) : (selectedMuscle.muscle === 'adductor' || selectedMuscle.muscle === 'abductors') ? (
                             <>
-                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-                                    {lang?.id === 'EN' ? 'Adductors' : 'Paha Dlm'}
+                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
+                                    {lang?.tr ? lang.tr('adductors', 'Paha Dalam') : 'Paha Dlm'}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '11px', fontWeight: 900, marginBottom: '6px' }}>
+                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '1rem', fontWeight: 900, marginBottom: '6px' }}>
                                     Skor Otot : {Math.round((muscleStats['adductors'] || 0) / muscleMaxScore * 100)}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-                                    {lang?.id === 'EN' ? 'Abductors' : 'Paha Luar'}
+                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
+                                    {lang?.tr ? lang.tr('abductors', 'Paha Luar') : 'Paha Luar'}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '11px', fontWeight: 900 }}>
+                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '1rem', fontWeight: 900 }}>
                                     Skor Otot : {Math.round((muscleStats['abductors'] || 0) / muscleMaxScore * 100)}
                                 </span>
                             </>
                         ) : (
                             <>
-                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
+                                <span style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
                                     {radarLabels[selectedMuscle.muscle]?.[lang?.id || 'ID'] || selectedMuscle.muscle}
                                 </span>
-                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '11px', fontWeight: 900 }}>
+                                <span style={{ color: theme === 'dark' ? '#a6e8ff' : '#3b82f6', fontSize: '1rem', fontWeight: 900 }}>
                                     Skor Otot : {Math.round(bodyData.find(d => d.name === selectedMuscle.muscle)?.score || 0)}
                                 </span>
                             </>

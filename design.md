@@ -106,6 +106,7 @@ style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 16px))' }}
    - Judul maksimal 1–4 kata, subjudul/deskripsi 1 baris singkat.
 5. ❌ **Dilarang Menggunakan Abu-Abu Mati (*Dull Flat Grey*)**: Selalu gunakan warna bernuansa kaca atau slate berpadu biru lembut (`text-slate-400`, `bg-white/[0.045]`, `border-white/10`).
 6. ❌ **Dilarang Mencampur Bahasa**: String UI harus 100% mengikuti setelan bahasa aktif (`lang.id` untuk Indonesia atau `lang.en` untuk English).
+7. ❌ **Dilarang Kotak di Dalam Kotak (*No Nested Cards / Badges-in-Buttons*)**: Saat membuat atau men-generate item/komponen baru, dilarang menumpuk kotak berborder/berlatar di dalam tombol atau kartu lain (mis. kotak kode `[ID]` di dalam tombol pill di dalam kartu pengaturan, atau kartu berborder di dalam daftar modal). Gunakan teks bersih, *whitespace*, atau garis pemisah tipis `1px` (`divide-y`), serta tanpa angka jumlah item/subjudul redundan sesuai `E:\CODING\DESIGN.md`.
 
 ---
 ## 6. Standar Ekosistem, Tokens, & Audit Layout (saat `"audit"`) (`E:\CODING\DESIGN.md`)

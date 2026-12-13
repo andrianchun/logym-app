@@ -98,7 +98,7 @@ export const getWeeklyLeaderboard = async () => {
 // ─── Share Workout to Feed ────────────────────────────────────────────────────
 export const shareWorkoutToFeed = async (userId, userName, userPhoto, workoutData) => {
   try {
-    await addDoc(collection(db, 'logym_community_posts'), {
+    await addDoc(collection(db, 'logym_community_posts'), cleanFirestoreData({
       sourceApp: 'logym',
       userId,
       userName: userName || 'Anonim',
@@ -112,7 +112,7 @@ export const shareWorkoutToFeed = async (userId, userName, userPhoto, workoutDat
       likes: 0,
       likedBy: [],
       commentCount: 0,
-    });
+    }));
     // Sesi latihan beneran dihargai lebih tinggi dari sekadar posting/share (lihat
     // updateLeaderboardScore call lain: createCommunityPost/shareAchievementToFeed/repostPost = +1)
     await updateLeaderboardScore(userId, userName, userPhoto, 3);
@@ -124,7 +124,7 @@ export const shareWorkoutToFeed = async (userId, userName, userPhoto, workoutDat
 // ─── Create Community Post ────────────────────────────────────────────────────
 export const createCommunityPost = async (userId, userName, userPhoto, postData) => {
   try {
-    const docRef = await addDoc(collection(db, 'logym_community_posts'), {
+    const docRef = await addDoc(collection(db, 'logym_community_posts'), cleanFirestoreData({
       sourceApp: 'logym',
       userId,
       userName: userName || 'Anonim',
@@ -151,7 +151,7 @@ export const createCommunityPost = async (userId, userName, userPhoto, postData)
       likes: 0,
       likedBy: [],
       commentCount: 0,
-    });
+    }));
     if (postData.type === 'repost' && postData.originalUserId && postData.originalUserId !== userId) {
       await sendNotification(postData.originalUserId, { type: 'repost', fromUserId: userId, fromUserName: userName, fromUserPhoto: userPhoto, postId: postData.originalPostId });
     }
@@ -216,7 +216,7 @@ export const toggleLike = async (postId, userId, postOwnerId, fromUserName = nul
 // --- Repost -------------------------------------------------------------------
 export const repostPost = async (userId, userName, userPhoto, originalPost, caption = '') => {
   try {
-    const docRef = await addDoc(collection(db, 'logym_community_posts'), {
+    const docRef = await addDoc(collection(db, 'logym_community_posts'), cleanFirestoreData({
       sourceApp: 'logym',
       userId,
       userName: userName || 'Anonim',
@@ -234,7 +234,7 @@ export const repostPost = async (userId, userName, userPhoto, originalPost, capt
       likes: 0,
       likedBy: [],
       commentCount: 0,
-    });
+    }));
     if (originalPost.userId !== userId) {
       await sendNotification(originalPost.userId, { type: 'repost', fromUserId: userId, fromUserName: userName, fromUserPhoto: userPhoto, postId: originalPost.id });
     }
@@ -250,7 +250,7 @@ export const repostPost = async (userId, userName, userPhoto, originalPost, capt
 export const addComment = async (postId, { userId, userName, userPhoto, text }, postOwnerId) => {
   try {
     const ref = collection(db, 'logym_community_posts', postId, 'comments');
-    await addDoc(ref, { userId, userName: userName || 'Anonim', userPhoto: userPhoto || null, text, timestamp: serverTimestamp() });
+    await addDoc(ref, cleanFirestoreData({ userId, userName: userName || 'Anonim', userPhoto: userPhoto || null, text, timestamp: serverTimestamp() }));
     await updateDoc(doc(db, 'logym_community_posts', postId), { commentCount: increment(1) });
     if (postOwnerId && postOwnerId !== userId) {
       await sendNotification(postOwnerId, { type: 'comment', fromUserId: userId, fromUserName: userName, fromUserPhoto: userPhoto, postId });
@@ -263,7 +263,7 @@ export const addComment = async (postId, { userId, userName, userPhoto, text }, 
 
 export const getComments = async (postId) => {
   try {
-    const q = query(collection(db, 'logym_community_posts', postId, 'comments'), orderBy('timestamp', 'asc'));
+    const q = query(collection(db, 'logym_community_posts', postId, 'comments'), orderBy('timestamp', 'asc'), limit(100));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
@@ -344,9 +344,9 @@ export const getUserPosts = async (userId, limitCount = 30) => {
 export const sendNotification = async (toUserId, { type, fromUserId, fromUserName = null, fromUserPhoto = null, postId = null }) => {
   if (!toUserId || !fromUserId) return;
   try {
-    await addDoc(collection(db, 'logym_notifications'), {
+    await addDoc(collection(db, 'logym_notifications'), cleanFirestoreData({
       toUserId, type, fromUserId, fromUserName, fromUserPhoto, postId, read: false, createdAt: serverTimestamp()
-    });
+    }));
   } catch (err) {
     console.error("Gagal kirim notifikasi:", err);
   }
@@ -376,7 +376,7 @@ export const getNotifications = async (userId, limitCount = 30) => {
 
 export const markNotificationsRead = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', userId), where('read', '==', false));
+    const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', userId), where('read', '==', false), limit(200));
     const snap = await getDocs(q);
     const batch = writeBatch(db);
     snap.docs.forEach(d => batch.update(d.ref, { read: true }));
@@ -400,7 +400,7 @@ export const getLeaderboard = async (limitCount = 50) => {
 
 export const shareTemplate = async (userId, userName, program) => {
   try {
-    const docRef = await addDoc(collection(db, 'logym_community_posts'), {
+    const docRef = await addDoc(collection(db, 'logym_community_posts'), cleanFirestoreData({
       sourceApp: 'logym',
       type: 'template', userId, userName: userName || 'Coach Logy',
       programName: program.name || 'My Custom Program',
@@ -409,7 +409,7 @@ export const shareTemplate = async (userId, userName, program) => {
       restTime: program.restTime || 90,
       downloads: 0, likes: 0, likedBy: [], commentCount: 0,
       timestamp: serverTimestamp()
-    });
+    }));
     return docRef.id;
   } catch (err) {
     console.error("Gagal share template:", err);
@@ -441,14 +441,14 @@ export const shareAchievementToFeed = async (userId, userName, userPhoto, achiev
   recentAchievementShares.set(dedupKey, Date.now());
 
   try {
-    const docRef = await addDoc(collection(db, 'logym_community_posts'), {
+    const docRef = await addDoc(collection(db, 'logym_community_posts'), cleanFirestoreData({
       sourceApp: 'logym',
       type: 'achievement', userId, userName: userName || 'Anonim',
       userPhoto: userPhoto || null,
       achievementId: achievement.id, achievementTitle: achievement.title,
       likes: 0, likedBy: [], commentCount: 0,
       timestamp: serverTimestamp()
-    });
+    }));
     await updateLeaderboardScore(userId, userName, userPhoto, 1);
     return docRef.id;
   } catch (err) {
@@ -508,7 +508,7 @@ export const updateUserProfileInFeed = async (userId, newName, newPhoto, newUser
     }
 
     // 2. Update all posts in community_posts — WriteBatch maksimal 500 operasi, pecah per 450
-    const postsQuery = query(collection(db, 'logym_community_posts'), where('userId', '==', userId));
+    const postsQuery = query(collection(db, 'logym_community_posts'), where('userId', '==', userId), limit(450));
     const snap = await getDocs(postsQuery);
 
     const postUpdate = {};

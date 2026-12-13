@@ -11,6 +11,8 @@ if (typeof window !== 'undefined' && typeof MutationObserver !== 'undefined') {
   const IDM_SELECTOR = '[id*="idm" i], [class*="idm" i], [id*="__idm_"], [class*="__idm_"]';
   const purgeIdmNodes = (node) => {
     if (!(node instanceof Element)) return;
+    const appRoot = document.getElementById('root');
+    if (appRoot && (node === appRoot || appRoot.contains(node))) return;
     if (node.matches(IDM_SELECTOR)) {
       node.remove();
       return;
@@ -85,7 +87,7 @@ class ErrorBoundary extends React.Component {
       return (
         <div style={{ padding: '24px', backgroundColor: '#090e1a', color: '#f87171', minHeight: '100vh', fontFamily: 'monospace' }}>
           <h2 style={{ color: '#fff', fontSize: '1.25rem', marginBottom: '12px', fontWeight: 'bold' }}>Terjadi Masalah pada Aplikasi</h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.875rem', marginBottom: '16px' }}>
+          <p style={{ color: '#94a3b8', fontSize: '1rem', marginBottom: '16px' }}>
             Aplikasi mengalami kendala saat memuat antarmuka. Anda dapat mencoba memuat ulang aplikasi di bawah ini.
           </p>
           <button 
@@ -104,7 +106,7 @@ class ErrorBoundary extends React.Component {
           >
             Muat Ulang Aplikasi
           </button>
-          <details style={{ whiteSpace: 'pre-wrap', color: '#f87171', fontSize: '0.8rem', backgroundColor: 'rgba(0,0,0,0.4)', padding: '12px', borderRadius: '8px' }}>
+          <details style={{ whiteSpace: 'pre-wrap', color: '#f87171', fontSize: '1rem', backgroundColor: 'rgba(0,0,0,0.4)', padding: '12px', borderRadius: '8px' }}>
             <summary style={{ cursor: 'pointer', color: '#cbd5e1', marginBottom: '8px' }}>Detail Teknis</summary>
             {this.state.error && this.state.error.toString()}
             <br />

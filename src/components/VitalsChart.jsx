@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { formatNumber } from '../utils/numberFormat';
+import { resolveBcp47Locale } from '../utils/i18n';
 
 // Detail nadi/tensi/SpO2 dari Health Connect itu aslinya beresolusi tinggi (banyak titik
 // sepanjang hari) — satu chart kontinu yang di-scroll+pinch, BUKAN navigasi hari per hari.
@@ -170,23 +171,23 @@ const VitalsChart = ({ t, theme, history, language, activeMetric }) => {
     if (resolution === 'hour') {
       if (p.isFallback) {
         // Titik fallback harian tidak punya jam riil, beri label tanggal
-        name = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        name = d.toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short' });
       } else {
         const prev = arr[idx - 1];
         const prevD = prev ? new Date(prev.ts) : null;
         const isNewDay = !prevD || prevD.getDate() !== d.getDate() || prevD.getMonth() !== d.getMonth();
-        const timeStr = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        const timeStr = d.toLocaleTimeString(resolveBcp47Locale(language), { hour: '2-digit', minute: '2-digit' });
         name = isNewDay ? `${d.getDate()}/${d.getMonth() + 1} ${timeStr}` : timeStr;
       }
     } else if (resolution === 'day') {
-      name = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+      name = d.toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short' });
     } else if (resolution === 'month') {
-      name = d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+      name = d.toLocaleDateString(resolveBcp47Locale(language), { month: 'short', year: '2-digit' });
     } else {
       name = String(d.getFullYear());
     }
     return { ...p, name };
-  }), [rawData, resolution]);
+  }), [rawData, resolution, language]);
 
   // Auto-scroll ke titik terbaru pas metrik/resolusi ganti.
   useEffect(() => {
@@ -333,12 +334,12 @@ const VitalsChart = ({ t, theme, history, language, activeMetric }) => {
                   if (resolution === 'year') {
                     title = String(d.getFullYear());
                   } else if (resolution === 'month') {
-                    title = d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+                    title = d.toLocaleDateString(resolveBcp47Locale(language), { month: 'long', year: 'numeric' });
                   } else if (resolution === 'day' || p.isFallback) {
-                    title = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+                    title = d.toLocaleDateString(resolveBcp47Locale(language), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
                   } else {
-                    const dayStr = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
-                    const timeStr = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                    const dayStr = d.toLocaleDateString(resolveBcp47Locale(language), { weekday: 'short', day: 'numeric', month: 'short' });
+                    const timeStr = d.toLocaleTimeString(resolveBcp47Locale(language), { hour: '2-digit', minute: '2-digit' });
                     title = `${dayStr} • ${timeStr}`;
                   }
 
@@ -360,13 +361,13 @@ const VitalsChart = ({ t, theme, history, language, activeMetric }) => {
                         borderRadius: '12px',
                         border: '1px solid ' + t.border,
                         padding: '8px 12px',
-                        fontSize: '11px',
+                        fontSize: '1rem',
                         fontWeight: 'bold',
                         boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                         minWidth: '140px',
                       }}
                     >
-                      <div style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '6px', fontSize: '10px' }}>
+                      <div style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '6px', fontSize: '1rem' }}>
                         {title}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
@@ -377,7 +378,7 @@ const VitalsChart = ({ t, theme, history, language, activeMetric }) => {
                   );
                 }}
               />
-              <XAxis dataKey="name" stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={9} tickLine={false} axisLine={false} interval={chartData.length <= 7 ? 0 : Math.max(0, Math.ceil(50 / pointWidth) - 1)} />
+              <XAxis dataKey="name" stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={16} tickLine={false} axisLine={false} interval={chartData.length <= 7 ? 0 : Math.max(0, Math.ceil(50 / pointWidth) - 1)} />
               <YAxis hide domain={yDomain} allowDataOverflow />
               <Line type="monotone" dataKey="value" stroke={metric.color} strokeWidth={1.5} dot={false} activeDot={{ r: 4, strokeWidth: 0, fill: metric.color }} isAnimationActive={false} connectNulls />
               {activeMetric === 'bloodPressureLog' && (

@@ -1,7 +1,9 @@
+import { resolveBcp47Locale, usesCommaDecimal } from './i18n.js';
+
 /**
  * Formats a number with thousands separators and localized decimal points.
  * @param {number|string} value - The number to format
- * @param {string} language - 'ID' for Indonesian (dots for thousands, comma for decimal), 'EN' for English. Default is 'ID'.
+ * @param {string} language - Language code (default 'ID').
  * @param {number} maximumFractionDigits - Max decimal places (default 2)
  * @returns {string} The formatted string
  */
@@ -13,7 +15,7 @@ export const formatNumber = (value, language = 'ID', maximumFractionDigits = 2) 
     
     if (isNaN(num)) return value; // Fallback to original if not a number
 
-    const locale = language === 'ID' ? 'id-ID' : 'en-US';
+    const locale = resolveBcp47Locale(language);
     return new Intl.NumberFormat(locale, {
         maximumFractionDigits,
     }).format(num);
@@ -60,7 +62,7 @@ export const parseFormattedNumber = (formattedValue, language = 'ID') => {
     
     let str = formattedValue.toString();
     
-    if (language === 'ID') {
+    if (usesCommaDecimal(language)) {
         if (str.includes(',')) {
             // Comma is present, it acts as the decimal separator. All dots are thousands separators.
             str = str.replace(/\./g, '').replace(/,/g, '.');

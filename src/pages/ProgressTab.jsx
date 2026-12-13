@@ -4,6 +4,7 @@ import { TrendingUp, X, Info } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from 'recharts';
 import { getLocalYMD, formatTarget, normalizeMuscleKey, resolveLoggedExercise, resolveProjectedProgramId, getDayWorkouts, defaultMasterExercises } from '../data/constants';
 import { estimate10RM, getEquipmentConfig, calculateActualWeight, getSetActualWeight, calculatePersonalRecords } from '../utils/workoutCalc';
+import { resolveBcp47Locale } from '../utils/i18n';
 
 const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibrary, soundEnabled, playSoundEffect, selectedDate, units, activePlanIds, isSubCard = false, expandedSessions = {}, gymProfiles = null, activeGymId = null, userProfile = null }) => {
   const [chartType, setChartType] = useState(() => {
@@ -97,7 +98,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
 
 
     const aggregatedByDate = {};
-    const dateFmt = new Intl.DateTimeFormat(language === 'ID' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' });
+    const dateFmt = new Intl.DateTimeFormat(resolveBcp47Locale(language), { day: 'numeric', month: 'short' });
 
     filteredHistory.forEach(({dateStr, dayData, fullDay}) => {
       if (!aggregatedByDate[dateStr]) {
@@ -345,8 +346,8 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
 
     return Object.entries(byMonth).map(([k, v]) => {
       const dObj = new Date(`${k}-15T12:00:00`);
-      const dateLabel = dObj.toLocaleDateString(language === 'ID' ? 'id-ID' : 'en-US', { month: 'short', year: '2-digit' });
-      const periodLabel = dObj.toLocaleDateString(language === 'ID' ? 'id-ID' : 'en-US', { month: 'long', year: 'numeric' });
+      const dateLabel = dObj.toLocaleDateString(resolveBcp47Locale(language), { month: 'short', year: '2-digit' });
+      const periodLabel = dObj.toLocaleDateString(resolveBcp47Locale(language), { month: 'long', year: 'numeric' });
       const lastRaw = v.rawDates[v.rawDates.length - 1];
 
       const row = {
@@ -397,7 +398,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
       const row = {
         date: yearStr,
         rawDate: lastRaw,
-        periodLabel: language === 'ID' ? `Tahun ${yearStr}` : `Year ${yearStr}`,
+        periodLabel: lang?.tr ? lang.tr('yearLabel', `Tahun ${yearStr}`, { year: yearStr }) : `Tahun ${yearStr}`,
         count: v.rawDates.length,
       };
 
@@ -811,7 +812,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
         {/* PR Detail Modal */}
         {activePrModal && createPortal(
           <div 
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-none"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-pan-y"
             onClick={() => setActivePrModal(null)}
           >
             <div 
@@ -841,7 +842,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                         <p className="text-xs font-bold text-white">Bench Press (Dada)</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
                           {prData.big3.bench.name || 'Flat Bench Press'}
-                          {prData.big3.bench.date && ` • ${new Date(prData.big3.bench.date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                          {prData.big3.bench.date && ` • ${new Date(prData.big3.bench.date + 'T12:00:00').toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short', year: 'numeric' })}`}
                         </p>
                       </div>
                       <span className="text-base font-black text-blue-400 shrink-0 whitespace-nowrap">
@@ -854,7 +855,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                         <p className="text-xs font-bold text-white">Squat (Paha & Kaki)</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
                           {prData.big3.squat.name || 'Barbell Squat'}
-                          {prData.big3.squat.date && ` • ${new Date(prData.big3.squat.date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                          {prData.big3.squat.date && ` • ${new Date(prData.big3.squat.date + 'T12:00:00').toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short', year: 'numeric' })}`}
                         </p>
                       </div>
                       <span className="text-base font-black text-blue-400 shrink-0 whitespace-nowrap">
@@ -867,7 +868,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                         <p className="text-xs font-bold text-white">Deadlift (Punggung Bawah & Posterior)</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
                           {prData.big3.deadlift.name || 'Deadlift'}
-                          {prData.big3.deadlift.date && ` • ${new Date(prData.big3.deadlift.date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                          {prData.big3.deadlift.date && ` • ${new Date(prData.big3.deadlift.date + 'T12:00:00').toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short', year: 'numeric' })}`}
                         </p>
                       </div>
                       <span className="text-base font-black text-blue-400 shrink-0 whitespace-nowrap">
@@ -907,7 +908,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                       <div className="flex justify-between">
                         <span className="text-slate-400">Tanggal:</span>
                         <span className="font-bold text-white">
-                          {new Date(prData.maxSessionVolume.date + 'T12:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                          {new Date(prData.maxSessionVolume.date + 'T12:00:00').toLocaleDateString(resolveBcp47Locale(language), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                         </span>
                       </div>
                     )}
@@ -961,7 +962,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
           {chartData.length > 0 && (
               <div className={`w-12 shrink-0 pointer-events-none flex items-center border-r border-slate-500/10 z-10 bg-transparent py-3`}>
                     <LineChart width={48} height={isSubCard ? 250 : 288} data={chartData} margin={{ top: 5, right: 0, left: 4, bottom: 5 }}>
-                       <YAxis stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={10} tickLine={false} axisLine={false} width={40} domain={yDomain} allowDataOverflow={true} tickFormatter={(v) => v > 999 ? (v/1000).toFixed(1)+'k' : v} />
+                       <YAxis stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={16} tickLine={false} axisLine={false} width={40} domain={yDomain} allowDataOverflow={true} tickFormatter={(v) => v > 999 ? (v/1000).toFixed(1)+'k' : v} />
                        {allDisplayItems.map((item, idx) => ( effectiveActiveLines.includes(item) && <Line key={item} type="monotone" dataKey={item} stroke="transparent" strokeWidth={0} dot={() => null} activeDot={false} isAnimationActive={false} /> ))}
                     </LineChart>
               </div>
@@ -994,7 +995,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                          }
                          if (p?.rawDate) {
                              const d = new Date(p.rawDate + 'T12:00:00');
-                             return d.toLocaleDateString(language === 'ID' ? 'id-ID' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+                             return d.toLocaleDateString(resolveBcp47Locale(language), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
                          }
                          return label;
                      }}
@@ -1021,12 +1022,12 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
                          return [`${value}${unit}`, name];
                      }}
                      cursor={{ stroke: theme === 'dark' ? '#52525b' : '#d4d4d8', strokeWidth: 1, strokeDasharray: '3 3' }} 
-                     contentStyle={{ backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', borderRadius: '12px', border: '1px solid ' + t.border, padding: '8px 12px', fontSize: '11px', fontWeight: 'bold', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', maxWidth: '200px', whiteSpace: 'normal', wordWrap: 'break-word' }} 
+                     contentStyle={{ backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', borderRadius: '12px', border: '1px solid ' + t.border, padding: '8px 12px', fontSize: '1rem', fontWeight: 'bold', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', maxWidth: '200px', whiteSpace: 'normal', wordWrap: 'break-word' }} 
                      wrapperStyle={{ zIndex: 100 }} 
                      itemStyle={{ padding: 0, margin: 0, marginTop: '4px', whiteSpace: 'normal' }} 
-                     labelStyle={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '4px', fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.05em' }} 
+                     labelStyle={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '4px', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '0.05em' }} 
                   />
-                  <XAxis dataKey="date" stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={10} tickLine={false} axisLine={false} padding={{ left: 20, right: 20 }} interval={Math.max(0, Math.ceil(50 / effectivePointWidth) - 1)} />
+                  <XAxis dataKey="date" stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={16} tickLine={false} axisLine={false} padding={{ left: 20, right: 20 }} interval={Math.max(0, Math.ceil(50 / effectivePointWidth) - 1)} />
                   <YAxis hide={true} domain={yDomain} allowDataOverflow={true} />
                   {allDisplayItems.map((item, idx) => ( effectiveActiveLines.includes(item) && <Line key={item} type="monotone" name={chartType === 'muscle' ? formatTarget(item, lang?.id) : item} dataKey={item} stroke={chartColors[idx % chartColors.length]} strokeWidth={1.5} dot={false} activeDot={{ r: 5, strokeWidth: 0, fill: chartColors[idx % chartColors.length] }} connectNulls={true} isAnimationActive={false} /> ))}
                 </LineChart>

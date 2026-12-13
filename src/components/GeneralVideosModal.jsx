@@ -138,7 +138,7 @@ const GeneralVideosModal = ({
 
   return (
     <div 
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200 overscroll-contain touch-none no-swipe"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200 overscroll-contain touch-pan-y no-swipe"
       onClick={onClose}
     >
       <div 

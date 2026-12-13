@@ -16,12 +16,14 @@ import ActivityRings from '../components/ActivityRings';
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from 'recharts';
 import { calculateAge, getHRZone } from '../utils/hrZones';
 import { cleanSourceAppName, formatExternalWorkoutName } from '../utils/healthConnect';
+import useDialog from '../hooks/useDialog';
 
 // Panel bulan di-memoize agar klik 1 tanggal di mode bulanan HANYA merender ulang 1-2 bulan
 // yang terdampak (bukan seluruh 19 bulan / ~570 sel tanggal sekaligus).
 const CalendarMonthPanel = React.memo(function CalendarMonthPanel({
   panelDate,
   isID,
+  bcp47,
   weekStartDay,
   dayHeaders,
   t,
@@ -38,7 +40,7 @@ const CalendarMonthPanel = React.memo(function CalendarMonthPanel({
 }) {
   const panelYear = panelDate.getFullYear();
   const panelMonth = panelDate.getMonth();
-  const panelMonthName = panelDate.toLocaleString(isID ? 'id-ID' : 'en-US', { month: 'long' });
+  const panelMonthName = panelDate.toLocaleString(bcp47 || (isID ? 'id-ID' : 'en-US'), { month: 'long' });
 
   const cells = useMemo(() => {
     const out = [];
@@ -194,6 +196,7 @@ const CalendarTab = ({
       : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   }, [isID, weekStartDay]);
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => selectedDate || getLocalYMD(new Date()));
+  const { dialog, showAlert } = useDialog(theme === 'dark');
 
   // Ketika selectedDate dari luar berubah secara eksplisit (misal navigasi program atau login), sinkronkan kalender
   useEffect(() => {
@@ -493,7 +496,7 @@ const CalendarTab = ({
   // --- DRAG STATE untuk bottom sheet (persis seperti AuthPage) ---
   const sheetDragStartRef = useRef({ y: 0, translate: 0 });
   // Lacak kecepatan drag (px/ms) supaya flick cepat langsung snap ke arah yang dituju,
-  // sama seperti buka/tutup komentar IG/TikTok — bukan cuma berdasar jarak drag akhir.
+  // seperti membuka atau menutup panel komentar — bukan cuma berdasar jarak drag akhir.
   const sheetVelocityRef = useRef({ lastY: 0, lastT: 0, v: 0 });
   const [sheetDragY, setSheetDragY] = useState(null); // null = tidak drag, number = sedang drag
 
@@ -941,8 +944,11 @@ const CalendarTab = ({
     }
   };
 
-  const handleCopyOrMove = (actionType) => {
-    if (!targetDateInput) return alert('Silakan pilih tanggal tujuan terlebih dahulu!');
+  const handleCopyOrMove = async (actionType) => {
+    if (!targetDateInput) {
+      await showAlert('Silakan pilih tanggal tujuan terlebih dahulu!', { title: 'Pilih Tanggal' });
+      return;
+    }
     
     const h = { ...history };
     const sourceWorkouts = getDayWorkouts(calendarSelectedDate);
@@ -970,7 +976,7 @@ const CalendarTab = ({
     setShowActionMenu(null);
   };
 
-  const handleRepeat = () => {
+  const handleRepeat = async () => {
     const h = { ...history };
     const sourceWorkouts = getDayWorkouts(calendarSelectedDate);
     if (sourceWorkouts.length === 0) return;
@@ -995,7 +1001,7 @@ const CalendarTab = ({
     }
     setHistory(h);
     setShowActionMenu(null);
-    alert(`Jadwal berhasil diulang ${copied} kali!`);
+    await showAlert(`Jadwal berhasil diulang ${copied} kali!`, { title: 'Jadwal Diulang', type: 'success' });
   };
 
   const executeClipboardAction = (targetDateStr) => {
@@ -1195,7 +1201,7 @@ const CalendarTab = ({
   };
 
   const getCalendarLabel = (baseDate) => {
-    return baseDate.toLocaleString(isID ? 'id-ID' : 'en-US', { month: 'long', year: 'numeric' });
+    return baseDate.toLocaleString(lang?.locale || (isID ? 'id-ID' : 'en-US'), { month: 'long', year: 'numeric' });
   };
 
   const getAdjacentCalendarDate = (baseDate, direction) => {
@@ -1535,6 +1541,7 @@ const CalendarTab = ({
                   <CalendarMonthPanel
                     panelDate={monthDate}
                     isID={isID}
+                    bcp47={lang?.locale || 'id-ID'}
                     weekStartDay={weekStartDay}
                     dayHeaders={dayHeaders}
                     t={t}
@@ -1778,7 +1785,7 @@ const CalendarTab = ({
                                                               </div>
                                                           </div>
                                                             <div className="relative w-full h-24 mb-5 border-b border-black/10 dark:border-white/10">
-                                                                <ResponsiveContainer width="100%" height="100%">
+                                                                <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                                                     <AreaChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
                                                                         <defs>
                                                                             <linearGradient id={`colorHr-${w.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -1787,7 +1794,7 @@ const CalendarTab = ({
                                                                             </linearGradient>
                                                                         </defs>
                                                                         <Tooltip 
-                                                                            contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}
+                                                                            contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '1rem', fontWeight: 'bold' }}
                                                                             itemStyle={{ color: '#fff' }}
                                                                             labelStyle={{ display: 'none' }}
                                                                             formatter={(value) => [`${value} bpm`, 'HR']}
@@ -2187,7 +2194,7 @@ const CalendarTab = ({
 
       {/* JADWALKAN SESI DIALOG */}
       {showProgramSelect && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center px-6 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none no-swipe" onClick={() => setShowProgramSelect(false)}>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center px-6 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y no-swipe" onClick={() => setShowProgramSelect(false)}>
           <div 
             className={`relative w-full max-w-xs rounded-3xl p-5 shadow-2xl border ${t.border} animate-in zoom-in-95 duration-200 ${theme === 'dark' ? 'bg-slate-900/90' : 'bg-white/90'} backdrop-blur-xl`}
             onClick={(e) => e.stopPropagation()}
@@ -2247,7 +2254,7 @@ const CalendarTab = ({
 
       {/* Long Press Action Modal */}
       {longPressDate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none no-swipe" onClick={() => setLongPressDate(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y no-swipe" onClick={() => setLongPressDate(null)}>
           <div className={`${t.bgCard} w-full max-w-sm rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 duration-200 border ${t.border}`} onClick={e => e.stopPropagation()}>
             <h3 className={`text-lg font-black mb-4 text-center ${t.textMain}`}>Opsi Jadwal</h3>
             <div className="flex flex-col gap-2.5">
@@ -2277,6 +2284,7 @@ const CalendarTab = ({
           </div>
         </div>
       )}
+      {dialog}
     </div>
   );
 };
@@ -2311,7 +2319,7 @@ const NotificationModal = ({ t, target, defaultReminderTime, soundEnabled, remin
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center px-6 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none no-swipe" onClick={onClose}>
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center px-6 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y no-swipe" onClick={onClose}>
       <div 
         className={`relative w-full max-w-xs rounded-3xl p-5 shadow-2xl border ${t.border} animate-in zoom-in-95 duration-200 ${isDark ? 'bg-slate-900/90' : 'bg-white/90'} backdrop-blur-xl`}
         onClick={(e) => e.stopPropagation()}

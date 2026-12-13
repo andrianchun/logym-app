@@ -14,7 +14,7 @@ export const ApkInstallerPlugin = registerPlugin('ApkInstaller');
 // --- IMPORT MESIN FIREBASE ---
 import { auth, db } from './firebase';
 import { onAuthStateChanged, signOut, deleteUser } from 'firebase/auth';
-import { doc, setDoc, getDoc, onSnapshot, deleteField, deleteDoc, collection, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { doc, setDoc, getDoc, onSnapshot, deleteField, deleteDoc, collection, getDocs, query, where, limit, writeBatch } from 'firebase/firestore';
 
 // --- IMPORT KOMPONEN UI ---
 import Header from './components/Header';
@@ -54,16 +54,17 @@ import { fetchExercisesFromApi } from './utils/exerciseDbApi';
 import { AI_MODELS, detectPlateaus, getLogyNotification } from './utils/aiAgent';
 import { calculateDynamicReadiness, restingHrBaseline } from './utils/readinessEngine';
 import { calcBMR, ACTIVITY_MULTIPLIERS } from './utils/bmr';
-import { isCardioExercise, calculateSmartWorkoutCalories, parseWorkoutDurationMinutes, guessWorkoutType, workoutWindow, summarizeHeartRate, recoveredWorkoutSeconds, dailyBurnCalories, deduplicateWorkouts, recomputeStrengthRecords, buildExLookupByName, canonicalExId, sessionSpanSeconds, repairActualWeights, buildHcSessionDetail, estimate10RM, defaultSetWeight, gymStepFor, mergeRm10, getEquipmentConfig, calculateActualWeight, calculateInputWeight, getSetActualWeight, resolveExerciseProgressiveTarget, resolveDefaultExerciseDuration, calcDynamicTarget } from './utils/workoutCalc';
-import { hcAvailable, hcRequestPermissions, hcReadRange, hcBackfillHistory, hcReadHeartRateWindow, hcCheckStatus, hcInventory, hcWriteWorkoutSession, hcRequestWorkoutWritePermission, hcCheckWorkoutWritePermission, capIntradayLog, HC_FIELDS, fillOnlyPatch, hcDroppedTypes, hcPullExternalWorkouts, isAllowedExternalType, isWorkoutConflict, formatExternalWorkoutName } from './utils/healthConnect';
+import { isCardioExercise, calculateSmartWorkoutCalories, parseWorkoutDurationMinutes, guessWorkoutType, workoutWindow, summarizeHeartRate, recoveredWorkoutSeconds, dailyBurnCalories, deduplicateWorkouts, recomputeStrengthRecords, buildExLookupByName, canonicalExId, sessionSpanSeconds, repairActualWeights, buildHcSessionDetail, estimate10RM, defaultSetWeight, gymStepFor, mergeRm10, getEquipmentConfig, calculateActualWeight, calculateInputWeight, getSetActualWeight, resolveExerciseProgressiveTarget, resolveDefaultExerciseDuration, calcDynamicTarget, filterDisplayExtraExercises, upsertPlannedAdhocExercise, removePlannedAdhocExercise } from './utils/workoutCalc';
+import { hcAvailable, hcRequestPermissions, hcReadRange, hcBackfillHistory, hcReadHeartRateWindow, hcCheckStatus, hcInventory, hcWriteWorkoutSession, hcRequestWorkoutWritePermission, hcCheckWorkoutWritePermission, capIntradayLog, HC_FIELDS, fillOnlyPatch, hcDroppedTypes, hcPullExternalWorkouts, isAllowedExternalType, isWorkoutConflict, formatExternalWorkoutName, pruneConflictingExternalWorkouts } from './utils/healthConnect';
 import { bumpExercisePopularity } from './utils/exercisePopularity';
 import { rapikanNamaProgram, rapikanNamaSesi, pertahankanNamaSesi } from './utils/programNaming';
 import useDialog from './hooks/useDialog';
+import { useI18n, useDomPhraseTranslator } from './utils/i18n';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import UpdaterAlert from './components/UpdaterAlert';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import { getLocalYMD, resolveProjectedProgramId, isLomealOwned, resolveLoggedExercise, splitSessionLogs, buildLogymSyncPayload, defaultMasterExercises, defaultPrograms, defaultWarmupVideos, defaultCooldownVideos, getDayWorkouts, countMissedScheduledDays, canonicalizeExercise, findMatchingMasterExercise } from './data/constants';
-import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory, compactExerciseSnapshot, compactWorkout, buildBioDataWirePayload, buildServerCompactionPatch, buildEmergencyYearCompactPatch, estimateFirestoreBytes, isDocSizeLimitError, formatCloudErrorToast } from './utils/historySync';
+import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory, compactExerciseSnapshot, compactWorkout, buildBioDataWirePayload, buildServerCompactionPatch, buildEmergencyYearCompactPatch, estimateFirestoreBytes, isDocSizeLimitError, formatCloudErrorToast, sessionContentFingerprint, isSessionAlreadyCompleted, shouldRestoreRemoteSession } from './utils/historySync';
 import { useBleManager } from './hooks/useBleManager';
 import { bolehSync, gabungAntrean } from './utils/hcSchedule';
 import { Loader2, Download, X, RotateCcw } from 'lucide-react';
@@ -101,6 +102,7 @@ export default function App() {
   const [isAuthChecking, setIsAuthChecking] = useState(!__previewUser);
   const [isDataLoaded, setIsDataLoaded] = useState(!!__previewUser || !!__cachedUser);
   const [isHistoryLoaded, setIsHistoryLoaded] = useState(!!__previewUser || !!__cachedUser);
+  const [hasSyncedHistory, setHasSyncedHistory] = useState(false);
   const [isInitialSplash, setIsInitialSplash] = useState(true);
   useEffect(() => {
     const splashTimer = setTimeout(() => {
@@ -114,22 +116,7 @@ export default function App() {
   const [lomealToday, setLomealToday] = useState(() => readCache('__CACHED_LOMEAL_TODAY', null));
   const [lomealTargets, setLomealTargets] = useState(() => readCache('__CACHED_LOMEAL_TARGETS', null));
   useEffect(() => {
-    if (!user?.uid) { setLomealToday(null); setLomealTargets(null); return; }
-    const unsub = onSnapshot(doc(db, 'logym_users', user.uid), (snap) => {
-      const today = snap.data()?.lomealSync?.today || null;
-      const targets = snap.data()?.lomealSync?.targets || null;
-      setLomealToday((prev) => {
-        if (JSON.stringify(prev) === JSON.stringify(today)) return prev;
-        if (today) writeCache('__CACHED_LOMEAL_TODAY', today);
-        return today;
-      });
-      setLomealTargets((prev) => {
-        if (JSON.stringify(prev) === JSON.stringify(targets)) return prev;
-        if (targets) writeCache('__CACHED_LOMEAL_TARGETS', targets);
-        return targets;
-      });
-    });
-    return unsub;
+    if (!user?.uid) { setLomealToday(null); setLomealTargets(null); }
   }, [user?.uid]);
 
   const [otaState, setOtaState] = useState({ open: false, force: false, url: '', version: '', notes: '' });
@@ -710,15 +697,7 @@ export default function App() {
           const ymd = getLocalYMD(d);
           const day = next[ymd];
           if (day && Array.isArray(day.workouts)) {
-            const nativeWorkouts = day.workouts.filter(w => !w.isExternal && !w.programId?.endsWith('-external'));
-            const cleanWorkouts = day.workouts.filter(w => {
-              if (!w.isExternal && !w.programId?.endsWith('-external')) return true;
-              if (!isAllowedExternalType(w.workoutType)) {
-                return false;
-              }
-              const conflict = nativeWorkouts.some(nativeW => isWorkoutConflict(w, nativeW, ymd));
-              return !conflict;
-            }).map(w => {
+            const cleanWorkouts = pruneConflictingExternalWorkouts(day.workouts, ymd).map(w => {
               if (!w.isExternal && !w.programId?.endsWith('-external')) return w;
               const formattedName = formatExternalWorkoutName(w.programName, language);
               if (formattedName !== w.programName) {
@@ -782,7 +761,7 @@ export default function App() {
         ...(dibuang.length ? [`Tidak didukung, dilewati — ${dibuang.join(', ')}`] : []),
         `Histori masuk — ${filled} hari`,
         ...(hrvHari > 0 ? [`HRV — ${hrvHari} hari`] : []),
-        ...(externalPulled > 0 ? [`Sesi eksternal (Health/Strava) — ${externalPulled} sesi`] : []),
+        ...(externalPulled > 0 ? [`Sesi kesehatan eksternal — ${externalPulled} sesi`] : []),
         `Nadi per sesi — ${hrFilled} sesi`,
         `Terkirim ke HC — ${sessions} sesi latihan`,
         `Hari bolong ditambal — ${tertambal} hari`,
@@ -1844,15 +1823,14 @@ export default function App() {
   }, [restTargetTime, soundEnabled, runningWorkoutName]);
 
   useEffect(() => {
-     if (!isDataLoaded || !activityTargets) return;
+     if (!isDataLoaded || !hasSyncedHistory || !activityTargets) return;
      const todayStr = getLocalYMD(new Date());
-     const existingBio = history[todayStr]?.bioData || {};
-     const curBurn = Number(existingBio.activityCalories) || 0;
-     const effectiveTargetCal = lomealTargets
-       ? (curBurn > 0 ? calcDynamicTarget(lomealTargets, curBurn, userProfile?.gender) : (lomealTargets.todayTarget || lomealTargets.kcal))
-       : (lomealTargets?.kcal || activityTargets.activityCalories);
      setHistory(prev => {
         const existingBio = prev[todayStr]?.bioData || {};
+        const curBurn = Number(existingBio.activityCalories) || 0;
+        const effectiveTargetCal = lomealTargets
+          ? (curBurn > 0 ? calcDynamicTarget(lomealTargets, curBurn, userProfile?.gender) : (lomealTargets.todayTarget || lomealTargets.kcal))
+          : (lomealTargets?.kcal || activityTargets.activityCalories);
         
         if (
            existingBio.targetSteps === activityTargets.steps &&
@@ -1877,11 +1855,11 @@ export default function App() {
            }
         };
      });
-  }, [isDataLoaded, activityTargets, lomealTargets, userProfile?.gender]);
+  }, [isDataLoaded, hasSyncedHistory, activityTargets, lomealTargets, userProfile?.gender]);
 
   // Sembuhkan & rapikan sesi kembar (misal ekstra duplikat saat save) yang terlanjur tersimpan di history hari ini
   useEffect(() => {
-    if (!isDataLoaded || !isHistoryLoaded) return;
+    if (!isDataLoaded || !hasSyncedHistory) return;
     const todayStr = getLocalYMD(new Date());
     const dayData = history[todayStr];
     if (dayData && Array.isArray(dayData.workouts)) {
@@ -1896,7 +1874,7 @@ export default function App() {
         }));
       }
     }
-  }, [isDataLoaded, isHistoryLoaded, history]);
+  }, [isDataLoaded, hasSyncedHistory, history]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -1953,6 +1931,7 @@ export default function App() {
         if (currentUser.uid !== cached) {
           setIsDataLoaded(false);
           setIsHistoryLoaded(false);
+          setHasSyncedHistory(false);
           setHistoryBaseline(null);
           setMainBaseline(null);
           localStorage.removeItem('__CACHED_HISTORY');
@@ -1977,6 +1956,7 @@ export default function App() {
         setUser(null);
         setIsDataLoaded(true);
         setIsHistoryLoaded(true);
+        setHasSyncedHistory(false);
         setHistory({});
         setPrograms(defaultPrograms);
         setExerciseLibrary(defaultMasterExercises);
@@ -2003,7 +1983,24 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  const isUpdatingFromServer = useRef(false);
+  const isUpdatingMainFromServerRef = useRef(false);
+  const mainServerUpdateTimerRef = useRef(null);
+  const releaseMainServerUpdateGuard = () => {
+    if (mainServerUpdateTimerRef.current) clearTimeout(mainServerUpdateTimerRef.current);
+    mainServerUpdateTimerRef.current = setTimeout(() => {
+      isUpdatingMainFromServerRef.current = false;
+      mainServerUpdateTimerRef.current = null;
+    }, 3000);
+  };
+  const isUpdatingHistoryFromServerRef = useRef(false);
+  const historyServerUpdateTimerRef = useRef(null);
+  const releaseHistoryServerUpdateGuard = () => {
+    if (historyServerUpdateTimerRef.current) clearTimeout(historyServerUpdateTimerRef.current);
+    historyServerUpdateTimerRef.current = setTimeout(() => {
+      isUpdatingHistoryFromServerRef.current = false;
+      historyServerUpdateTimerRef.current = null;
+    }, 3000);
+  };
   const [hasParseError, setHasParseError] = useState(false);
   const pendingMainSaveRef = useRef(null);
   const pendingHistorySaveRef = useRef(null);
@@ -2028,7 +2025,23 @@ export default function App() {
      return stableStringify(prev) === base;
   };
   const setMainBaseline = (next) => { mainBaselineRef.current = next; };
+  const markMainBaseline = (key, val) => {
+    if (val === undefined) return;
+    mainBaselineRef.current = {
+      ...(mainBaselineRef.current || {}),
+      [key]: stableStringify(cleanFirestoreData(val)),
+    };
+  };
   try { localStorage.removeItem('__CACHED_MAIN_BASE'); } catch { /* diabaikan */ }
+
+  // Sinkronisasi ringkasan aktivitas hari ini ke Lomeal via dokumen root `logym_users/{uid}`
+  const lastLogymSyncRef = useRef('');
+  const pendingLogymSyncRef = useRef(null);
+
+  const getLogymSyncKey = (payload) => {
+    const { updatedAt: _ignored, ...stableToday } = payload?.logymSync?.today || {};
+    return stableStringify(stableToday);
+  };
 
   useEffect(() => {
     let unsubscribeMain = null;
@@ -2036,8 +2049,10 @@ export default function App() {
 
     hasSyncedMainRef.current = false;
     hasSyncedHistoryRef.current = false;
+    setHasSyncedHistory(false);
+    lastLogymSyncRef.current = '';
 
-    if (localStorage.getItem('__PREVIEW_USER')) { setIsDataLoaded(true); setIsHistoryLoaded(true); return; }
+    if (localStorage.getItem('__PREVIEW_USER')) { setIsDataLoaded(true); setIsHistoryLoaded(true); setHasSyncedHistory(true); return; }
 
     const activeUid = user?.uid;
 
@@ -2053,9 +2068,26 @@ export default function App() {
 
       unsubscribeMain = onSnapshot(mainDocRef, async (docSnap) => {
         if (docSnap.exists()) {
-          isUpdatingFromServer.current = true;
+          isUpdatingMainFromServerRef.current = true;
           try {
             const data = docSnap.data();
+
+            if (data?.logymSync?.today && !lastLogymSyncRef.current) {
+              lastLogymSyncRef.current = getLogymSyncKey(data);
+            }
+
+            const nextLomealToday = data?.lomealSync?.today || null;
+            const nextLomealTargets = data?.lomealSync?.targets || null;
+            setLomealToday((prev) => {
+              if (stableStringify(prev) === stableStringify(nextLomealToday)) return prev;
+              if (nextLomealToday) writeCache('__CACHED_LOMEAL_TODAY', nextLomealToday);
+              return nextLomealToday;
+            });
+            setLomealTargets((prev) => {
+              if (stableStringify(prev) === stableStringify(nextLomealTargets)) return prev;
+              if (nextLomealTargets) writeCache('__CACHED_LOMEAL_TARGETS', nextLomealTargets);
+              return nextLomealTargets;
+            });
 
             if (data.isBanned) {
               localStorage.setItem('lyfit_banned_msg', 'Akun Anda telah dinonaktifkan secara permanen karena melanggar panduan komunitas kami.');
@@ -2134,6 +2166,9 @@ export default function App() {
                 }) : []
               }));
               setPrograms(prev => (!takeServer('programs', prev) || JSON.stringify(prev) === JSON.stringify(migratedPrograms)) ? prev : migratedPrograms);
+              if (!docSnap.metadata.fromCache && mainBaselineRef.current?.programs === undefined) {
+                markMainBaseline('programs', migratedPrograms);
+              }
             }
             if (data.exerciseLibrary) {
               const parsedLib = typeof data.exerciseLibrary === 'string' ? JSON.parse(data.exerciseLibrary) : data.exerciseLibrary;
@@ -2155,29 +2190,75 @@ export default function App() {
               });
 
               setExerciseLibrary(prev => (!takeServer('exerciseLibrary', prev) || JSON.stringify(prev) === JSON.stringify(migratedLib)) ? prev : migratedLib);
+              if (!docSnap.metadata.fromCache && mainBaselineRef.current?.exerciseLibrary === undefined) {
+                markMainBaseline('exerciseLibrary', migratedLib);
+              }
             }
             if (data.settings) {
               const parsedSettings = typeof data.settings === 'string' ? JSON.parse(data.settings) : data.settings;
-              if (parsedSettings.theme) setTheme(parsedSettings.theme);
-              if (parsedSettings.language) setLanguage(parsedSettings.language.toUpperCase());
-              if (parsedSettings.soundEnabled !== undefined) setSoundEnabled(parsedSettings.soundEnabled);
-              if (parsedSettings.healthConnectEnabled !== undefined) setHealthConnectEnabled(parsedSettings.healthConnectEnabled);
-              if (parsedSettings.defaultRestTime) setDefaultRestTime(parsedSettings.defaultRestTime);
-              if (parsedSettings.warmupVideos) setWarmupVideos(prev => takeServer('warmupVideos', prev) ? parsedSettings.warmupVideos : prev);
-              if (parsedSettings.cooldownVideos) setCooldownVideos(prev => takeServer('cooldownVideos', prev) ? parsedSettings.cooldownVideos : prev);
-              if (parsedSettings.weekStartDay !== undefined) setWeekStartDay(parsedSettings.weekStartDay);
-              if (parsedSettings.defaultReminderTime) setDefaultReminderTime(parsedSettings.defaultReminderTime);
-              if (parsedSettings.reminderEnabled !== undefined) setReminderEnabled(parsedSettings.reminderEnabled);
-              if (parsedSettings.biometricStandard) setBiometricStandard(parsedSettings.biometricStandard);
+              const isLiveMainSnap = !docSnap.metadata.fromCache;
+              const seedMainIfUnset = (k, v) => {
+                if (isLiveMainSnap && mainBaselineRef.current?.[k] === undefined) markMainBaseline(k, v);
+              };
+
+              if (parsedSettings.theme) {
+                setTheme(parsedSettings.theme);
+                if (isLiveMainSnap) markMainBaseline('theme', parsedSettings.theme);
+              }
+              if (parsedSettings.language) {
+                const normLang = parsedSettings.language.toUpperCase();
+                setLanguage(normLang);
+                if (isLiveMainSnap) markMainBaseline('language', normLang);
+              }
+              if (parsedSettings.soundEnabled !== undefined) {
+                setSoundEnabled(parsedSettings.soundEnabled);
+                if (isLiveMainSnap) markMainBaseline('soundEnabled', parsedSettings.soundEnabled);
+              }
+              if (parsedSettings.healthConnectEnabled !== undefined) {
+                setHealthConnectEnabled(parsedSettings.healthConnectEnabled);
+                if (isLiveMainSnap) markMainBaseline('healthConnectEnabled', parsedSettings.healthConnectEnabled);
+              }
+              if (parsedSettings.defaultRestTime) {
+                setDefaultRestTime(parsedSettings.defaultRestTime);
+                if (isLiveMainSnap) markMainBaseline('defaultRestTime', parsedSettings.defaultRestTime);
+              }
+              if (parsedSettings.warmupVideos) {
+                setWarmupVideos(prev => takeServer('warmupVideos', prev) ? parsedSettings.warmupVideos : prev);
+                seedMainIfUnset('warmupVideos', parsedSettings.warmupVideos);
+              }
+              if (parsedSettings.cooldownVideos) {
+                setCooldownVideos(prev => takeServer('cooldownVideos', prev) ? parsedSettings.cooldownVideos : prev);
+                seedMainIfUnset('cooldownVideos', parsedSettings.cooldownVideos);
+              }
+              if (parsedSettings.weekStartDay !== undefined) {
+                setWeekStartDay(parsedSettings.weekStartDay);
+                if (isLiveMainSnap) markMainBaseline('weekStartDay', parsedSettings.weekStartDay);
+              }
+              if (parsedSettings.defaultReminderTime) {
+                setDefaultReminderTime(parsedSettings.defaultReminderTime);
+                if (isLiveMainSnap) markMainBaseline('defaultReminderTime', parsedSettings.defaultReminderTime);
+              }
+              if (parsedSettings.reminderEnabled !== undefined) {
+                setReminderEnabled(parsedSettings.reminderEnabled);
+                if (isLiveMainSnap) markMainBaseline('reminderEnabled', parsedSettings.reminderEnabled);
+              }
+              if (parsedSettings.biometricStandard) {
+                setBiometricStandard(parsedSettings.biometricStandard);
+                if (isLiveMainSnap) markMainBaseline('biometricStandard', parsedSettings.biometricStandard);
+              }
               if (parsedSettings.unitSystem && !parsedSettings.units) {
                   setUnitSystem(parsedSettings.unitSystem);
-                  if (parsedSettings.unitSystem === 'imperial') {
-                      setUnits({ weight: 'lbs', height: 'ft', distance: 'mi', temp: 'f' });
-                  } else {
-                      setUnits({ weight: 'kg', height: 'cm', distance: 'km', temp: 'c' });
-                  }
+                  if (isLiveMainSnap) markMainBaseline('unitSystem', parsedSettings.unitSystem);
+                  const derivedUnits = parsedSettings.unitSystem === 'imperial'
+                    ? { weight: 'lbs', height: 'ft', distance: 'mi', temp: 'f' }
+                    : { weight: 'kg', height: 'cm', distance: 'km', temp: 'c' };
+                  setUnits(derivedUnits);
+                  if (isLiveMainSnap) markMainBaseline('units', derivedUnits);
               }
-              if (parsedSettings.units) setUnits(parsedSettings.units);
+              if (parsedSettings.units) {
+                setUnits(parsedSettings.units);
+                if (isLiveMainSnap) markMainBaseline('units', parsedSettings.units);
+              }
               if (parsedSettings.gymProfiles) {
                   const migratedProfiles = parsedSettings.gymProfiles.map(g => {
                       if (g.id === 'default' && g.name === 'Lyfit Gym') {
@@ -2186,21 +2267,28 @@ export default function App() {
                       return g;
                   });
                   setGymProfiles(prev => takeServer('gymProfiles', prev) ? migratedProfiles : prev);
+                  seedMainIfUnset('gymProfiles', migratedProfiles);
               }
-              if (parsedSettings.activeGymId) setActiveGymId(prev => takeServer('activeGymId', prev) ? parsedSettings.activeGymId : prev);
-              if (parsedSettings.activityTargets) setActivityTargets(prev => takeServer('activityTargets', prev) ? parsedSettings.activityTargets : prev);
+              if (parsedSettings.activeGymId) {
+                setActiveGymId(prev => takeServer('activeGymId', prev) ? parsedSettings.activeGymId : prev);
+                seedMainIfUnset('activeGymId', parsedSettings.activeGymId);
+              }
+              if (parsedSettings.activityTargets) {
+                setActivityTargets(prev => takeServer('activityTargets', prev) ? parsedSettings.activityTargets : prev);
+                seedMainIfUnset('activityTargets', parsedSettings.activityTargets);
+              }
 
-              setActivePlanIds(prev => {
-                 if (!takeServer('activePlanIds', prev)) return prev;
-                 if (parsedSettings.activePlanIds) return parsedSettings.activePlanIds;
-                 if (parsedSettings.activePlanId) return [parsedSettings.activePlanId];
-                 return ['custom']; 
-              });
+              const resolvedPlanIds = parsedSettings.activePlanIds
+                ? parsedSettings.activePlanIds
+                : (parsedSettings.activePlanId ? [parsedSettings.activePlanId] : ['custom']);
+              setActivePlanIds(prev => takeServer('activePlanIds', prev) ? resolvedPlanIds : prev);
+              seedMainIfUnset('activePlanIds', resolvedPlanIds);
 
               setUserProfile(prev => {
                  if (!takeServer('userProfile', prev)) return prev;
                  return parsedSettings.userProfile || null;
               });
+              seedMainIfUnset('userProfile', parsedSettings.userProfile || null);
               
               let migratedKeys = parsedSettings.userApiKeys || [];
               if (migratedKeys.length === 0) {
@@ -2209,13 +2297,25 @@ export default function App() {
               }
               migratedKeys = migratedKeys.filter(k => k && k.trim());
               setUserApiKeys(prev => takeServer('userApiKeys', prev) ? migratedKeys : prev);
+              seedMainIfUnset('userApiKeys', migratedKeys);
 
-              setLogyPersona(parsedSettings.logyPersona || 'santai');
-              setLogyCustomInstruction(parsedSettings.logyCustomInstruction || '');
-              setLogyMemory(prev => takeServer('logyMemory', prev) ? (Array.isArray(parsedSettings.logyMemory) ? parsedSettings.logyMemory : []) : prev);
+              const resolvedPersona = parsedSettings.logyPersona || 'santai';
+              const resolvedCustomInstr = parsedSettings.logyCustomInstruction || '';
+              const resolvedMemory = Array.isArray(parsedSettings.logyMemory) ? parsedSettings.logyMemory : [];
+              setLogyPersona(resolvedPersona);
+              setLogyCustomInstruction(resolvedCustomInstr);
+              setLogyMemory(prev => takeServer('logyMemory', prev) ? resolvedMemory : prev);
+              if (isLiveMainSnap) {
+                markMainBaseline('logyPersona', resolvedPersona);
+                markMainBaseline('logyCustomInstruction', resolvedCustomInstr);
+              }
+              seedMainIfUnset('logyMemory', resolvedMemory);
             }
             if (Array.isArray(data.userAchievements)) {
               setUserAchievements(prev => Array.from(new Set([...(prev || []), ...data.userAchievements])));
+              if (!docSnap.metadata.fromCache && mainBaselineRef.current?.userAchievements === undefined) {
+                markMainBaseline('userAchievements', data.userAchievements);
+              }
             }
             setUser(prev => {
                 if (!prev) return prev;
@@ -2240,7 +2340,7 @@ export default function App() {
 
           setIsDataLoaded(true);
           if (!docSnap.metadata.fromCache) hasSyncedMainRef.current = true;
-          setTimeout(() => { isUpdatingFromServer.current = false; }, 3000);
+          releaseMainServerUpdateGuard();
         } else {
           const alreadyDone = user?.uid ? localStorage.getItem(`lyfit_onboarding_completed_${user.uid}`) === 'true' : false;
           if (!alreadyDone) {
@@ -2257,7 +2357,7 @@ export default function App() {
 
       unsubscribeHistory = onSnapshot(historyDocRef, (docSnap) => {
         if (docSnap.exists()) {
-           isUpdatingFromServer.current = true;
+           isUpdatingHistoryFromServerRef.current = true;
            try {
              const data = docSnap.data();
 
@@ -2288,20 +2388,23 @@ export default function App() {
              }
 
              setHistory(prev => {
-                const { next, baseline, kept, blockedDeletes } = reconcileHistory(prev, data, lastSavedHistoryJson.current, docSnap.id);
+                const snapshotYear = docSnap.metadata.fromCache ? null : docSnap.id;
+                const { next, baseline, kept, blockedDeletes } = reconcileHistory(prev, data, lastSavedHistoryJson.current, snapshotYear);
                 setHistoryBaseline(baseline);
                 if (kept.length > 0) console.log('[Sync] Perubahan lokal dipertahankan, belum terkirim:', kept);
                 if (blockedDeletes?.length > 0) {
-                   console.error('[Sync] Penghapusan massal DITAHAN:', blockedDeletes);
-                   setCloudSaveError(`Server mengirim penghapusan ${blockedDeletes.length} tanggal sekaligus — ditahan karena mencurigakan. Data di perangkat ini masih utuh. JANGAN hapus aplikasi; laporkan dulu.`);
+                   setTimeout(() => {
+                     console.error('[Sync] Penghapusan massal DITAHAN:', blockedDeletes);
+                     setCloudSaveError(`Server mengirim penghapusan ${blockedDeletes.length} tanggal sekaligus — ditahan karena mencurigakan. Data di perangkat ini masih utuh. JANGAN hapus aplikasi; laporkan dulu.`);
+                   }, 0);
                 }
-                return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+                return stableStringify(prev) === stableStringify(next) ? prev : next;
              });
            } catch (err) {
              console.error("Parse Error saat load history tahun ini:", err);
              setHasParseError(true);
            }
-           setTimeout(() => { isUpdatingFromServer.current = false; }, 3000);
+           releaseHistoryServerUpdateGuard();
         } else if (!docSnap.metadata.fromCache) {
            const tahun = docSnap.id;
            const punyaLokal = Object.keys(historyMirror.current || {}).filter(d => d.startsWith(tahun));
@@ -2313,7 +2416,10 @@ export default function App() {
               setCloudSaveError(`Data ${tahun} hilang di server — sedang diunggah ulang dari perangkat ini (${punyaLokal.length} tanggal). Biarkan aplikasi terbuka sampai selesai.`);
            }
         }
-        if (!docSnap.metadata.fromCache) hasSyncedHistoryRef.current = true;
+        if (!docSnap.metadata.fromCache) {
+          hasSyncedHistoryRef.current = true;
+          setHasSyncedHistory(true);
+        }
         setIsHistoryLoaded(true);
       }, (error) => {
          console.error("Gagal menarik history tahun ini (transport):", error);
@@ -2342,6 +2448,16 @@ export default function App() {
     return () => {
       if (unsubscribeMain) unsubscribeMain();
       if (unsubscribeHistory) unsubscribeHistory();
+      if (mainServerUpdateTimerRef.current) {
+        clearTimeout(mainServerUpdateTimerRef.current);
+        mainServerUpdateTimerRef.current = null;
+      }
+      if (historyServerUpdateTimerRef.current) {
+        clearTimeout(historyServerUpdateTimerRef.current);
+        historyServerUpdateTimerRef.current = null;
+      }
+      isUpdatingMainFromServerRef.current = false;
+      isUpdatingHistoryFromServerRef.current = false;
     };
   }, [user?.uid, isAuthChecking]);
 
@@ -2376,7 +2492,7 @@ export default function App() {
     if (user && isDataLoaded && !hasParseError) {
       let retryTimer = null;
       const attemptSave = () => {
-        if (isUpdatingFromServer.current) {
+        if (isUpdatingMainFromServerRef.current) {
           retryTimer = setTimeout(attemptSave, 500);
           return;
         }
@@ -2465,7 +2581,7 @@ export default function App() {
     if (user && isDataLoaded && !hasParseError) {
       let retryTimer = null;
       const attemptSave = () => {
-        if (isUpdatingFromServer.current) {
+        if (isUpdatingHistoryFromServerRef.current) {
           retryTimer = setTimeout(attemptSave, 500);
           return;
         }
@@ -2758,15 +2874,6 @@ export default function App() {
     }
   }, [history, user, isDataLoaded]);
 
-  // Sinkronisasi ringkasan aktivitas hari ini ke Lomeal via dokumen root `logym_users/{uid}`
-  const lastLogymSyncRef = useRef('');
-  const pendingLogymSyncRef = useRef(null);
-
-  const getLogymSyncKey = (payload) => {
-    const { updatedAt: _ignored, ...stableToday } = payload?.logymSync?.today || {};
-    return JSON.stringify(stableToday);
-  };
-
   const pushLogymSyncImmediately = useCallback((customHistory = null) => {
     if (!user?.uid || !isDataLoaded) return;
     try {
@@ -2788,13 +2895,14 @@ export default function App() {
   pushLogymSyncImmediatelyRef.current = pushLogymSyncImmediately;
 
   useEffect(() => {
-    if (!user?.uid || !isDataLoaded) return;
+    if (!user?.uid || !isDataLoaded || !hasSyncedHistory) return;
     try {
       const syncPayload = buildLogymSyncPayload(history, userProfile, null, lomealToday);
       const syncStr = getLogymSyncKey(syncPayload);
       if (lastLogymSyncRef.current === syncStr) return;
 
       const attemptSave = () => {
+        if (lastLogymSyncRef.current === syncStr) return;
         lastLogymSyncRef.current = syncStr;
         const safePayload = cleanFirestoreData(syncPayload);
         setDoc(doc(db, 'logym_users', user.uid), safePayload, { merge: true })
@@ -2804,7 +2912,7 @@ export default function App() {
           .catch(err => console.warn('[LogymSync] Gagal auto-sync ke Lomeal:', err));
       };
 
-      const timer = setTimeout(attemptSave, 80);
+      const timer = setTimeout(attemptSave, 800);
       pendingLogymSyncRef.current = { timer, attemptSave };
 
       return () => {
@@ -2814,7 +2922,7 @@ export default function App() {
     } catch (e) {
       console.warn('[LogymSync] Error build payload:', e);
     }
-  }, [history, user?.uid, isDataLoaded, userProfile, lomealToday]);
+  }, [history, user?.uid, isDataLoaded, hasSyncedHistory, userProfile, lomealToday]);
 
   useEffect(() => {
     const flush = () => {
@@ -2980,10 +3088,19 @@ export default function App() {
   const cloudSessionRef = () => (user?.uid ? doc(db, 'logym_users', user.uid, 'active_sessions', deviceId.current) : null);
   const lastCloudSessionPush = useRef(0);
   const pendingCloudSessionRef = useRef(null);
+  const lastUploadedSessionFpRef = useRef('');
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
   useEffect(() => {
-    if (!user?.uid || !isDataLoaded) return;
+    if (!user?.uid || !isDataLoaded || !isHistoryLoaded) return;
     if (Object.keys(exerciseLogs).length === 0 && Object.keys(skippedExercises).length === 0 && extraExercises.length === 0) return;
+
+    const currentContent = { exerciseLogs, skippedExercises, extraExercises };
+    const fp = sessionContentFingerprint(currentContent);
+    if (fp === lastUploadedSessionFpRef.current) return;
+    if (isSessionAlreadyCompleted(currentContent, historyMirror.current?.[selectedDate])) return;
+
     const payload = { date: selectedDate, savedAt: Date.now(), exerciseLogs, skippedExercises, extraExercises };
 
     const writeLocalActiveSession = () => {
@@ -3004,6 +3121,7 @@ export default function App() {
       const ref = cloudSessionRef();
       const p = pendingCloudSessionRef.current?.payload;
       if (!ref || !p) return;
+      lastUploadedSessionFpRef.current = fp;
       lastCloudSessionPush.current = Date.now();
       return setDoc(ref, {
         deviceId: deviceId.current,
@@ -3025,9 +3143,15 @@ export default function App() {
       clearTimeout(localTimer);
       clearTimeout(timer);
     };
-  }, [exerciseLogs, skippedExercises, extraExercises, selectedDate, user?.uid, isDataLoaded]);
+  }, [exerciseLogs, skippedExercises, extraExercises, selectedDate, user?.uid, isDataLoaded, isHistoryLoaded]);
 
-  const clearCloudSession = () => {
+  const clearCloudSession = ({ clearLocal = true } = {}) => {
+    if (pendingCloudSessionRef.current?.timer) clearTimeout(pendingCloudSessionRef.current.timer);
+    pendingCloudSessionRef.current = null;
+    lastUploadedSessionFpRef.current = '';
+    if (clearLocal && user?.uid) {
+      try { localStorage.removeItem(`lyfit_active_session_${user.uid}`); } catch { /* diabaikan */ }
+    }
     const ref = cloudSessionRef();
     if (ref) deleteDoc(ref).catch(() => {});
   };
@@ -3071,7 +3195,10 @@ export default function App() {
   }, [isDataLoaded, TIMER_KEY]);
 
   const activeSessionRestored = useRef(false);
-  useEffect(() => { activeSessionRestored.current = false; }, [user?.uid]);
+  useEffect(() => {
+    activeSessionRestored.current = false;
+    lastUploadedSessionFpRef.current = '';
+  }, [user?.uid]);
   // Seberapa "berisi" sebuah sesi: jumlah set yang benar-benar tercatat. Dipakai untuk memilih
   // sesi mana yang menang saat beberapa perangkat sama-sama punya sesi hari ini.
   const bobotSesi = (payload) => {
@@ -3086,7 +3213,7 @@ export default function App() {
     if (!user?.uid) return;
     let docs = [];
     try {
-      docs = (await getDocs(collection(db, 'logym_users', user.uid, 'active_sessions'))).docs;
+      docs = (await getDocs(query(collection(db, 'logym_users', user.uid, 'active_sessions'), limit(20)))).docs;
     } catch (e) {
       console.warn('[Sesi] gagal membaca sesi perangkat lain:', e?.message || e);
       return;
@@ -3106,14 +3233,22 @@ export default function App() {
       .sort((a, b) => (b._bobot - a._bobot) || ((b.savedAt || 0) - (a.savedAt || 0)))[0];
     if (!kandidat) return;
 
-    // Sesi lokal hanya kalah kalau kandidatnya BENAR-BENAR lebih berisi; kalau sama berisinya,
-    // barulah yang lebih baru menang.
-    const bobotLokal = bobotSesi(localPayload);
-    if (kandidat._bobot < bobotLokal) return;
-    if (kandidat._bobot === bobotLokal && localSavedAt && kandidat.savedAt <= localSavedAt) return;
+    const dayHistory = historyMirror.current?.[kandidat.date];
+    if (!shouldRestoreRemoteSession(kandidat, localPayload, localSavedAt, dayHistory, bobotSesi)) return;
 
     const parsed = kandidat._p;
-    if (Object.keys(parsed.exerciseLogs || {}).length === 0) return;
+    const restoredContent = {
+      exerciseLogs: parsed.exerciseLogs || {},
+      skippedExercises: parsed.skippedExercises || {},
+      extraExercises: parsed.extraExercises || [],
+    };
+    lastUploadedSessionFpRef.current = sessionContentFingerprint(restoredContent);
+    try {
+      localStorage.setItem(
+        `lyfit_active_session_${user.uid}`,
+        JSON.stringify({ date: kandidat.date, savedAt: kandidat.savedAt, ...restoredContent })
+      );
+    } catch { /* diabaikan */ }
 
     setHistory(prev => {
       const day = prev[kandidat.date] || { workouts: [] };
@@ -3121,14 +3256,15 @@ export default function App() {
         ...prev,
         [kandidat.date]: {
           ...day,
-          _activeSession: {
-            exerciseLogs: parsed.exerciseLogs || {},
-            skippedExercises: parsed.skippedExercises || {},
-            extraExercises: parsed.extraExercises || [],
-          },
+          _activeSession: restoredContent,
         },
       };
     });
+    if (selectedDateRef.current === kandidat.date) {
+      setExerciseLogs(restoredContent.exerciseLogs);
+      setSkippedExercises(restoredContent.skippedExercises);
+      setExtraExercises(restoredContent.extraExercises);
+    }
     const jam = new Date(kandidat.savedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     setShowRestoreToast(`Sesi latihan dari perangkat lain (terakhir tersimpan ${jam}) dilanjutkan.`);
     setTimeout(() => setShowRestoreToast(''), 5000);
@@ -3146,7 +3282,19 @@ export default function App() {
         restoreRemoteSession(0);
         return;
       }
+      if (isSessionAlreadyCompleted(saved, historyMirror.current?.[saved.date])) {
+        localStorage.removeItem(`lyfit_active_session_${user.uid}`);
+        activeSessionRestored.current = true;
+        restoreRemoteSession(0);
+        return;
+      }
       activeSessionRestored.current = true;
+      const savedContent = {
+        exerciseLogs: saved.exerciseLogs || {},
+        skippedExercises: saved.skippedExercises || {},
+        extraExercises: saved.extraExercises || []
+      };
+      lastUploadedSessionFpRef.current = sessionContentFingerprint(savedContent);
       // Isi sesi lokal ikut dikirim: penentunya sekarang seberapa berisi, bukan cuma yang terbaru.
       restoreRemoteSession(saved.savedAt || 0, saved);
       setHistory(prev => {
@@ -3155,11 +3303,7 @@ export default function App() {
           ...prev,
           [saved.date]: {
             ...day,
-            _activeSession: {
-              exerciseLogs: saved.exerciseLogs || {},
-              skippedExercises: saved.skippedExercises || {},
-              extraExercises: saved.extraExercises || []
-            }
+            _activeSession: savedContent
           }
         };
       });
@@ -3170,7 +3314,7 @@ export default function App() {
   }, [isDataLoaded, isHistoryLoaded, user?.uid]);
 
   useEffect(() => {
-    if (!isHistoryLoaded || Object.keys(history).length === 0) return;
+    if (!hasSyncedHistory || Object.keys(history).length === 0) return;
     const LOG_FIELDS = ['heartRateLog', 'oxygenSaturationLog', 'bloodPressureLog'];
     const timer = setTimeout(() => {
       setHistory(prev => {
@@ -3178,16 +3322,42 @@ export default function App() {
         let healed = 0;
         let pointsDropped = 0;
         Object.keys(prev).forEach(ymd => {
-          const bio = prev[ymd]?.bioData;
-          if (!bio) return;
-          const patch = {};
-          LOG_FIELDS.forEach(f => {
-            const capped = capIntradayLog(bio[f]);
-            if (capped !== bio[f]) { patch[f] = capped; pointsDropped += bio[f].length - capped.length; }
-          });
-          if (Object.keys(patch).length === 0) return;
-          next[ymd] = { ...prev[ymd], bioData: { ...bio, ...patch } };
-          healed++;
+          const dayObj = prev[ymd];
+          if (!dayObj || typeof dayObj !== 'object') return;
+          let updatedDay = dayObj;
+          let dayChanged = false;
+
+          const bio = dayObj.bioData;
+          if (bio) {
+            const patch = {};
+            LOG_FIELDS.forEach(f => {
+              const capped = capIntradayLog(bio[f]);
+              if (capped !== bio[f]) { patch[f] = capped; pointsDropped += bio[f].length - capped.length; }
+            });
+            if (Object.keys(patch).length > 0) {
+              updatedDay = { ...updatedDay, bioData: { ...bio, ...patch } };
+              dayChanged = true;
+            }
+          }
+
+          if (Array.isArray(updatedDay.workouts) && updatedDay.workouts.some(w => w?.isExternal || w?.programId?.endsWith('-external'))) {
+            const prunedWorkouts = pruneConflictingExternalWorkouts(updatedDay.workouts, ymd);
+            if (prunedWorkouts !== updatedDay.workouts) {
+              const nextBio = updatedDay.bioData || {};
+              const burn = dailyBurnCalories(nextBio, prunedWorkouts, userProfile?.weight, updatedDay.exerciseLogs, userProfile);
+              updatedDay = {
+                ...updatedDay,
+                workouts: prunedWorkouts,
+                bioData: { ...nextBio, activityCalories: burn.total, activityCaloriesFloor: burn.floor },
+              };
+              dayChanged = true;
+            }
+          }
+
+          if (dayChanged) {
+            next[ymd] = updatedDay;
+            healed++;
+          }
         });
         if (healed === 0) return prev; 
         console.log(`[Heal] ${healed} hari diringkas, ${pointsDropped} titik log dibuang.`);
@@ -3195,7 +3365,7 @@ export default function App() {
       });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [isHistoryLoaded, history]);
+  }, [hasSyncedHistory, history]);
 
   const historyBackfillDone = useRef(false);
   useEffect(() => { historyBackfillDone.current = false; }, [user?.uid]);
@@ -3496,6 +3666,35 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      const activeModals = Array.from(document.querySelectorAll('.fixed.inset-0:not(.pointer-events-none)')).filter(el => window.getComputedStyle(el).display !== 'none');
+      if (activeModals.length === 0) return;
+      const topModal = activeModals[activeModals.length - 1];
+      if (topModal.hasAttribute('data-no-escape')) return;
+      const designatedCloseBtn = topModal.querySelector('[data-close-modal="true"]') || (topModal.getAttribute('data-close-modal') === 'true' ? topModal : null);
+      if (designatedCloseBtn) {
+        e.preventDefault();
+        designatedCloseBtn.click();
+        return;
+      }
+      const closeBtn = Array.from(topModal.querySelectorAll('button')).find(b => ['batal', 'tutup', 'cancel', 'close'].includes((b.textContent || '').trim().toLowerCase()));
+      if (closeBtn) {
+        e.preventDefault();
+        closeBtn.click();
+      } else {
+        const xIcon = topModal.querySelector('svg.lucide-x');
+        if (xIcon && xIcon.closest('button')) {
+          e.preventDefault();
+          xIcon.closest('button').click();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   // Menggunakan ref tanpa re-render (sinkronisasi _activeSession ke history sudah ditangani
   // secara debounced di pendingActiveHistorySyncRef di atas — menghilangkan render ganda &
   // mutasi history sinkron di setiap swipe/tap).
@@ -3596,38 +3795,15 @@ export default function App() {
     } catch (error) {
       console.error("Gagal menghapus akun:", error);
       if (error.code === 'auth/requires-recent-login') {
-        alert("Demi keamanan, sistem mewajibkan Anda untuk logout dan login ulang sebelum menghapus akun ini.");
+        showOtaAlert("Demi keamanan, sistem mewajibkan Anda untuk logout dan login ulang sebelum menghapus akun ini.");
       } else {
-        alert("Terjadi kesalahan saat menghapus akun: " + error.message);
+        showOtaAlert("Terjadi kesalahan saat menghapus akun: " + (error?.message || error));
       }
     }
   };
 
-  const dict = {
-    ID: { 
-      workout: 'Latihan', calendar: 'Kalender', progress: 'Progres', cancel: 'Batal',
-      settings: 'Pengaturan', theme: 'Tema', lang: 'Bahasa', sound: 'Suara Efek', timer: 'Istirahat (detik)',
-      manageLib: 'Kelola Database Latihan', help: 'Tutorial',
-      workoutDate: 'Tanggal Latihan:', warmup: 'Pemanasan', cooldown: 'Pendinginan',
-      emptyProg: 'Belum ada latihan. Masuk mode edit.', addExtra: 'Tambah Latihan Ekstra',
-      done: 'Selesai', set: 'Set', addSet: 'Tambah Set', updateWorkout: 'Perbarui Latihan', finishWorkout: 'Selesai Sesi',
-      editMode: 'Mode Edit Master', dragHint: 'Tahan ikon garis untuk menggeser', save: 'Simpan', addEx: 'Tambah Latihan', newProg: 'Buat Program Baru',
-      progTitle: 'Grafik Progres', week: 'Minggu', month: 'Bulan', year: 'Tahun', progDesc: 'Pantau pertumbuhan volume otot & beban.', progExercise: 'Per Latihan', progMuscle: 'Per Otot',
-      customEx: 'Buat Latihan Kustom', searchLib: 'Cari di Library...', ytLink: 'Link Video YouTube'
-    },
-    EN: { 
-      workout: 'Workout', calendar: 'Calendar', progress: 'Progress', cancel: 'Cancel',
-      settings: 'Settings', theme: 'Theme', lang: 'Language', sound: 'Sound Effects', timer: 'Rest (seconds)',
-      manageLib: 'Manage Exercise Database', help: 'Tutorial',
-      workoutDate: 'Workout Date:', warmup: 'Warm-up', cooldown: 'Cool-down',
-      emptyProg: 'No exercises yet. Enter edit mode.', addExtra: 'Add Extra Exercise',
-      done: 'Done', set: 'Set', addSet: 'Add Set', updateWorkout: 'Update Workout', finishWorkout: 'Finish Session',
-      editMode: 'Master Edit Mode', dragHint: 'Hold the line icon to drag', save: 'Save', addEx: 'Add Exercise', newProg: 'Create New Program',
-      progTitle: 'Progress Chart', week: 'Week', month: 'Month', year: 'Year', progDesc: 'Monitor muscle volume & weight growth.', progExercise: 'By Exercise', progMuscle: 'By Muscle',
-      customEx: 'Create Custom Exercise', searchLib: 'Search Library...', ytLink: 'YouTube Video URL'
-    }
-  };
-  const lang = useMemo(() => ({ ...(dict[language] || dict['ID']), id: language }), [language]);
+  const lang = useI18n(language);
+  useDomPhraseTranslator(language, lang.phrases, lang.templates);
 
   const t = useMemo(() => ({
     bgApp: theme === 'dark' ? 'app-bg-dark' : 'app-bg-light',
@@ -3718,13 +3894,16 @@ export default function App() {
     if (loadedDate === selectedDate) return;
 
     const dayData = getDayHistory(selectedDate);
+    let nextLogs = {};
+    let nextSkipped = {};
+    let nextExtra = [];
     if (dayData) {
       if (dayData.programId && programs.find(p => p.id === dayData.programId)) setActiveProgramId(dayData.programId);
       
       if (dayData._activeSession) {
-        setExerciseLogs(dayData._activeSession.exerciseLogs || {});
-        setSkippedExercises(dayData._activeSession.skippedExercises || {});
-        setExtraExercises(dayData._activeSession.extraExercises || []);
+        nextLogs = dayData._activeSession.exerciseLogs || {};
+        nextSkipped = dayData._activeSession.skippedExercises || {};
+        nextExtra = dayData._activeSession.extraExercises || [];
       } else if (dayData.workouts && dayData.workouts.length > 0) {
         let mergedLogs = {};
         let mergedSkipped = {};
@@ -3732,17 +3911,23 @@ export default function App() {
            if (w.log) mergedLogs = { ...mergedLogs, ...w.log };
            if (w.skipped) mergedSkipped = { ...mergedSkipped, ...w.skipped };
         });
-        setExerciseLogs(mergedLogs);
-        setSkippedExercises(mergedSkipped);
-        setExtraExercises([]);
+        nextLogs = mergedLogs;
+        nextSkipped = mergedSkipped;
+        nextExtra = [];
       } else if (dayData.status === 'completed' && dayData.log) {
-        setExerciseLogs(dayData.log.exerciseLogs || {}); 
-        setSkippedExercises(dayData.log.skippedExercises || {}); 
-        setExtraExercises(dayData.log.extraExercises || []);
-      } else { 
-        setExerciseLogs({}); setSkippedExercises({}); setExtraExercises([]); 
+        nextLogs = dayData.log.exerciseLogs || {};
+        nextSkipped = dayData.log.skippedExercises || {};
+        nextExtra = dayData.log.extraExercises || [];
       }
-    } else { setExerciseLogs({}); setSkippedExercises({}); setExtraExercises([]); }
+    }
+    lastUploadedSessionFpRef.current = sessionContentFingerprint({
+      exerciseLogs: nextLogs,
+      skippedExercises: nextSkipped,
+      extraExercises: nextExtra,
+    });
+    setExerciseLogs(nextLogs);
+    setSkippedExercises(nextSkipped);
+    setExtraExercises(nextExtra);
     
     setLoadedDate(selectedDate);
   }, [selectedDate, activeProgramId, history, programs, isDataLoaded, isHistoryLoaded, loadedDate]);
@@ -4253,6 +4438,36 @@ export default function App() {
     setLastActionTime(Date.now()); 
   };
 
+  useEffect(() => {
+    if (!isDataLoaded || !hasSyncedHistory || !Array.isArray(extraExercises) || extraExercises.length === 0) return;
+    const dayWorkouts = historyMirror.current?.[selectedDate]?.workouts || [];
+    const toPromote = filterDisplayExtraExercises(extraExercises, dayWorkouts);
+    setExtraExercises([]);
+    setHistory(prev => {
+      const day = prev[selectedDate] || { workouts: [] };
+      let nextWorkouts = Array.isArray(day.workouts) ? day.workouts : [];
+      let changed = false;
+      toPromote.forEach((ex, i) => {
+        const res = upsertPlannedAdhocExercise(nextWorkouts, ex, Date.now() + i);
+        if (res.added) {
+          nextWorkouts = res.workouts;
+          changed = true;
+        }
+      });
+      const prevActive = day._activeSession;
+      const hasLegacyExtra = prevActive && Array.isArray(prevActive.extraExercises) && prevActive.extraExercises.length > 0;
+      if (!changed && !hasLegacyExtra) return prev;
+      return {
+        ...prev,
+        [selectedDate]: {
+          ...day,
+          ...(changed ? { workouts: nextWorkouts } : {}),
+          ...(hasLegacyExtra ? { _activeSession: { ...prevActive, extraExercises: [] } } : {}),
+        },
+      };
+    });
+  }, [isDataLoaded, hasSyncedHistory, extraExercises, selectedDate]);
+
   const handleRemoveExtraEx = (exId) => {
     playSoundEffect('click', soundEnabled);
     setConfirmModal({ 
@@ -4261,6 +4476,13 @@ export default function App() {
         message: 'Yakin hapus dari sesi ini?', 
         onConfirm: () => {
             setExtraExercises(prev => prev.filter(ex => ex.id !== exId));
+            setHistory(prev => {
+              const day = prev[selectedDate];
+              if (!day || !Array.isArray(day.workouts)) return prev;
+              const nextWorkouts = removePlannedAdhocExercise(day.workouts, exId);
+              if (nextWorkouts === day.workouts) return prev;
+              return { ...prev, [selectedDate]: { ...day, workouts: nextWorkouts } };
+            });
             setLastActionTime(Date.now()); 
         } 
     });
@@ -4340,10 +4562,14 @@ export default function App() {
             // dibiarkan seperti sekarang. extras cuma ikut dipulihkan kalau yang dibatalkan
             // memang sesi Ekstra.
             const batalEkstra = progId === 'extra';
+            const cancelMatchedWorkout = history[targetDateStr]?.workouts?.find(
+              w => w.id === focusWorkoutId || w.programId === progId
+            );
             const targetProgExs = progId === 'extra'
               ? (extraExercises || [])
               : (programs.find(p => p.id === progId || p.id === focusWorkoutId)?.exercises
-                 || (history[targetDateStr]?.workouts?.find(w => w.id === focusWorkoutId || w.programId === progId)?.overriddenExercises)
+                 || cancelMatchedWorkout?.overriddenExercises
+                 || cancelMatchedWorkout?.exercises
                  || sessionExercises
                  || []);
             const opsiBelah = { progId, workoutId: focusWorkoutId, extraExercises, sessionExercises: targetProgExs };
@@ -4391,7 +4617,7 @@ export default function App() {
     if (!user?.uid) return;
     setIsRestoring(true);
     try {
-      const snap = await getDocs(collection(db, 'logym_users', user.uid, 'history_backups'));
+      const snap = await getDocs(query(collection(db, 'logym_users', user.uid, 'history_backups'), limit(30)));
       const list = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
@@ -4427,6 +4653,112 @@ export default function App() {
     showOtaAlert(bagian.length > 0
       ? `${bagian.join(' dan ')} dipulihkan dari backup ${backup.id}. Tidak ada data lama yang ditimpa atau dihapus.`
       : `Tidak ada yang perlu dipulihkan — semua ${tanggalBackup.length} tanggal dan sesi di backup ini sudah ada di perangkat.`);
+  };
+
+  const handleShareBackupJson = async () => {
+    try {
+      const payload = cleanFirestoreData({
+        app: 'logym',
+        version: currentVer,
+        exportedAt: new Date().toISOString(),
+        history: historyMirror.current || history || {},
+        programs: programs || [],
+        exerciseLibrary: exerciseLibrary || [],
+        settings: { units, weekStartDay, defaultRestTime, biometricStandard },
+      });
+      const jsonString = JSON.stringify(payload, null, 2);
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: `Logym Backup ${getLocalYMD(new Date())}`,
+            text: jsonString,
+          });
+          showOtaAlert('Cadangan JSON siap dibagikan.');
+          return;
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') return;
+        }
+      }
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(jsonString);
+        showOtaAlert('Cadangan JSON disalin ke papan klip.');
+      } else {
+        showOtaAlert('Perangkat tidak mendukung fitur bagikan atau papan klip.');
+      }
+    } catch (e) {
+      showOtaAlert('Gagal menyiapkan cadangan JSON: ' + (e?.message || e));
+    }
+  };
+
+  const handleImportBackupJson = async (e) => {
+    const file = e?.target?.files?.[0];
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        showOtaAlert('Format cadangan JSON tidak valid.');
+        return;
+      }
+      const rawHistory = (parsed.history && typeof parsed.history === 'object' && !Array.isArray(parsed.history))
+        ? parsed.history
+        : (!parsed.programs && !parsed.exerciseLibrary && !parsed.app ? parsed : null);
+
+      const historyDates = rawHistory ? Object.keys(rawHistory).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [];
+      const incomingPrograms = Array.isArray(parsed.programs) ? parsed.programs : [];
+      const incomingLib = Array.isArray(parsed.exerciseLibrary) ? parsed.exerciseLibrary : [];
+
+      if (historyDates.length === 0 && incomingPrograms.length === 0 && incomingLib.length === 0) {
+        showOtaAlert('File JSON kosong atau tidak berisi data Logym yang valid.');
+        return;
+      }
+
+      let tanggalBaru = 0;
+      let sesiDitambal = 0;
+      if (historyDates.length > 0) {
+        const cleanHist = {};
+        historyDates.forEach(d => { cleanHist[d] = rawHistory[d]; });
+        const merged = mergeBackupIntoHistory(historyMirror.current, cleanHist);
+        tanggalBaru = merged.tanggalBaru;
+        sesiDitambal = merged.sesiDitambal;
+        if (tanggalBaru > 0 || sesiDitambal > 0) {
+          setHistory(merged.next);
+        }
+      }
+
+      let progAdded = 0;
+      if (incomingPrograms.length > 0) {
+        setPrograms(prev => {
+          const existingIds = new Set(prev.map(p => String(p.id)));
+          const extras = incomingPrograms.filter(p => p && p.id && !existingIds.has(String(p.id)));
+          progAdded = extras.length;
+          return extras.length > 0 ? [...prev, ...extras] : prev;
+        });
+      }
+
+      let exAdded = 0;
+      if (incomingLib.length > 0) {
+        setExerciseLibrary(prev => {
+          const existingIds = new Set(prev.map(item => String(item.id)));
+          const extras = incomingLib.filter(item => item && item.id && !existingIds.has(String(item.id)));
+          exAdded = extras.length;
+          return extras.length > 0 ? [...prev, ...extras] : prev;
+        });
+      }
+
+      const parts = [];
+      if (tanggalBaru > 0) parts.push(`${tanggalBaru} tanggal`);
+      if (sesiDitambal > 0) parts.push(`${sesiDitambal} sesi`);
+      if (progAdded > 0) parts.push(`${progAdded} program`);
+      if (exAdded > 0) parts.push(`${exAdded} latihan`);
+      showOtaAlert(parts.length > 0
+        ? `Berhasil memulihkan ${parts.join(', ')}. Data lama tetap aman.`
+        : 'Semua data dari file JSON sudah ada di perangkat.');
+    } catch {
+      showOtaAlert('File cadangan JSON rusak atau tidak bisa dibaca.');
+    } finally {
+      if (e?.target) e.target.value = '';
+    }
   };
 
   // Hitung ulang beban aktual seluruh riwayat setelah beban dasar alat diisi di Kelola Gym.
@@ -4558,10 +4890,14 @@ export default function App() {
     // HANYA log milik sesi ini yang disimpan & dibuang dari state. Versi lama mengosongkan
     // exerciseLogs/skippedExercises/extraExercises tanpa syarat dan menulis SELURUH log hari itu
     // ke sesi yang kebetulan disimpan duluan.
+    const matchedHistoryWorkout = history[targetDateStr]?.workouts?.find(
+      w => w.id === fokusSesi || w.id === progId || w.programId === progId || w.programId === baseProgId
+    );
     const targetSessionExercises = progId === 'extra'
       ? (extraExercises || [])
       : (programs.find(p => p.id === progId || p.id === baseProgId || p.id === fokusSesi || p.id === baseFokusId)?.exercises
-         || (history[targetDateStr]?.workouts?.find(w => w.id === fokusSesi || w.id === progId || w.programId === progId || w.programId === baseProgId)?.overriddenExercises)
+         || matchedHistoryWorkout?.overriddenExercises
+         || matchedHistoryWorkout?.exercises
          || sessionExercises
          || []);
 
@@ -4625,11 +4961,11 @@ export default function App() {
         const adhocUncompletedIdx = workouts.findIndex(w => w.programId === 'adhoc' && w.status !== 'completed');
         const targetAdhocIdx = (fokusSesi && fokusSesi !== 'extra') ? workouts.findIndex(w => w.id === fokusSesi) : -1;
         
-        // Cari adhoc workout hari ini yang sudah ada dengan daftar exercise yang identik
-        const cleanExIds = (cleanExtra || []).map(e => String(e.originalId || e.id)).sort().join('|');
+        // Cari adhoc workout hari ini yang sudah ada dengan daftar instance ID exercise yang identik
+        const cleanExIds = (cleanExtra || []).map(e => String(e.id)).sort().join('|');
         const matchingAdhocIdx = cleanExIds ? workouts.findIndex(w => {
           if (w.programId !== 'adhoc') return false;
-          const wExIds = (w.exercises || []).map(e => String(e.originalId || e.id)).sort().join('|');
+          const wExIds = (w.exercises || []).map(e => String(e.id)).sort().join('|');
           return wExIds === cleanExIds;
         }) : -1;
 
@@ -4750,7 +5086,9 @@ export default function App() {
               timestamp: (w.status === 'completed' && w.timestamp) ? w.timestamp : endStamp,
               startedAt: startedAtFor(finalSecs),
               duration: formatDur(finalSecs),
-              ...(frozenExercises ? { overriddenExercises: frozenExercises } : {})
+              ...(realProgramId === 'adhoc'
+                ? (frozenExercises ? { exercises: frozenExercises } : {})
+                : (frozenExercises ? { overriddenExercises: frozenExercises } : {}))
             };
           }
           return w;
@@ -4798,7 +5136,9 @@ export default function App() {
                 timestamp: endStamp,
                 startedAt: startedAtFor(finalSecs),
                 duration: formatDur(finalSecs),
-                ...(frozenExercises ? { overriddenExercises: frozenExercises } : {})
+                ...(realProgramId === 'adhoc'
+                ? (frozenExercises ? { exercises: frozenExercises } : {})
+                : (frozenExercises ? { overriddenExercises: frozenExercises } : {}))
               };
             } else {
               let pName = 'Sesi Latihan';
@@ -4826,6 +5166,8 @@ export default function App() {
         }
       }
       
+      workouts = pruneConflictingExternalWorkouts(workouts, targetDateStr);
+
       h[targetDateStr] = {
         ...dayData,
         workouts,
@@ -5012,21 +5354,29 @@ export default function App() {
           };
         }));
       } else if (activeAddModalTarget.type === 'adhoc') { 
-        setExtraExercises(prev => {
-          const cleanTargetName = (cleanEx.name || '').toLowerCase().trim();
-          const targetId = String(cleanEx.id || '');
-          const targetOrigId = String(cleanEx.originalId || '');
-          const isDuplicate = prev.some(existing => {
-            const cleanExistingName = (existing.name || '').toLowerCase().trim();
-            const existingId = String(existing.id || '');
-            const existingOrigId = String(existing.originalId || '');
-            const isSameName = cleanTargetName && cleanExistingName === cleanTargetName;
-            const isSameId = (targetId && existingId === targetId) || (targetOrigId && existingOrigId === targetOrigId);
-            return isSameName || isSameId;
+        const origId = cleanEx.originalId || cleanEx.id;
+        const uniqueId = `${cleanEx.id ?? 'ex'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const newExtraEx = {
+          ...compactExerciseSnapshot(cleanEx),
+          originalId: origId,
+          id: uniqueId,
+          sets: defaultSets,
+          reps: defaultReps,
+          duration: defaultDuration,
+        };
+        const currentDayWorkouts = historyMirror.current?.[selectedDate]?.workouts || [];
+        const preCheck = upsertPlannedAdhocExercise(currentDayWorkouts, newExtraEx);
+        if (preCheck.duplicate) {
+          setShowRestoreToast('Latihan ini sudah ada di Sesi Ekstra.');
+          setTimeout(() => setShowRestoreToast(''), 3000);
+        } else {
+          setHistory(prev => {
+            const day = prev[selectedDate] || { workouts: [] };
+            const res = upsertPlannedAdhocExercise(day.workouts, newExtraEx);
+            if (!res.added) return prev;
+            return { ...prev, [selectedDate]: { ...day, workouts: res.workouts } };
           });
-          if (isDuplicate) return prev;
-          return [...prev, { ...compactExerciseSnapshot(cleanEx), id: `${cleanEx.id}-${Date.now()}`, sets: defaultSets, reps: defaultReps, duration: defaultDuration }];
-        }); 
+        }
         setLastActionTime(Date.now()); 
       } else if (activeAddModalTarget.type === 'replace') {
         const exToReplaceId = activeAddModalTarget.id;
@@ -5261,6 +5611,7 @@ export default function App() {
              healthAvailable={healthAvailable} onHcBackfill={handleHcBackfill}
              setHistory={setHistory}
              backupList={backupList} isRestoring={isRestoring} onLoadBackups={loadBackupList} onRestoreBackup={restoreFromBackup}
+             onShareBackupJson={handleShareBackupJson} onImportBackupJson={handleImportBackupJson}
           />
         </React.Suspense>
       )}
@@ -5450,6 +5801,8 @@ export default function App() {
           isWorkoutActive={isImmersiveMode}
           onPositionChange={setAvatarPos}
           readiness={readiness}
+          theme={theme}
+          t={t}
         />
       )}
 
@@ -5459,6 +5812,9 @@ export default function App() {
           <GymAIChat
             isOpen={showAiChat}
             onClose={() => setShowAiChat(false)}
+            t={t}
+            theme={theme}
+            lang={lang}
             userApiKeys={userApiKeys}
             keyStatuses={keyStatuses}
             setKeyStatuses={setKeyStatuses}

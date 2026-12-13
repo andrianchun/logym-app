@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, CheckCircle, ShieldAlert, FileText, User, Bug, ListX, Ban } from 'lucide-react';
 import { db } from '../firebase';
-import { collection, query, orderBy, getDocs, doc, deleteDoc, addDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, getDocs, doc, deleteDoc, addDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { getBannedUsers, unbanUserGlobal, banUserGlobal } from '../utils/moderationApi';
 import { getCurrentWeekId } from '../utils/communityApi';
 import { cleanFirestoreData } from '../utils/historySync';
+import useDialog from '../hooks/useDialog';
 
 export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, onNavigateToUser }) {
   const [activeTab, setActiveTab] = useState('reports');
   const [reports, setReports] = useState([]);
   const [bannedUsers, setBannedUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { dialog, showAlert, showConfirm } = useDialog(isDark);
 
   useEffect(() => {
     const orig = document.body.style.overflow;
@@ -28,7 +30,7 @@ export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, 
   const fetchReports = async () => {
     setIsLoading(true);
     try {
-      const q = query(collection(db, 'logym_community_reports'), orderBy('timestamp', 'desc'));
+      const q = query(collection(db, 'logym_community_reports'), orderBy('timestamp', 'desc'), limit(100));
       const snap = await getDocs(q);
       setReports(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     } catch (err) {
@@ -45,17 +47,19 @@ export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, 
   };
 
   const handleDismissReport = async (reportId) => {
-    if (!window.confirm("Abaikan laporan ini?")) return;
+    const ok = await showConfirm("Abaikan laporan ini?", { title: 'Abaikan Laporan', confirmText: 'Abaikan', cancelText: 'Batal' });
+    if (!ok) return;
     try {
       await deleteDoc(doc(db, 'logym_community_reports', reportId));
       setReports(prev => prev.filter(r => r.id !== reportId));
     } catch (e) {
-      alert("Gagal menghapus laporan.");
+      await showAlert("Gagal menghapus laporan.", { type: 'error' });
     }
   };
 
   const handleDeletePost = async (reportId, postId) => {
-    if (!window.confirm("Hapus postingan ini secara permanen dari server?")) return;
+    const ok = await showConfirm("Hapus postingan ini secara permanen dari server?", { title: 'Hapus Postingan', confirmText: 'Hapus', cancelText: 'Batal', danger: true });
+    if (!ok) return;
     try {
       await deleteDoc(doc(db, 'logym_community_posts', postId));
       
@@ -65,39 +69,41 @@ export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, 
       }
       
       setReports(prev => prev.map(r => r.targetId === postId ? { ...r, isDeleted: true } : r));
-      alert("Postingan dihapus!");
+      await showAlert("Postingan dihapus!", { type: 'success' });
     } catch (e) {
-      alert("Gagal mengeksekusi.");
+      await showAlert("Gagal mengeksekusi.", { type: 'error' });
     }
   };
 
   const handleUnban = async (userId) => {
-    if (!window.confirm("Buka Banned untuk akun ini? Mereka akan bisa login kembali.")) return;
+    const ok = await showConfirm("Buka pembekuan untuk akun ini? Mereka akan bisa masuk kembali.", { title: 'Buka Akun', confirmText: 'Buka', cancelText: 'Batal' });
+    if (!ok) return;
     try {
       const success = await unbanUserGlobal(userId);
       if (success) {
         setBannedUsers(prev => prev.map(u => u.id === userId ? { ...u, isBanned: false } : u));
-        alert("Banned berhasil dibuka.");
+        await showAlert("Pembekuan akun berhasil dibuka.", { type: 'success' });
       } else {
-        alert("Gagal membuka banned.");
+        await showAlert("Gagal membuka pembekuan akun.", { type: 'error' });
       }
     } catch (e) {
-      alert("Terjadi kesalahan.");
+      await showAlert("Terjadi kesalahan.", { type: 'error' });
     }
   };
 
   const handleReban = async (userId) => {
-    if (!window.confirm("Banned kembali akun ini?")) return;
+    const ok = await showConfirm("Bekukan kembali akun ini?", { title: 'Bekukan Akun', confirmText: 'Bekukan', cancelText: 'Batal', danger: true });
+    if (!ok) return;
     try {
       const success = await banUserGlobal(userId);
       if (success) {
         setBannedUsers(prev => prev.map(u => u.id === userId ? { ...u, isBanned: true } : u));
-        alert("Akun berhasil di-banned kembali.");
+        await showAlert("Akun berhasil dibekukan kembali.", { type: 'success' });
       } else {
-        alert("Gagal melakukan Banned.");
+        await showAlert("Gagal membekukan akun.", { type: 'error' });
       }
     } catch (e) {
-      alert("Terjadi kesalahan.");
+      await showAlert("Terjadi kesalahan.", { type: 'error' });
     }
   };
 
@@ -125,15 +131,15 @@ export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, 
       });
 
       await setDoc(lbRef, cleanFirestoreData({ scores }), { merge: true });
-      alert("Berhasil mengisi 10 dummy akun di Leaderboard!");
+      await showAlert("Berhasil mengisi 10 akun contoh di Papan Peringkat!", { type: 'success' });
     } catch(e) {
       console.error(e);
-      alert("Gagal mengisi data dummy.");
+      await showAlert("Gagal mengisi data contoh.", { type: 'error' });
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[1100] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center animate-in fade-in duration-200 overscroll-contain touch-none" onClick={onClose}>
+    <div className="fixed inset-0 z-[1100] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center animate-in fade-in duration-200 overscroll-contain touch-pan-y" onClick={onClose}>
       <div className={`w-full sm:max-w-md h-[85vh] ${isDark ? 'bg-slate-900' : 'bg-white'} rounded-t-3xl sm:rounded-3xl flex flex-col shadow-2xl overscroll-contain`} onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className={`px-4 pt-4 pb-3 flex items-center justify-between border-b ${isDark ? 'border-white/10' : 'border-black/8'}`}>
@@ -265,6 +271,7 @@ export default function ModerationPanel({ isDark, t, onClose, onNavigateToPost, 
           )}
         </div>
       </div>
+      {dialog}
     </div>
   );
 }

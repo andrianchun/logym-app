@@ -15,6 +15,7 @@ import {
 } from 'firebase/auth';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { Capacitor } from '@capacitor/core';
+import useDialog from '../hooks/useDialog';
 
 const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
   const [isLoginMode, setIsLoginMode] = useState(true);
@@ -22,6 +23,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isFormExpanded, setIsFormExpanded] = useState(false);
+  const { dialog, showAlert } = useDialog(theme === 'dark');
 
   // --- DRAG STATE UNTUK BOTTOM SHEET ---
   const sheetRef = useRef(null);
@@ -157,7 +159,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
     setIsLoading(true);
     try {
         await sendPasswordResetEmail(auth, formData.email);
-        alert('Tautan reset password telah dikirim ke email Anda. Cek folder Inbox/Spam.');
+        await showAlert('Tautan atur ulang kata sandi telah dikirim ke email Anda. Periksa kotak masuk atau folder spam.', { title: 'Atur Ulang Kata Sandi', type: 'success' });
         setErrorMsg('');
     } catch (error) {
         console.error(error);
@@ -310,6 +312,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
           </div>
         </div>
       </div>
+      {dialog}
     </div>
   );
 };

@@ -314,7 +314,7 @@ const AlternativeExerciseModal = ({
   // latihan alternatif" di editor terasa tidak melakukan apa-apa sama sekali.
   // `no-swipe` + role="dialog": App.jsx memasang penangkap sentuh global untuk geser-pindah-tab
   return createPortal(
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none no-swipe" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y no-swipe" onClick={onClose}>
       <div className={`w-full max-w-md mx-auto ${t.bgCard} rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200 border ${t.border}`} onClick={e => e.stopPropagation()}>
         
         {/* Header */}

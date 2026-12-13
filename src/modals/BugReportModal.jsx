@@ -3,23 +3,28 @@ import { X, Camera, Loader2, Send, Image as ImageIcon } from 'lucide-react';
 import { uploadImageToFirebase } from '../utils/storage';
 import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { cleanFirestoreData } from '../utils/historySync';
 import useDialog from '../hooks/useDialog';
 
-export default function BugReportModal({ showModal, setShowModal, user }) {
+export default function BugReportModal({ showModal, setShowModal, user, t, theme = 'dark' }) {
     const [description, setDescription] = useState('');
     const [selectedFile, setSelectedFile] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     
     const fileInputRef = useRef(null);
-    const { showAlert } = useDialog();
+    const isDark = theme === 'dark';
+    const { showAlert, dialog } = useDialog(isDark);
 
     useEffect(() => {
         if (!showModal) return;
         const orig = document.body.style.overflow;
+        const origHtml = document.documentElement.style.overflow;
         document.body.style.overflow = 'hidden';
+        document.documentElement.style.overflow = 'hidden';
         return () => {
             document.body.style.overflow = orig;
+            document.documentElement.style.overflow = origHtml;
         };
     }, [showModal]);
 
@@ -57,7 +62,7 @@ export default function BugReportModal({ showModal, setShowModal, user }) {
                 imageUrl = await uploadImageToFirebase(selectedFile, path);
             }
 
-            await addDoc(collection(db, 'logym_bug_reports'), {
+            await addDoc(collection(db, 'logym_bug_reports'), cleanFirestoreData({
                 uid: user?.uid || 'anonymous',
                 email: user?.email || 'unknown',
                 description: description.trim(),
@@ -65,7 +70,7 @@ export default function BugReportModal({ showModal, setShowModal, user }) {
                 timestamp: serverTimestamp(),
                 status: 'open',
                 deviceInfo: navigator.userAgent
-            });
+            }));
 
             await showAlert("Laporan bug berhasil dikirim! Terima kasih atas bantuan Anda.", { type: 'success' });
             
@@ -83,41 +88,41 @@ export default function BugReportModal({ showModal, setShowModal, user }) {
     };
 
     return (
-        <div className="fixed inset-0 z-[1000] flex flex-col bg-black/90 sm:bg-black/60 sm:items-center sm:justify-center animate-in fade-in duration-200 overscroll-contain touch-none">
-            <div className="w-full h-full sm:h-auto sm:max-h-[85vh] sm:max-w-md bg-slate-900 sm:rounded-3xl shadow-2xl flex flex-col relative overflow-hidden">
+        <div className="fixed inset-0 z-[1000] flex flex-col bg-black/70 backdrop-blur-sm sm:items-center sm:justify-center animate-in fade-in duration-200 overscroll-contain">
+            <div className={`w-full h-full sm:h-auto sm:max-h-[85vh] sm:max-w-md ${t?.bgCardSolid || 'bg-slate-900'} ${t?.textMain || 'text-white'} sm:border ${t?.border || 'border-white/10'} sm:rounded-3xl shadow-2xl flex flex-col relative overflow-hidden`}>
                 {/* Header with Safe Area Top Padding */}
                 <div 
-                    className="p-4 border-b border-white/10 flex items-center justify-between shrink-0 bg-black/40 backdrop-blur-md relative z-10"
+                    className={`p-4 border-b ${t?.border || 'border-white/10'} flex items-center justify-between shrink-0 relative z-10`}
                     style={{ paddingTop: 'max(1rem, env(safe-area-inset-top, 24px))' }}
                 >
-                    <h2 className="text-xl font-black text-white tracking-tight">Laporkan Bug</h2>
-                    <button onClick={() => setShowModal(false)} className="p-2 bg-white/10 hover:bg-white/20 rounded-full text-slate-300 transition-colors" data-close-modal="true">
+                    <h2 className={`text-xl font-black ${t?.textMain || 'text-white'} tracking-tight`}>Laporkan Bug</h2>
+                    <button onClick={() => setShowModal(false)} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center ${t?.btnBg || 'bg-white/10'} rounded-full ${t?.textMain || 'text-slate-300'} transition-colors`} data-close-modal="true">
                         <X size={20} />
                     </button>
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto p-5 space-y-6 relative z-10">
-                    <p className="text-sm text-slate-400">
+                <div className="flex-1 overflow-y-auto p-5 space-y-6 relative z-10 overscroll-contain touch-pan-y">
+                    <p className={`text-sm ${t?.textMuted || 'text-slate-400'}`}>
                         Menemukan error, tampilan yang aneh, atau fitur yang tidak berfungsi? 
                         Laporkan kepada kami agar Logym menjadi lebih baik!
                     </p>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-bold text-slate-300">Deskripsi Masalah</label>
+                        <label className={`text-sm font-bold ${t?.textMain || 'text-slate-300'}`}>Deskripsi Masalah</label>
                         <textarea
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             placeholder="Ceritakan detail masalahnya, dan apa yang sedang Anda lakukan saat masalah terjadi..."
-                            className="w-full bg-black/50 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-blue-500/50 resize-none min-h-[120px]"
+                            className={`w-full ${t?.inputBg || 'bg-black/50'} border ${t?.border || 'border-white/10'} rounded-xl p-3 ${t?.textMain || 'text-white'} text-sm outline-none focus:border-blue-500/50 resize-none min-h-[120px]`}
                         />
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-bold text-slate-300 flex justify-between items-center">
-                            <span>Screenshot <span className="text-slate-500 font-normal">(Opsional)</span></span>
+                        <label className={`text-sm font-bold ${t?.textMain || 'text-slate-300'} flex justify-between items-center`}>
+                            <span>Screenshot <span className={`${t?.textMuted || 'text-slate-500'} font-normal`}>(Opsional)</span></span>
                             {selectedFile && (
-                                <button onClick={() => { setSelectedFile(null); setPreviewUrl(null); }} className="text-rose-400 text-xs hover:underline">
+                                <button onClick={() => { setSelectedFile(null); setPreviewUrl(null); }} className="text-rose-500 text-xs hover:underline">
                                     Hapus
                                 </button>
                             )}
@@ -126,14 +131,14 @@ export default function BugReportModal({ showModal, setShowModal, user }) {
                         {!previewUrl ? (
                             <div 
                                 onClick={() => fileInputRef.current?.click()}
-                                className="w-full h-32 border-2 border-dashed border-white/10 rounded-xl flex flex-col items-center justify-center text-slate-500 hover:text-slate-300 hover:border-white/30 hover:bg-white/5 transition-colors cursor-pointer"
+                                className={`w-full h-32 border-2 border-dashed ${t?.borderDashed || 'border-white/10'} rounded-xl flex flex-col items-center justify-center ${t?.textMuted || 'text-slate-500'} hover:border-blue-500/40 transition-colors cursor-pointer`}
                             >
                                 <ImageIcon size={24} className="mb-2" />
                                 <span className="text-xs font-medium">Klik untuk upload gambar</span>
                                 <span className="text-xs opacity-70 mt-1">Maks. 5MB</span>
                             </div>
                         ) : (
-                            <div className="relative w-full rounded-xl overflow-hidden border border-white/10 bg-black/50 group">
+                            <div className={`relative w-full rounded-xl overflow-hidden border ${t?.border || 'border-white/10'} bg-black/50 group`}>
                                 <img src={previewUrl} alt="Preview" className="w-full h-auto max-h-48 object-contain" />
                                 <div 
                                     onClick={() => fileInputRef.current?.click()}
@@ -156,11 +161,11 @@ export default function BugReportModal({ showModal, setShowModal, user }) {
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 border-t border-white/10 bg-black/40 backdrop-blur-md shrink-0 relative z-10">
+                <div className={`p-4 border-t ${t?.border || 'border-white/10'} shrink-0 relative z-10`}>
                     <button 
                         onClick={handleSubmit}
                         disabled={isSubmitting || !description.trim()}
-                        className="w-full flex items-center justify-center gap-2 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 disabled:bg-blue-500 text-white font-bold py-3.5 rounded-xl transition-colors"
+                        className={`w-full min-h-[48px] flex items-center justify-center gap-2 ${t?.bgAccent || 'bg-blue-500 text-white'} disabled:opacity-50 font-bold py-3.5 rounded-xl transition-colors`}
                     >
                         {isSubmitting ? (
                             <><Loader2 size={18} className="animate-spin" /> Mengirim...</>
@@ -170,6 +175,7 @@ export default function BugReportModal({ showModal, setShowModal, user }) {
                     </button>
                 </div>
             </div>
+            {dialog}
         </div>
     );
 }

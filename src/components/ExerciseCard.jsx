@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { SkipForward, Video, CheckCircle, Play, Square, Info, ArrowLeftRight, X, Dumbbell, ClipboardEdit, Flame, Brain, Plus, ChevronUp, ChevronDown, Activity, Zap } from 'lucide-react';
 import EquipmentIcon from './EquipmentIcon';
 import SwipeInput from './SwipeInput';
-import { formatTarget, exerciseTypeLabels, getVideoId, defaultMasterExercises, findMatchingMasterExercise, canonicalizeExercise } from '../data/constants';
+import { formatTarget, exerciseTypeLabels, getVideoId, defaultMasterExercises, findMatchingMasterExercise, canonicalizeExercise, getLocalYMD } from '../data/constants';
+import { readCelebrated10RM, writeCelebrated10RM } from '../utils/historySync';
 import { playSoundEffect } from '../utils/audio';
 import { resolveExerciseKind, getEquipmentConfig, calculateActualWeight, getSetActualWeight, resolveDefaultExerciseDuration } from '../utils/workoutCalc';
 import { getCachedExercises } from '../utils/exerciseDbApi';
@@ -120,6 +121,7 @@ const ExerciseCard = ({
   const lastCelebrated10RM = React.useRef(
     (typeof window !== 'undefined' && window.logymCelebrated10RM?.[ex?.id]) || 0
   );
+  const lastUserSetCheckAtRef = React.useRef(0);
 
   useEffect(() => {
     if (!ex) return;
@@ -128,21 +130,29 @@ const ExerciseCard = ({
       if (typeof window !== 'undefined' && !window.logymCelebrated10RM) {
         window.logymCelebrated10RM = {};
       }
+      const todayStr = getLocalYMD(new Date());
       const currentVal = Number(hint.rm10Number) || parseFloat(hint.rm10) || (hint.targetRepsNumber || 1);
       const alreadyCelebrated = Math.max(
         lastCelebrated10RM.current,
-        (typeof window !== 'undefined' && Number(window.logymCelebrated10RM?.[ex.id])) || 0
+        (typeof window !== 'undefined' && Number(window.logymCelebrated10RM?.[ex.id])) || 0,
+        readCelebrated10RM(ex.id, todayStr)
       );
 
       if (currentVal > 0 && currentVal > alreadyCelebrated) {
-        if (soundEnabled) {
-          playSoundEffect('record', true);
-        }
         lastCelebrated10RM.current = currentVal;
         if (typeof window !== 'undefined') {
           window.logymCelebrated10RM[ex.id] = currentVal;
         }
-        setShowHint(true); // Auto-show popup tanpa jeda kunci, langsung bisa ditutup
+        writeCelebrated10RM(ex.id, currentVal, todayStr);
+
+        const justCheckedSet = lastUserSetCheckAtRef.current > 0 && (Date.now() - lastUserSetCheckAtRef.current) < 3000;
+        lastUserSetCheckAtRef.current = 0;
+        if (justCheckedSet) {
+          if (soundEnabled) {
+            playSoundEffect('record', true);
+          }
+          setShowHint(true); // Auto-show popup hanya sesudah user benar-benar mencentang set
+        }
       }
     }
   }, [ex, overloadHint, soundEnabled]);
@@ -292,7 +302,10 @@ const ExerciseCard = ({
         terapkan({ idx: null, startTime: null, targetTime: null, timeLeft: 0, mode: 'down' });
         playSoundEffect('timerEnd', soundEnabled);
         if (soundEnabled && navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 500]);
-        if (!sets[cur.idx]?.done) onToggleSet(ex.id, cur.idx);
+        if (!sets[cur.idx]?.done) {
+          lastUserSetCheckAtRef.current = Date.now();
+          onToggleSet(ex.id, cur.idx);
+        }
       } else if (cur.timeLeft !== remaining) {
         terapkan({ ...cur, timeLeft: remaining });
       }
@@ -383,6 +396,9 @@ const ExerciseCard = ({
       handleCardioChange(setIdx, 'duration', elapsedMins);
     }
 
+    if (isDoneNow) {
+      lastUserSetCheckAtRef.current = Date.now();
+    }
     onToggleSet(ex.id, setIdx);
   };
 
@@ -551,7 +567,7 @@ const ExerciseCard = ({
                           <Brain size={18} />
                       </button>
                       {showHint && createPortal(
-                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-300 overscroll-contain touch-none" data-close-modal="true" onClick={() => setShowHint(false)}>
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-300 overscroll-contain touch-pan-y" data-close-modal="true" onClick={() => setShowHint(false)}>
                           <div 
                             className="relative w-full max-w-[340px] mt-28 animate-in fade-in zoom-in-95 duration-300 pointer-events-auto text-center"
                             onClick={e => e.stopPropagation()}
@@ -1058,7 +1074,7 @@ const ExerciseCard = ({
 
         {/* SET DETAILS MODAL (BOTTOM SHEET) */}
         {activeSetDetail !== null && createPortal(
-          <div className="fixed inset-0 z-[999] flex flex-col justify-end bg-black/50 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none" onClick={() => { setActiveSetDetail(null); setShowIntensityInfo(false); }}>
+          <div className="fixed inset-0 z-[999] flex flex-col justify-end bg-black/50 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y" onClick={() => { setActiveSetDetail(null); setShowIntensityInfo(false); }}>
             <div className={`w-full max-w-lg mx-auto bg-white/70 dark:bg-[#121a2f]/70 backdrop-blur-2xl border-t border-white/30 dark:border-white/10 shadow-2xl rounded-t-[2.5rem] p-6 pb-12 sm:pb-8 animate-in slide-in-from-bottom-1/2 duration-300 overscroll-contain`} onClick={e => e.stopPropagation()}>
               
               <div className="flex items-center justify-between mb-5">
@@ -1096,7 +1112,7 @@ const ExerciseCard = ({
                         { label: 'Terlalu Ringan', rpe: 4, rir: 6, color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' },
                         { label: 'Cukup Menantang', rpe: 7, rir: 3, color: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20' },
                         { label: 'Berat Banget', rpe: 9, rir: 1, color: 'bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/20' },
-                        { label: 'Gagal Angkat (Failure)', rpe: 10, rir: 0, color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' }
+                        { label: 'Gagal Angkat', rpe: 10, rir: 0, color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' }
                       ].map(tag => (
                         <button
                           key={tag.label}
@@ -1174,12 +1190,12 @@ const ExerciseCard = ({
                               const rir = rpeMode ? 10 - val : val;
                               
                               let notes = activeSetDetail.notes;
-                              const allTemplates = ['Terlalu Ringan', 'Cukup Menantang', 'Berat Banget', 'Gagal Angkat (Failure)'];
+                              const allTemplates = ['Terlalu Ringan', 'Cukup Menantang', 'Berat Banget', 'Gagal Angkat', 'Gagal Angkat (Failure)'];
                               if (!notes || allTemplates.includes(notes)) {
                                 if (rpe <= 4) notes = 'Terlalu Ringan';
                                 else if (rpe <= 7) notes = 'Cukup Menantang';
                                 else if (rpe <= 9) notes = 'Berat Banget';
-                                else notes = 'Gagal Angkat (Failure)';
+                                else notes = 'Gagal Angkat';
                               }
 
                               setActiveSetDetail({...activeSetDetail, rpe, rir, notes});

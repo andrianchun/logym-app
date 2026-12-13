@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, Zap, Brain, Footprints, HeartPulse, Moon, Droplets, Droplet, Dumbbell, Scale, RefreshCw, Trophy, Link2, Pencil, Settings, X, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Wind, Utensils, Flame, Clock, Cloud, CloudOff, Target, Coffee } from 'lucide-react';
+import { Activity, Zap, Brain, Footprints, HeartPulse, Moon, Droplets, Droplet, Scale, RefreshCw, Trophy, Link2, Pencil, Settings, X, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Wind, Utensils, Flame, Clock, Cloud, CloudOff, Target, Coffee } from 'lucide-react';
 import { getLocalYMD, hasDeletedProjected, isLomealOwned } from '../data/constants';
 import { calculateDynamicReadiness, calculateSleepScore, restingHrBaseline } from '../utils/readinessEngine';
 import DashboardModals from '../components/DashboardModals';
@@ -16,6 +16,7 @@ import { dailyBurnCalories, dailyActiveMinutes, deduplicateWorkouts, calcDynamic
 import { dayBmr } from '../utils/bmr';
 import { calculateBodyComposition, enrichBioWithImpedance } from '../utils/xiaomiScaleCalc';
 import { AreaChart, Area, ResponsiveContainer, YAxis, XAxis, ReferenceArea } from 'recharts';
+import { resolveBcp47Locale } from '../utils/i18n';
 
 
 const MetricBox = ({ label, value, unit, icon, color, t, theme }) => (
@@ -512,7 +513,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
   );
   const sleepDateLabel = sleepOffset === 0
     ? 'Semalam'
-    : new Date(`${sleepDate}T12:00:00`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+    : new Date(`${sleepDate}T12:00:00`).toLocaleDateString(resolveBcp47Locale(language), { weekday: 'short', day: 'numeric', month: 'short' });
 
   // ==========================================
   // FUNGSI AKSI (TOMBOL & FORM)
@@ -1207,41 +1208,46 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       
       {/* HEADER & INTEGRASI APPS */}
       <div className="pt-2 px-4 flex justify-between items-center mb-2 anim-rise">
-         <div>
+         <div className="min-w-0 flex-1 pr-3">
             <h1 className={`h1 ${t.textMain}`}>Halo, <span className={t.textAccent}>{user?.name || userProfile?.name || 'Kawan'}</span></h1>
-            <div className="flex items-center space-x-2 mt-1">
-               <p className={`body-md ${t.textMuted}`}>{new Date().toLocaleDateString(lang.workout === 'Latihan' ? 'id-ID' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
-               <span className={`text-xs ${t.textMuted}`}>•</span>
-               <div className={`flex items-center gap-1 ${t.textMuted}`}>
-                 <Dumbbell size={12} />
-                 <span className="body-md font-bold text-xs">{gymProfiles?.find(g => g.id === activeGymId)?.name || 'Logym'}</span>
+            <div className="mt-1.5 flex flex-col gap-0.5">
+               <div className="flex items-center gap-2">
+                  <p className={`body-md ${t.textMuted} whitespace-nowrap`}>
+                     {new Date().toLocaleDateString(resolveBcp47Locale(language), { weekday: 'short', day: 'numeric', month: 'short' })}
+                  </p>
+                  <button
+                     type="button"
+                     onClick={() => {
+                        playSoundEffect('click', soundEnabled);
+                        const msg = syncStatus === 'synced' ? 'Semua data Anda sudah aman tersimpan di cloud.' :
+                                    syncStatus === 'syncing' ? 'Sedang mensinkronkan data Anda ke cloud...' :
+                                    'Terjadi masalah koneksi. Perubahan tersimpan di perangkat dan akan dikirim otomatis saat koneksi pulih.';
+                        setConfirmModal({
+                           isOpen: true,
+                           title: 'Status Sinkronisasi',
+                           message: msg,
+                           onConfirm: () => setConfirmModal({isOpen: false}),
+                           confirmText: 'OK'
+                        });
+                     }}
+                     className="flex items-center justify-center hover:opacity-80 transition-opacity shrink-0"
+                     title="Status Sinkronisasi"
+                  >
+                     {syncStatus === 'syncing' ? (
+                        <RefreshCw size={15} className="animate-spin text-blue-500" />
+                     ) : syncStatus === 'error' ? (
+                        <CloudOff size={15} className="text-rose-500" />
+                     ) : (
+                        <Cloud size={15} className="text-blue-500" />
+                     )}
+                  </button>
                </div>
-
-               <span className={`text-xs ${t.textMuted}`}>•</span>
-               <button onClick={() => {
-                   playSoundEffect('click', soundEnabled);
-                   const msg = syncStatus === 'synced' ? 'Semua data Anda sudah aman tersimpan di cloud.' :
-                               syncStatus === 'syncing' ? 'Sedang mensinkronkan data Anda ke cloud...' :
-                               'Terjadi masalah koneksi. Perubahan tersimpan di perangkat dan akan dikirim otomatis saat koneksi pulih.';
-                   setConfirmModal({
-                       isOpen: true,
-                       title: 'Status Sinkronisasi',
-                       message: msg,
-                       onConfirm: () => setConfirmModal({isOpen: false}),
-                       confirmText: 'OK'
-                   });
-               }} className="flex items-center justify-center hover:opacity-80 transition-opacity">
-                    {syncStatus === 'syncing' ? (
-                        <RefreshCw size={14} className="animate-spin text-blue-500" />
-                    ) : syncStatus === 'error' ? (
-                        <CloudOff size={14} className="text-rose-500" />
-                    ) : (
-                        <Cloud size={14} className="text-blue-500" />
-                    )}
-               </button>
+               <p className={`body-md font-bold ${t.textMuted} leading-snug truncate`}>
+                  {gymProfiles?.find(g => g.id === activeGymId)?.name || 'Logym'}
+               </p>
             </div>
          </div>
-         <div className="flex items-center gap-2 relative z-20 h-10 -mr-1">
+         <div className="flex items-center gap-2 relative z-20 h-10 -mr-1 shrink-0">
             {isLogyHidden && (
                <button onClick={() => { playSoundEffect('click', soundEnabled); window.dispatchEvent(new CustomEvent('toggle-logy-float', { detail: { action: 'showAndOpen' } })); }} className={`flex flex-col items-center justify-center gap-0.5 bg-blue-500/10 text-blue-500 border border-blue-500/20 rounded-2xl p-1.5 hover:bg-blue-500/20 transition-all shadow-sm animate-in zoom-in-90 duration-300 min-w-[48px]`}>
                   <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-900 border border-blue-400 shrink-0" style={{backgroundImage: "url('/bg-program.webp')", backgroundSize: '450%', backgroundPosition: '52% 7%'}}></div>
@@ -1279,7 +1285,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      Komposisi Tubuh
                    </h3>
                    {bioDataDate && (
-                       <p className={`caption ${t.textMuted} mt-0.5`} >{bioDataDate === activeDate ? 'Hari ini: ' : 'Data dari: '}{new Date(bioDataDate).toLocaleDateString(language==='ID'?'id-ID':'en-US', { day: 'numeric', month: 'short' })}</p>
+                       <p className={`caption ${t.textMuted} mt-0.5`} >{bioDataDate === activeDate ? (lang?.tr ? lang.tr('todayPrefix', 'Hari ini: ') : 'Hari ini: ') : (lang?.tr ? lang.tr('dataFromPrefix', 'Data dari: ') : 'Data dari: ')}{new Date(bioDataDate).toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short' })}</p>
                    )}
                </div>
                <div className="flex items-center space-x-2">
@@ -1497,7 +1503,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      <h3 className={`h3 ${t.textMain}`}>
                        Aktivitas Harian
                      </h3>
-                     <p className={`caption ${t.textMuted} mt-0.5`} >Hari ini: {new Date(activeDate).toLocaleDateString(language==='ID'?'id-ID':'en-US', { day: 'numeric', month: 'short' })}</p>
+                     <p className={`caption ${t.textMuted} mt-0.5`} >{lang?.tr ? lang.tr('todayPrefix', 'Hari ini: ') : 'Hari ini: '}{new Date(activeDate).toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short' })}</p>
                  </div>
                  <div className="flex space-x-2">
 
@@ -2195,14 +2201,14 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                         <div className="flex flex-col mt-2">
                             {sleepSubTab === 'detail' ? (
                                 <>
-                                    {/* Awake: 5-10% */}
-                                    {renderSleepBar('Awake (Tidur Ayam)', sAwake, 5, 10, 'bg-slate-400')}
-                                    {/* REM: 20-25% */}
-                                    {renderSleepBar('REM (Mimpi)', sRem, 20, 25, 'bg-sky-400')}
-                                    {/* Light: 50-60% */}
-                                    {renderSleepBar('Light (Tidur Ringan)', sLight, 50, 60, 'bg-indigo-400')}
-                                    {/* Deep: 15-25% */}
-                                    {renderSleepBar('Deep (Tidur Nyenyak)', sDeep, 15, 25, 'bg-violet-600')}
+                                    {/* Bangun Singkat: 5-10% */}
+                                    {renderSleepBar('Bangun Singkat', sAwake, 5, 10, 'bg-slate-400')}
+                                    {/* Tidur REM: 20-25% */}
+                                    {renderSleepBar('Tidur REM', sRem, 20, 25, 'bg-sky-400')}
+                                    {/* Tidur Ringan: 50-60% */}
+                                    {renderSleepBar('Tidur Ringan', sLight, 50, 60, 'bg-indigo-400')}
+                                    {/* Tidur Nyenyak: 15-25% */}
+                                    {renderSleepBar('Tidur Nyenyak', sDeep, 15, 25, 'bg-violet-600')}
                                     
                                     {/* HRV, SpO2, RHR — semuanya dari `sleepBio`, BUKAN `bioData`.
                                         Kartu ini punya navigasi tanggal sendiri (sleepOffset); membaca
@@ -2312,7 +2318,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                                       
                                                       return (
                                                         <div className="w-full h-full">
-                                                          <ResponsiveContainer width="100%" height="100%">
+                                                          <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                                               <AreaChart data={processedSleepData} margin={{ top: 5, right: 10, left: 0, bottom: 15 }}>
                                                                   <defs>
                                                                       <linearGradient id="colorStage" x1="0" y1="0" x2="0" y2="1">
@@ -2326,7 +2332,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                                                           <stop offset="100%" stopColor="#7c3aed" />
                                                                       </linearGradient>
                                                                   </defs>
-                                                                  <XAxis dataKey="time" tick={{ fontSize: 9, fill: '#a1a1aa' }} tickLine={false} axisLine={false} minTickGap={40} dy={10} />
+                                                                  <XAxis dataKey="time" tick={{ fontSize: 16, fill: '#a1a1aa' }} tickLine={false} axisLine={false} minTickGap={40} dy={10} />
                                                                   <YAxis domain={[-0.2, 3.2]} hide />
                                                                   <ReferenceArea y1={2.5} y2={3.2} fill="#a1a1aa" fillOpacity={0.05} />
                                                                   <ReferenceArea y1={1.5} y2={2.5} fill="#38bdf8" fillOpacity={0.05} />
@@ -2430,7 +2436,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       {/* DETAIL BIOMETRIK MODAL */}
       {showDetailsModal && createPortal((
         <div 
-          className={`fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none ${t.textMain} font-sans`} 
+          className={`fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y ${t.textMain} font-sans`} 
           onClick={() => setShowDetailsModal(false)}
           onTouchMove={(e) => { if (e.target === e.currentTarget && e.cancelable) e.preventDefault(); }}
         >
@@ -2540,7 +2546,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                <div className="flex flex-col">
                                    <span className={`body-md font-bold ${t.textMain}`}>{isID ? 'Komposisi Tubuh' : 'Body Composition'}</span>
                                    <div className="relative flex items-center w-max cursor-pointer">
-                                       <span className={`caption font-semibold text-sky-400 underline decoration-dashed underline-offset-2 mt-0.5`}>{new Date(modalDate || Date.now()).toLocaleDateString(lang.workout === 'Latihan' ? 'id-ID' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                                       <span className={`caption font-semibold text-sky-400 underline decoration-dashed underline-offset-2 mt-0.5`}>{new Date(modalDate || Date.now()).toLocaleDateString(resolveBcp47Locale(language), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
                                        <input type="date" value={modalDate} onChange={(e) => setModalDate(e.target.value)} onClick={(e) => { try { e.target.showPicker() } catch(err){} }} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
                                    </div>
                                </div>
@@ -2803,7 +2809,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       {/* MODAL TARGET LANGKAH KAKI */}
       {showStepsModal && createPortal(
           <div 
-              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl anim-fade-in overscroll-contain touch-none" 
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl anim-fade-in overscroll-contain touch-pan-y" 
               onClick={() => setShowStepsModal(false)}
           >
               <div 
@@ -2818,7 +2824,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                           </div>
                           <div>
                               <h3 className={`h3 ${t.textMain} leading-tight`}>Target Langkah</h3>
-                              <p className={`caption ${t.textMuted}`} style={{ fontSize: '0.7rem' }}>Sasaran langkah harian</p>
+                              <p className={`text-sm ${t.textMuted}`}>Sasaran langkah harian</p>
                           </div>
                       </div>
                       <button 
@@ -2922,7 +2928,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       {/* MODAL TARGET DURASI TIDUR */}
       {showSleepTargetModal && createPortal(
           <div 
-              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl anim-fade-in overscroll-contain touch-none" 
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl anim-fade-in overscroll-contain touch-pan-y" 
               onClick={() => setShowSleepTargetModal(false)}
           >
               <div 
@@ -2937,7 +2943,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                           </div>
                           <div>
                               <h3 className={`h3 ${t.textMain} leading-tight`}>Target Durasi Tidur</h3>
-                              <p className={`caption ${t.textMuted}`} style={{ fontSize: '0.7rem' }}>Sasaran istirahat malam</p>
+                              <p className={`text-sm ${t.textMuted}`}>Sasaran istirahat malam</p>
                           </div>
                       </div>
                       <button 
@@ -3070,7 +3076,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       {/* MODAL PENJELASAN METABOLISME (TDEE: BMR, NEAT, EAT, TEF) */}
       {showCalorieModal && createPortal(
         <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-none"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-pan-y"
           onClick={() => setShowCalorieModal(false)}
         >
           <div 
@@ -3196,7 +3202,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       {/* MODAL PENJELASAN DURASI AKTIF (Langkah, Kardio, Beban) */}
       {showDurationModal && createPortal(
         <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-none"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-pan-y"
           onClick={() => setShowDurationModal(false)}
         >
           <div 

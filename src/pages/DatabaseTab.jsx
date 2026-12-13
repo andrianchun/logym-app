@@ -113,7 +113,7 @@ const ExerciseForm = ({ t, lang, formData, setFormData, originalData, onSave, on
   const canSave = formData.name.trim().length > 0 && formData.target.length > 0 && hasChanges;
 
   return (
-    <div className={`fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none`} onClick={onCancel}>
+    <div className={`fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y`} onClick={onCancel}>
       <div 
         className={`w-full max-w-md sm:max-w-3xl mx-auto ${t.bgCard} rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto overscroll-contain animate-in zoom-in-95 duration-200 border ${t.border} p-6`}
         onClick={e => e.stopPropagation()}

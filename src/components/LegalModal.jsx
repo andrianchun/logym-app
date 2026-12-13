@@ -1,4 +1,4 @@
-/* eslint-disable react/prop-types, react/no-unescaped-entities, no-unused-vars */
+/* eslint-disable react/no-unescaped-entities, no-unused-vars */
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';

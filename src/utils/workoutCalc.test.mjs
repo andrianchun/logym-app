@@ -662,4 +662,82 @@ console.log('workoutCalc OK', { cardioKcal, plankKcal, liftKcal });
   });
 }
 
+// --- filterDisplayExtraExercises: semua gerakan bisa jadi Latihan Ekstra ---
+{
+  const { filterDisplayExtraExercises } = await import('./workoutCalc.js');
+
+  const pendingExtraSameAsProg = { id: '101-2000-ab12', originalId: 101, name: 'Barbell Bench Press' };
+  const pendingExtraNewInstance = { id: '202-3000-cd34', originalId: 202, name: 'Cable Fly' };
+  const staleAlreadySavedExtra = { id: '202-1000', originalId: 202, name: 'Cable Fly' };
+
+  const sourceWorkouts = [
+    {
+      id: 'w-prog',
+      programId: 'prog-1',
+      status: 'completed',
+      exercises: [{ id: 101, originalId: 101, name: 'Barbell Bench Press' }],
+    },
+    {
+      id: 'adhoc_1',
+      programId: 'adhoc',
+      status: 'completed',
+      exercises: [{ id: '202-1000', originalId: 202, name: 'Cable Fly' }],
+    },
+  ];
+
+  const displayed = filterDisplayExtraExercises(
+    [pendingExtraSameAsProg, pendingExtraNewInstance, staleAlreadySavedExtra],
+    sourceWorkouts
+  );
+
+  assert.deepEqual(
+    displayed.map((e) => e.id),
+    ['101-2000-ab12', '202-3000-cd34'],
+    'Latihan yang sama dengan program reguler atau adhoc selesai terdahulu tetap harus tampil, hanya instance adhoc identik yang disaring'
+  );
+  console.log('filterDisplayExtraExercises OK');
+}
+
+// --- upsertPlannedAdhocExercise & removePlannedAdhocExercise: sinkronisasi ekstra real-time ---
+{
+  const { upsertPlannedAdhocExercise, removePlannedAdhocExercise } = await import('./workoutCalc.js');
+
+  // 1. Membuat workout adhoc planned baru jika belum ada (atau kalau yang ada sudah completed)
+  const completedAdhoc = {
+    id: 'adhoc_old',
+    programId: 'adhoc',
+    status: 'completed',
+    exercises: [{ id: 'ex-101-old', originalId: 101, name: 'Bench Press' }],
+  };
+  const ex1 = { id: 'ex-101-new', originalId: 101, name: 'Bench Press' };
+  const r1 = upsertPlannedAdhocExercise([completedAdhoc], ex1, 1000);
+  assert.equal(r1.added, true);
+  assert.equal(r1.duplicate, false);
+  assert.equal(r1.workoutId, 'adhoc_1000');
+  assert.equal(r1.workouts.length, 2, 'tidak boleh menimpa sesi adhoc yang sudah completed');
+
+  // 2. Menambah latihan baru ke workout adhoc planned yang sama & menolak duplikat
+  const ex2 = { id: 'ex-202-new', originalId: 202, name: 'Cable Fly' };
+  const r2 = upsertPlannedAdhocExercise(r1.workouts, ex2, 2000);
+  assert.equal(r2.added, true);
+  assert.equal(r2.workouts.length, 2);
+  assert.equal(r2.workouts[1].exercises.length, 2);
+
+  const rDup = upsertPlannedAdhocExercise(r2.workouts, { id: 'ex-202-other', name: 'cable fly' }, 3000);
+  assert.equal(rDup.added, false);
+  assert.equal(rDup.duplicate, true);
+
+  // 3. Menghapus per instance (baik ID mentah maupun ID gabungan `${id}-${workoutId}`)
+  const afterRemoveOne = removePlannedAdhocExercise(r2.workouts, 'ex-101-new-adhoc_1000');
+  assert.equal(afterRemoveOne.length, 2);
+  assert.deepEqual(afterRemoveOne[1].exercises.map((e) => e.id), ['ex-202-new']);
+
+  // 4. Menghapus latihan terakhir otomatis menghapus workout adhoc planned yang kosong, tanpa menyentuh yang completed
+  const afterRemoveAll = removePlannedAdhocExercise(afterRemoveOne, 'ex-202-new');
+  assert.equal(afterRemoveAll.length, 1);
+  assert.equal(afterRemoveAll[0].id, 'adhoc_old');
+
+  console.log('upsertPlannedAdhocExercise & removePlannedAdhocExercise OK');
+}
+
 

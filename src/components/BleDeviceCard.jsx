@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bluetooth, HeartPulse, Scale, Loader2, X, Plus } from 'lucide-react';
 import { scanForDevice } from '../utils/ble';
+import useDialog from '../hooks/useDialog';
 
 // Daftar alat yang sudah dipasangkan. Cuma id + nama — bukan data ukur, jadi aman di
 // localStorage. Bentuknya ARRAY sejak awal: alat kedua tidak boleh butuh perubahan struktur.
@@ -35,12 +36,20 @@ const describe = (r) => {
  * alatnya sendiri, hasilnya dikirim setelah selesai — jadi tidak ada tombol "Ukur" di sini.
  */
 export default function BleDeviceCard({ t, bleManager }) {
+  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const { dialog, showConfirm } = useDialog(isDark);
   if (!bleManager.available) return null;
 
   const { devices, status, readings, errors, warn, addDevice, forgetDevice, listen } = bleManager;
 
-  const handleForget = (d) => {
-    if (window.confirm(`Yakin ingin melupakan ${d.name}?`)) {
+  const handleForget = async (d) => {
+    const ok = await showConfirm(`Yakin ingin melupakan ${d.name}?`, {
+      title: 'Lupakan Alat',
+      confirmText: 'Lupakan',
+      cancelText: 'Batal',
+      danger: true
+    });
+    if (ok) {
       forgetDevice(d.deviceId);
     }
   };
@@ -120,6 +129,7 @@ export default function BleDeviceCard({ t, bleManager }) {
       <button onClick={() => pair(true)} className={`text-xs ${t.textMuted} underline`}>
         Alat tidak muncul?
       </button>
+      {dialog}
     </div>
   );
 }

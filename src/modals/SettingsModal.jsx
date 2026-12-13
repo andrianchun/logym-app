@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { X, Moon, Sun, Globe, Volume2, VolumeX, Timer, DownloadCloud, CalendarDays, Bell, BellOff, Clock, Activity, Scale, Ruler, Thermometer, Database, Trash2, Plus, MessageCircle, Brain, HelpCircle, ChevronDown, ShieldAlert, AlertTriangle, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X, Moon, Sun, Globe, Volume2, VolumeX, Timer, DownloadCloud, CalendarDays, Bell, BellOff, Clock, Activity, Scale, Ruler, Thermometer, Database, Trash2, Plus, MessageCircle, Brain, HelpCircle, ChevronDown, ChevronRight, Check, Search, ShieldAlert, AlertTriangle, RefreshCw, Share2, Upload } from 'lucide-react';
 import SwipeInput from '../components/SwipeInput';
 import { AI_MODELS, PERSONA_PRESETS } from '../utils/aiAgent';
 import { FAQ_ITEMS } from '../utils/faqData';
+import { WORLD_LANGUAGES, normalizeLangCode } from '../utils/i18n';
 import BleDeviceCard from '../components/BleDeviceCard';
 import BugReportModal from './BugReportModal';
 import AdminDashboardModal from './AdminDashboardModal';
+import LanguageFlag from '../components/LanguageFlag';
 
 export default function SettingsModal({
   showSettings, setShowSettings, t, lang,
@@ -18,6 +20,7 @@ export default function SettingsModal({
   undoStack, redoStack, handleUndo, handleRedo,
   setShowLibManager, setShowHelp,
   backupList, isRestoring, onLoadBackups, onRestoreBackup,
+  onShareBackupJson, onImportBackupJson,
   user, handleLogout, handleDeleteAccount,
   setConfirmModal,
   biometricStandard, setBiometricStandard,
@@ -39,6 +42,19 @@ export default function SettingsModal({
   const [prevShowSettings, setPrevShowSettings] = useState(showSettings);
   const [showBugReport, setShowBugReport] = useState(false);
   const [showAdminDashboard, setShowAdminDashboard] = useState(false);
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [langSearchQuery, setLangSearchQuery] = useState('');
+
+  const normalizedLangCode = normalizeLangCode(language);
+  const filteredLanguages = useMemo(() => {
+    const q = langSearchQuery.trim().toLowerCase();
+    if (!q) return WORLD_LANGUAGES;
+    return WORLD_LANGUAGES.filter((item) => (
+      item.name.toLowerCase().includes(q)
+      || item.nativeName.toLowerCase().includes(q)
+      || item.code.toLowerCase().includes(q)
+    ));
+  }, [langSearchQuery]);
 
   const TABS = ['preferensi', 'faq', 'lanjutan'];
   const touchStartX = React.useRef(null);
@@ -81,6 +97,21 @@ export default function SettingsModal({
     };
   }, [showSettings]);
 
+  useEffect(() => {
+    if (!showSettings) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (showLanguagePicker) {
+        e.stopPropagation();
+        setShowLanguagePicker(false);
+      } else if (!showBugReport && !showAdminDashboard) {
+        setShowSettings(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSettings, showLanguagePicker, showBugReport, showAdminDashboard, setShowSettings]);
+
   if (showSettings !== prevShowSettings) {
       setPrevShowSettings(showSettings);
       if (showSettings === 'lanjutan') {
@@ -105,7 +136,7 @@ export default function SettingsModal({
 
   return (
     <div 
-      className={`fixed inset-0 z-[1000] ${t.bgApp} flex flex-col overscroll-contain touch-none no-swipe`}
+      className={`fixed inset-0 z-[1000] ${t.bgApp} flex flex-col overscroll-contain touch-pan-y no-swipe`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -149,20 +180,25 @@ export default function SettingsModal({
                 </div>
 
                 {/* Bahasa */}
-                <div className="flex justify-between items-center py-2 border-t border-black/5 dark:border-white/5">
+                <div className="flex justify-between items-center gap-3 py-2 border-t border-black/5 dark:border-white/5">
                 <div className={`flex items-center space-x-3 ${t.textMain} shrink-0`}>
                     <Globe size={20} className={t.textAccent}/> 
                     <span className="font-bold">{lang.lang}</span>
                 </div>
-                <div className={`relative flex w-32 p-1 rounded-full ${t.btnBg} shrink-0`}>
-                    <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${t.bgAccent} shadow-sm`} style={{ transform: language === 'ID' ? 'translateX(0)' : 'translateX(100%)', left: '4px' }}></div>
-                    <button onClick={() => setLanguage('ID')} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${language === 'ID' ? 'opacity-100 scale-110 grayscale-0' : 'opacity-40 grayscale scale-100'}`}>
-                        <img src="https://flagcdn.com/w40/id.png" alt="ID" className="w-5 h-5 rounded-full object-cover shadow-sm" />
-                    </button>
-                    <button onClick={() => setLanguage('EN')} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${language === 'EN' ? 'opacity-100 scale-110 grayscale-0' : 'opacity-40 grayscale scale-100'}`}>
-                        <img src="https://flagcdn.com/w40/gb.png" alt="EN" className="w-5 h-5 rounded-full object-cover shadow-sm" />
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={() => {
+                        setLangSearchQuery('');
+                        setShowLanguagePicker(true);
+                    }}
+                    className={`min-h-[42px] max-w-[62%] px-3.5 py-2 rounded-full ${t.btnBg} flex items-center gap-2 hover:opacity-90 active:scale-[0.98] transition-[color,background-color,opacity,transform]`}
+                >
+                    <LanguageFlag locale={lang?.locale || 'id-ID'} className="w-5 h-3.5" />
+                    <span className={`text-sm font-bold ${t.textMain} truncate`}>
+                        {lang?.nativeName || 'Bahasa Indonesia'}
+                    </span>
+                    <ChevronRight size={16} className={`${t.textMuted} shrink-0`} />
+                </button>
                 </div>
 
                 {/* Suara Efek */}
@@ -186,8 +222,8 @@ export default function SettingsModal({
                 </div>
                 <div className={`relative flex w-32 p-1 rounded-full ${t.btnBg} shrink-0`}>
                     <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${t.bgAccent} shadow-sm`} style={{ transform: weekStartDay === 0 ? 'translateX(100%)' : 'translateX(0)', left: '4px' }}></div>
-                    <button onClick={() => setWeekStartDay(1)} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${weekStartDay === 1 ? 'text-white' : t.textMuted} text-xs font-bold`}>{language === 'ID' ? 'Sen' : 'Mon'}</button>
-                    <button onClick={() => setWeekStartDay(0)} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${weekStartDay === 0 ? 'text-white' : t.textMuted} text-xs font-bold`}>{language === 'ID' ? 'Min' : 'Sun'}</button>
+                    <button onClick={() => setWeekStartDay(1)} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${weekStartDay === 1 ? 'text-white' : t.textMuted} text-xs font-bold`}>{lang?.tr ? lang.tr('monShort', 'Sen') : 'Sen'}</button>
+                    <button onClick={() => setWeekStartDay(0)} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${weekStartDay === 0 ? 'text-white' : t.textMuted} text-xs font-bold`}>{lang?.tr ? lang.tr('sunShort', 'Min') : 'Min'}</button>
                 </div>
                 </div>
             </div>
@@ -309,7 +345,7 @@ export default function SettingsModal({
                     <HelpCircle size={16} /> Pertanyaan Umum
                 </p>
                 <div className="space-y-1">
-                    {FAQ_ITEMS.map((item, i) => (
+                    {(lang?.faqItems || FAQ_ITEMS).map((item, i) => (
                         <div key={i} className={`border-t ${i === 0 ? 'border-transparent' : 'border-black/5 dark:border-white/5'}`}>
                             <button
                                 onClick={() => setOpenFaqIndex(openFaqIndex === i ? null : i)}
@@ -471,7 +507,7 @@ export default function SettingsModal({
                                         newKeys[index] = e.target.value;
                                         setUserApiKeys(newKeys);
                                     }}
-                                    placeholder="Paste your API Key here..."
+                                    placeholder="Tempel API Key di sini..."
                                     autoComplete="new-password"
                                     data-lpignore="true"
                                     data-1p-ignore="true"
@@ -550,9 +586,9 @@ export default function SettingsModal({
                         Belum ada memori tersimpan. Tandai pesan di chat (ikon bookmark) untuk menyimpannya ke sini. Coach Logy akan mengingatnya.
                     </p>
                 ) : (
-                    <div className="space-y-2">
+                    <div className="divide-y divide-black/5 dark:divide-white/5">
                         {logyMemory.map((m, i) => (
-                            <div key={i} className={`flex items-start gap-2 p-2.5 rounded-xl ${t.inputBg} border ${t.border}`}>
+                            <div key={i} className="flex items-start gap-2 py-2.5">
                                 <p className={`flex-1 text-xs ${t.textMain} leading-relaxed`}>{m}</p>
                                 <button
                                     onClick={() => setLogyMemory(logyMemory.filter((_, idx) => idx !== i))}
@@ -566,31 +602,48 @@ export default function SettingsModal({
                 )}
             </div>
 
-            {/* PULIHKAN DARI BACKUP OTOMATIS DI CLOUD */}
+            {/* PULIHKAN DARI BACKUP OTOMATIS DI CLOUD + JSON ANTI-IDM */}
             <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-3`}>
                 <p className={`body-md ${t.textMuted} flex items-center gap-2`}>
-                    <Database size={16} /> Cadangan Cloud Otomatis
+                    <Database size={16} /> Cadangan & Pemulihan Data
                 </p>
                 <p className={`text-sm ${t.textMuted}`}>
-                    Backup otomatis 7 hari terakhir. Memulihkan hanya menambal tanggal/sesi yang hilang.
+                    Backup otomatis 7 hari terakhir atau bagikan/impor JSON tanpa mengunduh file. Memulihkan hanya menambal tanggal/sesi yang hilang.
                 </p>
+                <div className="flex gap-2.5">
+                    <button
+                        type="button"
+                        onClick={onShareBackupJson}
+                        className={`flex-1 min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl font-bold ${t.btnBg} ${t.textMain} text-sm border ${t.border} active:scale-95 transition-all`}
+                    >
+                        <Share2 size={16} />
+                        <span>Bagikan / Salin JSON</span>
+                    </button>
+                    <label
+                        className={`flex-1 min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl font-bold ${t.btnBg} ${t.textMain} text-sm border ${t.border} cursor-pointer active:scale-95 transition-all`}
+                    >
+                        <Upload size={16} />
+                        <span>Impor JSON</span>
+                        <input type="file" accept=".json,application/json" onChange={onImportBackupJson} className="hidden" />
+                    </label>
+                </div>
                 <button
                     onClick={onLoadBackups}
                     disabled={isRestoring}
-                    className={`w-full flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} body-lg border ${t.border} active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50`}
+                    className={`w-full min-h-[44px] flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} body-lg border ${t.border} active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50`}
                 >
                     <RefreshCw size={16} className={isRestoring ? 'animate-spin' : ''} />
                     <span>{isRestoring ? 'Memuat…' : 'Lihat Backup Cloud'}</span>
                 </button>
 
                     {backupList?.length > 0 && (
-                        <div className="mt-3 space-y-2 max-h-56 overflow-y-auto">
+                        <div className={`mt-3 border-t ${t.border} divide-y divide-black/5 dark:divide-white/5 max-h-56 overflow-y-auto`}>
                             {backupList.map(b => (
-                                <div key={b.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border ${t.border}`}>
+                                <div key={b.id} className="flex items-center justify-between gap-2 py-2.5">
                                     <div className="min-w-0">
                                         <p className={`body-md font-bold ${t.textMain} truncate`}>{b.id}</p>
                                         <p className={`body-sm ${t.textMuted}`}>
-                                            {b.sessions ?? '?'} sesi · {b.timestamp ? new Date(b.timestamp).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}
+                                            {b.sessions ?? '?'} sesi · {b.timestamp ? new Date(b.timestamp).toLocaleString(lang?.locale || 'id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}
                                         </p>
                                     </div>
                                     <button
@@ -665,8 +718,89 @@ export default function SettingsModal({
         </div>
       </div>
       
-      <BugReportModal showModal={showBugReport} setShowModal={setShowBugReport} user={user} />
-      <AdminDashboardModal showModal={showAdminDashboard} setShowModal={setShowAdminDashboard} user={user} />
+      <BugReportModal showModal={showBugReport} setShowModal={setShowBugReport} user={user} t={t} theme={theme} />
+      <AdminDashboardModal showModal={showAdminDashboard} setShowModal={setShowAdminDashboard} user={user} t={t} theme={theme} />
+
+      {showLanguagePicker && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[1200] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200 overscroll-contain touch-pan-y no-swipe"
+          onClick={() => setShowLanguagePicker(false)}
+        >
+          <div
+            className={`w-full sm:max-w-md h-[82vh] ${t.bgApp} border ${t.border} rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden overscroll-contain touch-pan-y`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-5 pt-5 pb-3 border-b ${t.border} flex items-center justify-between gap-3 shrink-0`}>
+              <h3 className={`text-lg font-black ${t.textMain}`}>
+                {lang?.tr ? lang.tr('chooseLanguage', 'Pilih Bahasa') : 'Pilih Bahasa'}
+              </h3>
+              <button
+                type="button"
+                data-close-modal="true"
+                onClick={() => setShowLanguagePicker(false)}
+                aria-label={lang?.tr ? lang.tr('close', 'Tutup') : 'Tutup'}
+                className={`min-w-[42px] min-h-[42px] rounded-full ${t.btnBg} ${t.textMain} flex items-center justify-center hover:opacity-80 transition-opacity`}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className={`px-5 py-3 border-b ${t.border} shrink-0`}>
+              <div className={`flex items-center gap-2.5 px-3.5 rounded-2xl ${t.inputBg} border ${t.border} focus-within:border-[#3B82F6] transition-colors`}>
+                <Search size={18} className={`${t.textMuted} shrink-0`} />
+                <input
+                  type="text"
+                  value={langSearchQuery}
+                  onChange={(e) => setLangSearchQuery(e.target.value)}
+                  placeholder={lang?.tr ? lang.tr('searchLanguage', 'Cari bahasa...') : 'Cari bahasa...'}
+                  className={`w-full py-3 bg-transparent outline-none text-sm font-medium ${t.textMain}`}
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-black/5 dark:divide-white/5 overscroll-contain touch-pan-y hide-scrollbar">
+              {filteredLanguages.map((item) => {
+                const isSelected = item.code === normalizedLangCode;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => {
+                      setLanguage(item.code);
+                      setShowLanguagePicker(false);
+                    }}
+                    className={`w-full min-h-[48px] px-5 py-3 flex items-center justify-between gap-3 text-left transition-colors ${
+                      isSelected
+                        ? t.bgAccentSoft
+                        : 'hover:bg-black/5 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <LanguageFlag locale={item.locale} className="w-6 h-4" />
+                      <div className="min-w-0">
+                        <p className={`text-sm font-bold ${isSelected ? t.textAccent : t.textMain} truncate`}>
+                          {item.nativeName}
+                        </p>
+                        {item.name !== item.nativeName && (
+                          <p className={`text-xs ${t.textMuted} truncate`}>{item.name}</p>
+                        )}
+                      </div>
+                    </div>
+                    {isSelected && <Check size={18} className={`${t.textAccent} shrink-0`} />}
+                  </button>
+                );
+              })}
+              {filteredLanguages.length === 0 && (
+                <div className={`py-10 text-center text-sm ${t.textMuted}`}>
+                  Bahasa tidak ditemukan.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

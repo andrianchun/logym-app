@@ -3,6 +3,7 @@ import { centerOnClick } from '../utils/stripCenter';
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import { getLocalYMD } from '../data/constants';
 import { formatNumber, formatSleepDuration } from '../utils/numberFormat';
+import { resolveBcp47Locale } from '../utils/i18n';
 import { calculateReadiness, calculateDynamicReadiness, restingHrBaseline } from '../utils/readinessEngine';
 import { dailyBurnCalories, dailyActiveMinutes, calcDynamicTarget } from '../utils/workoutCalc';
 import { dayBmr } from '../utils/bmr';
@@ -56,7 +57,7 @@ const roundInt = (val) => val != null ? Math.round(Number(val)) : null;
 // pas tab itu aktif, seluruh area chart bar diganti sama renderExtra(key), baris toggle-nya
 // tetap satu biar gak makan tempat vertikal buat tab row kedua.
 const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPointClick, language, lomealToday, metricKeys, storageKey = 'lyfit_activity_chart', extraTabs, renderExtra, activityTargets, lomealTargets, userWeight, userProfile }) => {
-  const isID = language !== 'en';
+  const isID = String(language || 'ID').toUpperCase() === 'ID';
   // `stackId` = batang bertumpuk (rincian satu angka), tanpa itu = batang berdampingan.
   // Kalori: "Masuk" berdiri sendiri di sebelah tumpukan "Dibakar" yang dirinci per sumber.
   // Tidur: satu tumpukan tahapan; `total` cuma dipakai hari yang sumbernya tidak merinci tahapan.
@@ -208,7 +209,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
           else if (act.total > 0 && act.stepMinutes > 0) topActKey = 'actSteps';
 
           data.push({
-              name: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }),
+              name: d.toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short' }),
               dateFull: entry.dateStr,
               steps: histBio?.steps ? Number(histBio.steps) : null,
               nutritionCalories: nutritionKcal ? Number(nutritionKcal) : null,
@@ -283,7 +284,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
           });
       });
       return data;
-  }, [history, lomealToday, userWeight, activityTargets, userProfile, lomealTargets, chartId]);
+  }, [history, lomealToday, userWeight, activityTargets, userProfile, lomealTargets, chartId, language]);
 
   // userProfile: lihat catatan yang sama di DashboardTab — profil tiba setelah render pertama.
   // 2. Data agregasi rata-rata per bulan
@@ -388,8 +389,8 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
 
       return {
         ts: avgTs,
-        name: d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }),
-        periodLabel: d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+        name: d.toLocaleDateString(resolveBcp47Locale(language), { month: 'short', year: '2-digit' }),
+        periodLabel: d.toLocaleDateString(resolveBcp47Locale(language), { month: 'long', year: 'numeric' }),
         dateFull: v.dates[v.dates.length - 1],
         steps: roundInt(avg(v.steps)),
         nutritionCalories: roundInt(avg(v.nutritionCalories)),
@@ -420,7 +421,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
         count: v.ts.length,
       };
     }).sort((a, b) => a.ts - b.ts);
-  }, [multiChartData]);
+  }, [multiChartData, language]);
 
   // 3. Data agregasi rata-rata per tahun
   const yearlyPoints = useMemo(() => {
@@ -1009,7 +1010,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
                                 title = p.periodLabel;
                             } else if (p.dateFull) {
                                 const d = new Date(p.dateFull.includes('T') ? p.dateFull : p.dateFull + 'T12:00:00');
-                                title = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+                                title = d.toLocaleDateString(resolveBcp47Locale(language), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
                             }
 
                             return (
@@ -1019,13 +1020,13 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
                                         borderRadius: '12px',
                                         border: '1px solid ' + t.border,
                                         padding: '8px 12px',
-                                        fontSize: '11px',
+                                        fontSize: '1rem',
                                         fontWeight: 'bold',
                                         boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                                         minWidth: '140px',
                                     }}
                                 >
-                                    <div style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '6px', fontSize: '10px' }}>
+                                    <div style={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '6px', fontSize: '1rem' }}>
                                         {title}
                                     </div>
 
@@ -1088,7 +1089,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
                                                             <span style={{ color: theme === 'dark' ? '#f4f4f5' : '#18181b', fontWeight: '900' }}>{formatNumber(totalBurn, language)} kcal</span>
                                                         </div>
                                                         {burnSubItems.map((sub, sIdx) => (
-                                                            <div key={sIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '2px', paddingLeft: '8px', fontSize: '10px' }}>
+                                                            <div key={sIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '2px', paddingLeft: '8px', fontSize: '1rem' }}>
                                                                 <span style={{ color: sub.color }}>• {sub.label} :</span>
                                                                 <span style={{ color: theme === 'dark' ? '#d4d4d8' : '#3f3f46' }}>{formatNumber(sub.val, language)} kcal</span>
                                                             </div>
@@ -1114,7 +1115,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
                                                 ].filter(item => item.val != null && item.val > 0);
 
                                                 return actSubItems.map((sub, sIdx) => (
-                                                    <div key={sIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '2px', paddingLeft: '8px', fontSize: '10px' }}>
+                                                    <div key={sIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '2px', paddingLeft: '8px', fontSize: '1rem' }}>
                                                         <span style={{ color: sub.color }}>• {sub.label} :</span>
                                                         <span style={{ color: theme === 'dark' ? '#d4d4d8' : '#3f3f46' }}>{formatNumber(sub.val, language)} m</span>
                                                     </div>
@@ -1138,7 +1139,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
                                                 ].filter(item => item.val != null && item.val > 0);
 
                                                 return sleepSubItems.map((sub, sIdx) => (
-                                                    <div key={sIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '2px', paddingLeft: '8px', fontSize: '10px' }}>
+                                                    <div key={sIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '2px', paddingLeft: '8px', fontSize: '1rem' }}>
                                                         <span style={{ color: sub.color }}>• {sub.label} :</span>
                                                         <span style={{ color: theme === 'dark' ? '#d4d4d8' : '#3f3f46' }}>{formatSleepDuration(sub.val)}</span>
                                                     </div>
@@ -1163,7 +1164,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
                             );
                         }}
                     />
-                    <XAxis dataKey="name" stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={10} tickLine={false} axisLine={false} interval={Math.max(0, Math.ceil(30 / slotWidth) - 1)} />
+                    <XAxis dataKey="name" stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} fontSize={16} tickLine={false} axisLine={false} interval={Math.max(0, Math.ceil(30 / slotWidth) - 1)} />
                     <YAxis domain={yDomain} hide={true} allowDataOverflow={true} />
                     
                     {activeObj.type === 'single' ? (
@@ -1228,7 +1229,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
 
 
        {activeMetric === 'sleep' && (
-           <div className="flex flex-wrap gap-x-4 gap-y-2 justify-center mb-4 px-2" style={{ fontSize: '10px' }}>
+           <div className="flex flex-wrap gap-x-4 gap-y-2 justify-center mb-4 px-2" style={{ fontSize: '1rem' }}>
                <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full" style={{ backgroundColor: theme === 'dark' ? '#9ca3af' : '#6b7280' }}></div><span className="opacity-70">Bangun</span></div>
                <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full" style={{ backgroundColor: theme === 'dark' ? '#38bdf8' : '#0284c7' }}></div><span className="opacity-70">REM</span></div>
                <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full" style={{ backgroundColor: theme === 'dark' ? '#818cf8' : '#6366f1' }}></div><span className="opacity-70">Light</span></div>

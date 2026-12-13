@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Play, ChevronRight, ChevronLeft, Dumbbell, Check, Info, Clock, Minimize2, SkipForward, FastForward, ClipboardEdit, Brain, Flame, Activity, ArrowLeftRight, Square, Zap } from 'lucide-react';
 import ScrollPicker from './ScrollPicker';
-import { exerciseTypeLabels, defaultMasterExercises, findMatchingMasterExercise, canonicalizeExercise, resolveExerciseDbId } from '../data/constants';
+import { exerciseTypeLabels, defaultMasterExercises, findMatchingMasterExercise, canonicalizeExercise, resolveExerciseDbId, getLocalYMD } from '../data/constants';
+import { readCelebrated10RM, writeCelebrated10RM } from '../utils/historySync';
 import { playSoundEffect } from '../utils/audio';
 import { calculateWorkoutCalories, calculateLiveWorkoutCalories, resolveExerciseKind, defaultSetWeight, gymStepFor, getEquipmentConfig, calculateActualWeight, getSetActualWeight, resolveExerciseProgressiveTarget, resolveDefaultExerciseDuration } from '../utils/workoutCalc';
 import { getCachedExercises } from '../utils/exerciseDbApi';
@@ -464,9 +465,8 @@ const ImmersiveWorkout = ({
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  const lastCelebrated10RM = React.useRef(
-    (typeof window !== 'undefined' && window.logymCelebrated10RM?.[ex?.id]) || 0
-  );
+  const lastCelebrated10RMByExRef = React.useRef({});
+  const lastUserSetCheckAtRef = React.useRef(0);
 
   useEffect(() => {
     if (!ex) return;
@@ -475,19 +475,27 @@ const ImmersiveWorkout = ({
       if (typeof window !== 'undefined' && !window.logymCelebrated10RM) {
         window.logymCelebrated10RM = {};
       }
+      const todayStr = getLocalYMD(new Date());
       const currentVal = Number(hint.rm10Number) || parseFloat(hint.rm10) || (hint.targetRepsNumber || 1);
       const alreadyCelebrated = Math.max(
-        lastCelebrated10RM.current,
-        (typeof window !== 'undefined' && Number(window.logymCelebrated10RM?.[ex.id])) || 0
+        lastCelebrated10RMByExRef.current[ex.id] || 0,
+        (typeof window !== 'undefined' && Number(window.logymCelebrated10RM?.[ex.id])) || 0,
+        readCelebrated10RM(ex.id, todayStr)
       );
 
       if (currentVal > 0 && currentVal > alreadyCelebrated) {
-        playSoundEffect('success', soundEnabled);
-        lastCelebrated10RM.current = currentVal;
+        lastCelebrated10RMByExRef.current[ex.id] = currentVal;
         if (typeof window !== 'undefined') {
           window.logymCelebrated10RM[ex.id] = currentVal;
         }
-        setShowHint(true);
+        writeCelebrated10RM(ex.id, currentVal, todayStr);
+
+        const justCheckedSet = lastUserSetCheckAtRef.current > 0 && (Date.now() - lastUserSetCheckAtRef.current) < 3000;
+        lastUserSetCheckAtRef.current = 0;
+        if (justCheckedSet) {
+          playSoundEffect('success', soundEnabled);
+          setShowHint(true);
+        }
       }
     }
   }, [ex, exerciseLogs, soundEnabled, getOverloadHint]);
@@ -588,6 +596,7 @@ const ImmersiveWorkout = ({
         if (ex.supersetId) {
            siblingIds = validExercises.filter(e => e.supersetId === ex.supersetId).map(e => e.id);
         }
+        lastUserSetCheckAtRef.current = Date.now();
         onToggleSet(ex.id, completedIdx, siblingIds, ex);
      }
   }, [activeTimer.idx, activeSetIdx, ex, onToggleSet, validExercises]);
@@ -1079,6 +1088,7 @@ const ImmersiveWorkout = ({
       if (ex.supersetId) {
          siblingIds = validExercises.filter(e => e.supersetId === ex.supersetId).map(e => e.id);
       }
+      lastUserSetCheckAtRef.current = Date.now();
       onToggleSet(ex.id, activeSetIdx, siblingIds, ex);
     }
     setSelectedSetIdx(null);
@@ -1335,7 +1345,7 @@ const ImmersiveWorkout = ({
                 <Brain size={24} />
               </button>
               {showHint && createPortal(
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 overscroll-contain touch-none">
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 overscroll-contain touch-pan-y">
                   <div className="absolute inset-0 bg-black/70 backdrop-blur-md animate-in fade-in" data-close-modal="true" onClick={() => setShowHint(false)} />
                   <div 
                     className="relative w-full max-w-[340px] mt-28 animate-in fade-in zoom-in-95 duration-300 pointer-events-auto text-center"
@@ -1792,7 +1802,7 @@ const ImmersiveWorkout = ({
 
       {/* FINISH CONFIRMATION MODAL */}
       {showFinishConfirm && (
-        <div className={`fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in overscroll-contain touch-none`}>
+        <div className={`fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in overscroll-contain touch-pan-y`}>
           <div className={`${t.bgCard} border border-white/10 p-6 rounded-3xl w-full max-w-sm shadow-2xl scale-in-center`}>
             <h3 className={`h1 ${t.textMain} mb-2`}>Selesai Latihan?</h3>
             <p className={`${t.textMuted} mb-6 body-lg`}>Yakin ingin menyelesaikan sesi latihan ini sekarang? Log latihan akan disimpan.</p>
@@ -1823,7 +1833,7 @@ const ImmersiveWorkout = ({
 
       {/* SET DETAILS MODAL (BOTTOM SHEET) */}
       {activeSetDetail !== null && createPortal(
-        <div className="fixed inset-0 z-[999] flex flex-col justify-end bg-black/50 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none" onClick={() => { setActiveSetDetail(null); setShowIntensityInfo(false); }}>
+        <div className="fixed inset-0 z-[999] flex flex-col justify-end bg-black/50 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y" onClick={() => { setActiveSetDetail(null); setShowIntensityInfo(false); }}>
           <div className={`w-full max-w-lg mx-auto bg-white/70 dark:bg-[#121a2f]/70 backdrop-blur-2xl border-t border-white/30 dark:border-white/10 shadow-2xl rounded-t-[2.5rem] p-6 pb-12 sm:pb-8 animate-in slide-in-from-bottom-1/2 duration-300 overscroll-contain`} onClick={e => e.stopPropagation()}>
             
             <div className="flex items-center justify-between mb-5">
@@ -1918,7 +1928,7 @@ const ImmersiveWorkout = ({
                         { label: 'Terlalu Ringan', rpe: 4, rir: 6, color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' },
                         { label: 'Cukup Menantang', rpe: 7, rir: 3, color: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20' },
                         { label: 'Berat Banget', rpe: 9, rir: 1, color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' },
-                        { label: 'Gagal Angkat (Failure)', rpe: 10, rir: 0, color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' }
+                        { label: 'Gagal Angkat', rpe: 10, rir: 0, color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' }
                       ].map(tag => (
                         <button
                           key={tag.label}
@@ -1996,12 +2006,12 @@ const ImmersiveWorkout = ({
                               const rir = rpeMode ? 10 - val : val;
                               
                               let notes = activeSetDetail.notes;
-                              const allTemplates = ['Terlalu Ringan', 'Cukup Menantang', 'Berat Banget', 'Gagal Angkat (Failure)'];
+                              const allTemplates = ['Terlalu Ringan', 'Cukup Menantang', 'Berat Banget', 'Gagal Angkat', 'Gagal Angkat (Failure)'];
                               if (!notes || allTemplates.includes(notes)) {
                                 if (rpe <= 4) notes = 'Terlalu Ringan';
                                 else if (rpe <= 7) notes = 'Cukup Menantang';
                                 else if (rpe <= 9) notes = 'Berat Banget';
-                                else notes = 'Gagal Angkat (Failure)';
+                                else notes = 'Gagal Angkat';
                               }
 
                               setActiveSetDetail({...activeSetDetail, rpe, rir, notes});

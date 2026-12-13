@@ -2,6 +2,26 @@
 
 const protectedBlobCache = new Map();
 const protectedBlobInflight = new Map();
+const MAX_PROTECTED_BLOB_CACHE = 12;
+
+const cacheProtectedBlobUrl = (key, blobUrl) => {
+  if (protectedBlobCache.has(key)) {
+    protectedBlobCache.delete(key);
+  }
+  protectedBlobCache.set(key, blobUrl);
+  while (protectedBlobCache.size > MAX_PROTECTED_BLOB_CACHE) {
+    const oldestKey = protectedBlobCache.keys().next().value;
+    const oldestUrl = protectedBlobCache.get(oldestKey);
+    protectedBlobCache.delete(oldestKey);
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function' && String(oldestUrl).startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(oldestUrl);
+      } catch {
+        // ignore revoke failure
+      }
+    }
+  }
+};
 
 export const toProtectedMediaUrl = (url) => {
   if (!url || typeof url !== 'string') return url;
@@ -65,7 +85,7 @@ export const loadProtectedVideoBlobUrl = async (rawUrl) => {
       const isWebm = rawUrl.toLowerCase().includes('webm');
       const blob = new Blob([cleanAb], { type: isWebm ? 'video/webm' : 'video/mp4' });
       const blobUrl = URL.createObjectURL(blob);
-      protectedBlobCache.set(safeUrl, blobUrl);
+      cacheProtectedBlobUrl(safeUrl, blobUrl);
       return blobUrl;
     } finally {
       protectedBlobInflight.delete(safeUrl);

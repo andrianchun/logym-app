@@ -7,6 +7,7 @@ import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firest
 import { auth, db } from '../firebase';
 import { cleanFirestoreData } from '../utils/historySync';
 import { hcAvailable, hcRequestPermissions } from '../utils/healthConnect';
+import useDialog from '../hooks/useDialog';
 
 // Naikkan tanggal ini tiap teks consent direvisi
 const CONSENT_VERSION = '2026-08-03';
@@ -14,6 +15,7 @@ const CONSENT_VERSION = '2026-08-03';
 const OnboardingFlow = ({ t, theme, onComplete }) => {
   const [step, setStep] = useState(0);
   const isDark = theme === 'dark';
+  const { dialog, showAlert } = useDialog(isDark);
 
   const STEPS = getSharedSteps(t);
 
@@ -61,19 +63,19 @@ const OnboardingFlow = ({ t, theme, onComplete }) => {
     try {
       const isAvail = await hcAvailable();
       if (!isAvail) {
-        alert('Health Connect belum tersedia atau belum di-install di perangkat ini.');
+        await showAlert('Health Connect belum tersedia atau belum terpasang di perangkat ini.', { title: 'Health Connect' });
         return;
       }
       await hcRequestPermissions();
-      alert('Berhasil terhubung ke Health Connect!');
+      await showAlert('Berhasil terhubung ke Health Connect!', { title: 'Health Connect', type: 'success' });
     } catch (e) {
-      alert('Gagal menghubungkan ke Health Connect.');
+      await showAlert('Gagal menghubungkan ke Health Connect.', { title: 'Health Connect', type: 'error' });
       console.error(e);
     }
   };
 
-  const handleAppleHealth = () => {
-    alert('Integrasi Apple Health saat ini belum tersedia untuk versi Web/Android.');
+  const handleAppleHealth = async () => {
+    await showAlert('Integrasi HealthKit saat ini belum tersedia untuk versi Web dan Android.', { title: 'Kesehatan Perangkat' });
   };
 
   const canProceed = () => {
@@ -214,6 +216,7 @@ const OnboardingFlow = ({ t, theme, onComplete }) => {
         </div>
       </div>
       </div>
+      {dialog}
     </div>
   );
 };

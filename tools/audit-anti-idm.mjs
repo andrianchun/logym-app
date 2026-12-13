@@ -19,7 +19,7 @@ const ok = [];
 const fail = (area, msg) => issues.push(`[FAIL][${area}] ${msg}`);
 const pass = (area, msg) => ok.push(`[PASS][${area}] ${msg}`);
 
-function walkFiles(dir, exts, skipDirs = new Set(['node_modules', '.git', 'dist', 'android', 'apk', 'ota', 'generator'])) {
+function walkFiles(dir, exts, skipDirs = new Set(['node_modules', '.git', 'dist', 'android', 'apk', 'ota'])) {
   const out = [];
   if (!fs.existsSync(dir)) return out;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -33,9 +33,10 @@ function walkFiles(dir, exts, skipDirs = new Set(['node_modules', '.git', 'dist'
   return out;
 }
 
-// 1. Audit source code (src/ + index.html)
+// 1. Audit source code (src/ + index.html + public/generator/index.html)
 const codeFiles = [
   path.join(ROOT, 'index.html'),
+  path.join(ROOT, 'public/generator/index.html'),
   ...walkFiles(path.join(ROOT, 'src'), ['.js', '.jsx', '.html']),
 ].filter((f) => fs.existsSync(f));
 
@@ -70,7 +71,7 @@ if (!downloadLinks) pass('Zero-Download', '0 link.download / <a download> di src
 
 // 2. Audit berkas media mentah di public/ (di luar public/apk/)
 const forbiddenExts = new Set(['.wav', '.mp3', '.ogg', '.mp4', '.webm', '.bin']);
-const publicFiles = walkFiles(path.join(ROOT, 'public'), null, new Set(['apk', 'generator']));
+const publicFiles = walkFiles(path.join(ROOT, 'public'), null, new Set(['apk']));
 const rawMediaHits = publicFiles.filter((f) => forbiddenExts.has(path.extname(f).toLowerCase()));
 if (rawMediaHits.length > 0) {
   for (const f of rawMediaHits) {

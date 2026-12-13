@@ -92,7 +92,7 @@ const LibManagerModal = ({ showLibManager, setShowLibManager, t, lang = { id: 'I
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none no-swipe" onClick={() => setShowLibManager(false)}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y no-swipe" onClick={() => setShowLibManager(false)}>
       <div className={`w-full max-w-md mx-auto ${t.bgCard} rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200 border ${t.border}`} onClick={e => e.stopPropagation()}>
          
          <div className={`p-4 border-b ${t.border} flex justify-between items-center shrink-0`}>

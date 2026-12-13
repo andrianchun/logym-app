@@ -19,5 +19,5 @@ Mengacu penuh pada konstitusi global [`E:\CODING\AGENTS.md`](file:///e:/CODING/A
   4. **Skalabilitas 1 MiB:** Kompres deret data via `summarizeHeartRate`, `compactDayBioData`, `buildBioDataWirePayload` (`deleteField()`), `compactExerciseSnapshot`, & `dayFingerprint`.
   5. **5-Layer Matrix & Modal Lock:** Uji di Floating Bar, Immersive, Tab Latihan, Kalender, Cloud Sync; modal pakai `overflow = 'hidden'`, `data-close-modal="true"`, YouTube `postMessage`.
 - **AI Domain Lock (Coach Logy):** Terkunci khusus pada gym, latihan beban, kebugaran, & nutrisi olahraga. Tolak topik di luar olahraga, dilarang mengarang beban/repetisi, gunakan ringkasan konteks hemat token.
-- **Updater & Perintah Baku:** Capgo OTA (`/ota/version.json`); `npm run dev`, `npm run build`, `npm run sync:android`, dan suite test `node src/utils/*.test.mjs`.
+- **Updater & Perintah Baku:** Capgo OTA (`/ota/version.json`); `npm run dev`, `npm test` (menjalankan `tools/audit-sync-invariants.mjs`, `tools/audit-anti-idm.mjs`, & seluruh `src/utils/*.test.mjs` — wajib lulus mengacu `AUDIT.md` Insiden 1–17), `npm run build`, `npm run sync:android`.
 - **Dokumen Terkait:** [`design.md`](./design.md), [`SCHEMA.md`](./SCHEMA.md), [`PROGRESS.md`](./PROGRESS.md), [`releaseprotocol.md`](./releaseprotocol.md), [`AUDIT.md`](./AUDIT.md), [`VIDEO_ASSETS_MONITOR.md`](./VIDEO_ASSETS_MONITOR.md).

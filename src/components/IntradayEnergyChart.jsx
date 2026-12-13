@@ -46,13 +46,13 @@ const WorkoutBubblePin = ({ cx, cy, count = 1, isDark }) => {
       </g>
       {count > 1 && (
         <g>
-          <circle cx={cx + 8.5} cy={bubbleY - 8.5} r={5.5} fill="#0ea5e9" stroke={ringStroke} strokeWidth={1.25} />
+          <circle cx={cx + 10} cy={bubbleY - 10} r={10} fill="#0ea5e9" stroke={ringStroke} strokeWidth={1.25} />
           <text
-            x={cx + 8.5}
-            y={bubbleY - 5.8}
+            x={cx + 10}
+            y={bubbleY - 5}
             textAnchor="middle"
             fill="#ffffff"
-            fontSize="7.5"
+            fontSize="16"
             fontWeight="900"
           >
             {count}
@@ -212,7 +212,7 @@ const IntradayEnergyChart = ({
 
       {/* Kurva Line / Area Intraday */}
       <div className="w-full h-56 select-none">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
           <ComposedChart data={points} margin={{ top: 36, right: 22, left: -24, bottom: 0 }}>
             <defs>
               <linearGradient id="intradayEnergyFill" x1="0" y1="0" x2="0" y2="1">
@@ -223,7 +223,7 @@ const IntradayEnergyChart = ({
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: axisColor, fontWeight: 600 }}
+              tick={{ fontSize: 16, fill: axisColor, fontWeight: 600 }}
               axisLine={false}
               tickLine={false}
               interval="preserveStartEnd"
@@ -232,7 +232,7 @@ const IntradayEnergyChart = ({
             <YAxis
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
-              tick={{ fontSize: 11, fill: axisColor, fontWeight: 600 }}
+              tick={{ fontSize: 16, fill: axisColor, fontWeight: 600 }}
               axisLine={false}
               tickLine={false}
             />
@@ -248,7 +248,7 @@ const IntradayEnergyChart = ({
                   value: 'Sekarang',
                   position: 'top',
                   fill: isDark ? '#34d399' : '#059669',
-                  fontSize: 11,
+                  fontSize: 16,
                   fontWeight: 700,
                 }}
               />

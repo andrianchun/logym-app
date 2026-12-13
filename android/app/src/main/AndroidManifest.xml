@@ -51,7 +51,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Memasang APK pembaruan dari dalam aplikasi (lihat ApkInstallerPlugin.kt). Android tetap
-         menampilkan dialog "Install" â€” izin ini cuma menghapus langkah mampir ke browser.
+         menampilkan dialog "Install" — izin ini cuma menghapus langkah mampir ke browser.
          CATATAN: izin sensitif di Play Store; cabut kalau Logym nanti didistribusikan lewat Play. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -76,12 +76,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- 4 izin ini dulu KETINGGALAN padahal healthConnect.js sudah minta tipe-tipe ini di
-         READ_TYPES â€” akibatnya calories/height/oxygenSaturation/bloodPressure selalu balik
+         READ_TYPES — akibatnya calories/height/oxygenSaturation/bloodPressure selalu balik
          kosong walau kodenya kelihatan benar (Health Connect gak bisa kasih izin utk tipe
          yang gak dideklarasikan manifest-nya, sama seperti READ_HEALTH_DATA_HISTORY di bawah). -->
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <!-- Banyak sumber (mis. Samsung Health) cuma nulis TotalCaloriesBurned, gak pernah
-         ActiveCaloriesBurned â€” tanpa izin ini query kalori balik kosong terus. -->
+         ActiveCaloriesBurned — tanpa izin ini query kalori balik kosong terus. -->
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_HEIGHT" />
     <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
@@ -96,7 +96,7 @@
     <uses-permission android:name="android.permission.health.WRITE_BASAL_METABOLIC_RATE" />
     <!-- WRITE_BONE_MASS / WRITE_LEAN_BODY_MASS / WRITE_BODY_WATER_MASS dihapus: plugin capgo
          tidak punya identifier untuk ketiga record itu, jadi izinnya cuma diminta tanpa pernah
-         bisa dipakai â€” dan izin health yang tak terpakai jadi sorotan saat audit Play Store. -->
+         bisa dipakai — dan izin health yang tak terpakai jadi sorotan saat audit Play Store. -->
     <!-- Buat nulis kalori terbakar per sesi latihan (lihat hcWriteWorkoutCalories) -->
     <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
     <!-- Buat nulis SESI LATIHAN lengkap dengan jenis olahraga, lewat plugin lokal
@@ -106,7 +106,7 @@
     <!-- Buat BACA SESI LATIHAN eksternal (misal: sepedahan, lari dari Samsung Health / Strava)
          lewat plugin capgo (Health.queryWorkouts). Health Connect butuh izin ini agar daftar sesi latihan bisa terbaca. -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
-    <!-- Tanpa ini, Health Connect cuma kasih akses baca 30 hari terakhir â€” backfill histori
+    <!-- Tanpa ini, Health Connect cuma kasih akses baca 30 hari terakhir — backfill histori
          yang lebih lama gak akan dapat apa-apa. Plugin @capgo/capacitor-health minta ini lewat
          requestHistoryAccess:true (lihat utils/healthConnect.js), tapi izinnya sendiri WAJIB
          dideklarasikan di sini oleh app yang makai, gak ikut ter-auto-merge dari plugin. -->

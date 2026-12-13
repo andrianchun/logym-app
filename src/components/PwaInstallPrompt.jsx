@@ -71,7 +71,7 @@ export default function PwaInstallPrompt({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200 overscroll-contain touch-none no-swipe">
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200 overscroll-contain touch-pan-y no-swipe">
       <div className="w-full max-w-sm rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center animate-in zoom-in-95 duration-300 bg-[#0d1410] border border-white/10 text-white">
         <div className="w-16 h-16 rounded-2xl mb-4 shadow-xl border border-white/10 bg-black/40 p-2 flex items-center justify-center overflow-hidden">
           <img 

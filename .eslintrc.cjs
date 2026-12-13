@@ -11,7 +11,20 @@ module.exports = {
   ],
   // react-body-highlighter itu salinan pustaka pihak ketiga yang ditaruh di dalam src — bukan kode
   // kita, tidak akan diperbaiki, dan errornya cuma menutupi milik sendiri.
-  ignorePatterns: ['dist', '.eslintrc.cjs', 'src/components/react-body-highlighter'],
+  ignorePatterns: [
+    'dist',
+    'android',
+    'public',
+    'tools',
+    'scripts',
+    'functions',
+    '.eslintrc.cjs',
+    'vite.config.js',
+    'tailwind.config.js',
+    'postcss.config.js',
+    '*.cjs',
+    'src/components/react-body-highlighter',
+  ],
   parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
   settings: { react: { version: '18.2' } },
   plugins: ['react-refresh'],

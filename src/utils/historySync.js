@@ -783,7 +783,95 @@ export const reconcileHistory = (prev, serverData, baseline, snapshotYear) => {
     const localExists = prev && prev[d] !== undefined;
     // Tanggal yang belum pernah ada di device ini selalu aman diambil.
     const hasUnsavedLocal = localExists && dayFingerprint(prev[d]) !== nextBaseline[d];
-    if (hasUnsavedLocal) { kept.push(d); return; }
+    if (hasUnsavedLocal) {
+      // Meskipun non-workout lokal (mis. bioData.targetCalories) punya perubahan belum terkirim,
+      // jika daftar ID workout lokal belum diubah terhadap baseline (tidak ada tambah/hapus sesi),
+      // tetap gabungkan workout baru atau status 'completed' dari perangkat lain agar tidak tertahan.
+      if (prev[d] && typeof prev[d] === 'object' && !prev[d]._delete && serverData[d]?.workouts !== undefined) {
+        const rawSrvWorkouts = workoutsToArray(serverData[d].workouts);
+        if (Array.isArray(rawSrvWorkouts)) {
+          const serverWorkouts = rawSrvWorkouts.map(compactWorkout);
+          const localWorkouts = Array.isArray(prev[d].workouts) ? prev[d].workouts : [];
+          const baselineIds = workoutIdsFromBaseline(nextBaseline[d]);
+          const localIds = localWorkouts
+            .map(w => String(w?.id))
+            .filter(id => id !== 'undefined' && id !== 'null');
+          const sameWorkoutIdsAsBaseline =
+            localIds.length === baselineIds.length &&
+            localIds.every((id, idx) => id === baselineIds[idx]);
+
+          if (sameWorkoutIdsAsBaseline) {
+            const serverById = new Map();
+            serverWorkouts.forEach(sw => {
+              if (sw && sw.id !== undefined && sw.id !== null) serverById.set(String(sw.id), sw);
+            });
+            const localIdSet = new Set(localIds);
+            const merged = localWorkouts.map(lw => {
+              if (!lw || lw.id === undefined || lw.id === null) return lw;
+              const sw = serverById.get(String(lw.id));
+              if (sw && sw.status === 'completed' && lw.status !== 'completed') return sw;
+              return lw;
+            });
+            serverWorkouts.forEach(sw => {
+              if (!sw || sw.id === undefined || sw.id === null) return;
+              if (!localIdSet.has(String(sw.id))) {
+                localIdSet.add(String(sw.id));
+                merged.push(sw);
+              }
+            });
+            if (stableStringify(merged) !== stableStringify(localWorkouts)) {
+              next[d] = { ...(next[d] || prev[d]), workouts: merged };
+            }
+          }
+        }
+      }
+
+      // Gabungkan field Health Connect non-manual dari server jika lokal belum memilikinya
+      // atau nilai steps server lebih tinggi (mencegah PWA menimpa data steps APK yang lebih baru).
+      if (prev[d] && typeof prev[d] === 'object' && !prev[d]._delete && serverData[d] && typeof serverData[d] === 'object') {
+        const curDay = next[d] || prev[d];
+        if (serverData[d].bioData && typeof serverData[d].bioData === 'object') {
+          const srvBio = compactDayBioData(serverData[d].bioData, d);
+          const localBio = curDay.bioData || {};
+          const manualFlags = localBio._manualFlags || {};
+          const HC_MERGEABLE_KEYS = [
+            'steps', 'stepMinutes', 'distance',
+            'sleep', 'sleepAwake', 'sleepRem', 'sleepLight', 'sleepDeep', 'sleepLog',
+            'heartRate', 'minHeartRate', 'maxHeartRate', 'restingHeartRate', 'heartRateLog',
+            'hrv', 'oxygenSaturation', 'oxygenSaturationLog', 'bloodPressure', 'bloodPressureLog',
+            'hcCalories', 'hcCaloriesType',
+          ];
+          const bioPatch = {};
+          let hasBioPatch = false;
+          for (let i = 0; i < HC_MERGEABLE_KEYS.length; i++) {
+            const k = HC_MERGEABLE_KEYS[i];
+            if (srvBio[k] === undefined || srvBio[k] === null) continue;
+            if (manualFlags[k] !== undefined) continue;
+            const localVal = localBio[k];
+            const shouldTake =
+              localVal === undefined ||
+              localVal === null ||
+              (k === 'steps' && Number(srvBio.steps) > Number(localVal || 0));
+            if (shouldTake && stableStringify(localVal) !== stableStringify(srvBio[k])) {
+              bioPatch[k] = srvBio[k];
+              hasBioPatch = true;
+            }
+          }
+          if (hasBioPatch) {
+            next[d] = { ...curDay, bioData: { ...localBio, ...bioPatch } };
+          }
+        }
+        const curDayAfterBio = next[d] || prev[d];
+        if (serverData[d].deletedProjected && typeof serverData[d].deletedProjected === 'object') {
+          const mergedDeleted = { ...(serverData[d].deletedProjected || {}), ...(curDayAfterBio.deletedProjected || {}) };
+          if (stableStringify(mergedDeleted) !== stableStringify(curDayAfterBio.deletedProjected || {})) {
+            next[d] = { ...curDayAfterBio, deletedProjected: mergedDeleted };
+          }
+        }
+      }
+      kept.push(d);
+      return;
+    }
 
     const rawWorkoutsArr = serverData[d]?.workouts !== undefined
       ? workoutsToArray(serverData[d].workouts)
@@ -978,4 +1066,88 @@ export const sessionsPendingSave = (workouts, exercisesOf, exerciseLogs, skipped
     .filter((w) => w && w.status !== 'completed' && !kecuali.has(String(w.id)))
     .filter((w) => isSessionFullyLogged(w, exercisesOf(w) || [], exerciseLogs, skippedExercises))
     .map((w) => String(w.id));
+};
+
+export const sessionContentFingerprint = (payload) => stableStringify({
+  exerciseLogs: payload?.exerciseLogs || {},
+  skippedExercises: payload?.skippedExercises || {},
+  extraExercises: Array.isArray(payload?.extraExercises) ? payload.extraExercises : [],
+});
+
+export const isSessionAlreadyCompleted = (payload, dayHistory) => {
+  if (!payload || !dayHistory || !Array.isArray(dayHistory.workouts)) return false;
+  const completedWorkouts = dayHistory.workouts.filter((w) => w?.status === 'completed');
+  if (completedWorkouts.length === 0) return false;
+
+  if (Array.isArray(payload.extraExercises) && payload.extraExercises.length > 0) return false;
+
+  const logEntries = Object.entries(payload.exerciseLogs || {});
+  const skipEntries = Object.entries(payload.skippedExercises || {}).filter(([, val]) => Boolean(val));
+  if (logEntries.length === 0 && skipEntries.length === 0) return true;
+
+  const completedLogs = {};
+  const completedSkipped = {};
+  completedWorkouts.forEach((w) => {
+    if (w.log && typeof w.log === 'object') Object.assign(completedLogs, w.log);
+    if (w.skipped && typeof w.skipped === 'object') Object.assign(completedSkipped, w.skipped);
+  });
+
+  const allLogsSaved = logEntries.every(
+    ([k, sets]) => completedLogs[k] !== undefined && stableStringify(completedLogs[k]) === stableStringify(sets)
+  );
+  if (!allLogsSaved) return false;
+
+  return skipEntries.every(([k, val]) => Boolean(completedSkipped[k]) === Boolean(val));
+};
+
+export const shouldRestoreRemoteSession = (kandidat, localPayload, localSavedAt, dayHistory, bobotFn) => {
+  if (!kandidat?._p || Object.keys(kandidat._p.exerciseLogs || {}).length === 0) return false;
+  if (isSessionAlreadyCompleted(kandidat._p, dayHistory)) return false;
+
+  const kandidatFp = sessionContentFingerprint(kandidat._p);
+  if (localPayload && kandidatFp === sessionContentFingerprint(localPayload)) return false;
+  if (dayHistory?._activeSession && kandidatFp === sessionContentFingerprint(dayHistory._activeSession)) return false;
+
+  const bobotLokal = typeof bobotFn === 'function' ? bobotFn(localPayload) : 0;
+  if (kandidat._bobot < bobotLokal) return false;
+  if (kandidat._bobot === bobotLokal && localSavedAt && kandidat.savedAt <= localSavedAt) return false;
+
+  return true;
+};
+
+const CELEBRATED_10RM_STORAGE_KEY = 'logym_celebrated_10rm_v1';
+
+export const readCelebrated10RM = (exId, dateStr) => {
+  if (exId === undefined || exId === null || !dateStr) return 0;
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(CELEBRATED_10RM_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.date !== dateStr || !parsed.map || typeof parsed.map !== 'object') return 0;
+    return Number(parsed.map[String(exId)]) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+export const writeCelebrated10RM = (exId, val, dateStr) => {
+  if (exId === undefined || exId === null || !dateStr) return;
+  const numVal = Number(val) || 0;
+  if (numVal <= 0) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    let current = null;
+    try {
+      const raw = localStorage.getItem(CELEBRATED_10RM_STORAGE_KEY);
+      if (raw) current = JSON.parse(raw);
+    } catch { /* diabaikan */ }
+    const map = (current && current.date === dateStr && current.map && typeof current.map === 'object')
+      ? { ...current.map }
+      : {};
+    const prevVal = Number(map[String(exId)]) || 0;
+    if (numVal <= prevVal) return;
+    map[String(exId)] = numVal;
+    localStorage.setItem(CELEBRATED_10RM_STORAGE_KEY, JSON.stringify({ date: dateStr, map }));
+  } catch { /* diabaikan */ }
 };

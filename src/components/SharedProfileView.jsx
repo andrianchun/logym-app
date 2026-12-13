@@ -41,6 +41,7 @@ export default function SharedProfileView({
   onBadgeActionClick
 }) {
   const { dialog, showAlert, showConfirm } = useDialog(isDark);
+  const activeLocale = (typeof document !== 'undefined' && document.documentElement.lang) || 'id-ID';
   
   const [posts, setPosts] = useState([]);
   const [followerCount, setFollowerCount] = useState(0);
@@ -468,7 +469,7 @@ export default function SharedProfileView({
         {/* PR Detail Modal for Profile */}
         {activePrModal && createPortal(
           <div 
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-none"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-in fade-in overscroll-contain touch-pan-y"
             onClick={() => setActivePrModal(null)}
           >
             <div 
@@ -499,7 +500,7 @@ export default function SharedProfileView({
                         <p className="text-xs font-bold text-white">Bench Press (Dada)</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
                           {prData.big3.bench.name || 'Flat Bench Press'}
-                          {prData.big3.bench.date && ` • ${new Date(prData.big3.bench.date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                          {prData.big3.bench.date && ` • ${new Date(prData.big3.bench.date + 'T12:00:00').toLocaleDateString(activeLocale, { day: 'numeric', month: 'short', year: 'numeric' })}`}
                         </p>
                       </div>
                       <span className="text-base font-black text-blue-400 shrink-0 whitespace-nowrap">
@@ -512,7 +513,7 @@ export default function SharedProfileView({
                         <p className="text-xs font-bold text-white">Squat (Paha & Kaki)</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
                           {prData.big3.squat.name || 'Barbell Squat'}
-                          {prData.big3.squat.date && ` • ${new Date(prData.big3.squat.date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                          {prData.big3.squat.date && ` • ${new Date(prData.big3.squat.date + 'T12:00:00').toLocaleDateString(activeLocale, { day: 'numeric', month: 'short', year: 'numeric' })}`}
                         </p>
                       </div>
                       <span className="text-base font-black text-blue-400 shrink-0 whitespace-nowrap">
@@ -525,7 +526,7 @@ export default function SharedProfileView({
                         <p className="text-xs font-bold text-white">Deadlift (Punggung Bawah & Posterior)</p>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
                           {prData.big3.deadlift.name || 'Deadlift'}
-                          {prData.big3.deadlift.date && ` • ${new Date(prData.big3.deadlift.date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                          {prData.big3.deadlift.date && ` • ${new Date(prData.big3.deadlift.date + 'T12:00:00').toLocaleDateString(activeLocale, { day: 'numeric', month: 'short', year: 'numeric' })}`}
                         </p>
                       </div>
                       <span className="text-base font-black text-blue-400 shrink-0 whitespace-nowrap">
@@ -565,7 +566,7 @@ export default function SharedProfileView({
                       <div className="flex justify-between">
                         <span className="text-slate-400">Tanggal:</span>
                         <span className="font-bold text-white">
-                          {new Date(prData.maxSessionVolume.date + 'T12:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                          {new Date(prData.maxSessionVolume.date + 'T12:00:00').toLocaleDateString(activeLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                         </span>
                       </div>
                     )}
@@ -762,7 +763,7 @@ export default function SharedProfileView({
                         </h4>
                         {post.timestamp && (
                           <span className={`text-xs font-bold shrink-0 ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
-                            {post.timestamp?.toDate ? post.timestamp.toDate().toLocaleDateString('id-ID', {day: 'numeric', month: 'short'}) : ''}
+                            {post.timestamp?.toDate ? post.timestamp.toDate().toLocaleDateString(activeLocale, {day: 'numeric', month: 'short'}) : ''}
                           </span>
                         )}
                       </div>
@@ -821,7 +822,7 @@ export default function SharedProfileView({
 
       {/* Badge Detail Modal */}
       {selectedBadgeInfo && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150 overscroll-contain touch-none" onClick={() => setSelectedBadgeInfo(null)}>
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150 overscroll-contain touch-pan-y" onClick={() => setSelectedBadgeInfo(null)}>
            <div className={`w-full max-w-sm rounded-3xl p-6 shadow-2xl border animate-in zoom-in-95 duration-200 flex flex-col items-center text-center overscroll-contain ${isDark ? 'bg-slate-900 border-white/10' : 'bg-white border-slate-200'}`} onClick={e => e.stopPropagation()}>
               <div className={`w-28 h-28 rounded-full ${selectedBadgeInfo.ach.bg} ${selectedBadgeInfo.ach.color} flex items-center justify-center mb-5 shadow-sm relative ${selectedBadgeInfo.ach.borderColor ? `border-2 ${selectedBadgeInfo.ach.borderColor}` : ''} overflow-hidden ${!selectedBadgeInfo.isUnlocked ? 'opacity-50 grayscale' : ''}`}>
                  {selectedBadgeInfo.ach.imageUrl ? (

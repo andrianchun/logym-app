@@ -2230,5 +2230,96 @@ export const resolveExerciseProgressiveTarget = ({
   };
 };
 
+/**
+ * Menyaring daftar `extraExercises` yang masih menggantung di sesi aktif agar tidak muncul ganda
+ * jika instance latihan ekstra tersebut sudah tersimpan di dalam workout `adhoc`.
+ * Sengaja hanya mencocokkan ID instance milik workout `adhoc` (bukan nama/ID program reguler),
+ * supaya pengguna selalu bisa menambahkan gerakan apa pun sebagai Latihan Ekstra meski gerakan
+ * yang sama ada di program terjadwal atau sesi ekstra yang sudah selesai lebih dulu.
+ */
+export const filterDisplayExtraExercises = (extraExercises, sourceWorkouts) => {
+  const savedAdhocInstanceIds = new Set();
+  (sourceWorkouts || []).forEach((w) => {
+    if (!w || w.programId !== 'adhoc') return;
+    (w.exercises || []).forEach((e) => {
+      if (!e || e.id === undefined || e.id === null) return;
+      const eid = String(e.id);
+      savedAdhocInstanceIds.add(eid);
+      if (w.id) savedAdhocInstanceIds.add(`${eid}-${w.id}`);
+    });
+  });
+
+  return (extraExercises || []).filter((ex) => {
+    if (!ex) return false;
+    const exId = ex.id !== undefined && ex.id !== null ? String(ex.id) : '';
+    return !exId || !savedAdhocInstanceIds.has(exId);
+  });
+};
+
+export const upsertPlannedAdhocExercise = (workouts, newEx, nowMs = Date.now()) => {
+  const list = Array.isArray(workouts) ? workouts : [];
+  if (!newEx) return { workouts: list, added: false, duplicate: false, workoutId: null };
+
+  const idx = list.findIndex((w) => w && w.programId === 'adhoc' && w.status !== 'completed');
+  if (idx >= 0) {
+    const existing = list[idx];
+    const targetName = (newEx.name || '').toLowerCase().trim();
+    const targetId = newEx.id !== undefined && newEx.id !== null ? String(newEx.id) : '';
+    const isDuplicate = (existing.exercises || []).some((e) => {
+      if (!e) return false;
+      const eName = (e.name || '').toLowerCase().trim();
+      const eId = e.id !== undefined && e.id !== null ? String(e.id) : '';
+      return (targetName && eName === targetName) || (targetId && eId === targetId);
+    });
+    if (isDuplicate) {
+      return { workouts: list, added: false, duplicate: true, workoutId: existing.id };
+    }
+    const next = list.map((w, i) =>
+      i === idx ? { ...w, exercises: [...(w.exercises || []), newEx] } : w
+    );
+    return { workouts: next, added: true, duplicate: false, workoutId: existing.id };
+  }
+
+  const created = {
+    id: `adhoc_${nowMs}`,
+    programId: 'adhoc',
+    programName: 'Ekstra',
+    status: 'planned',
+    log: {},
+    exercises: [newEx],
+  };
+  return { workouts: [...list, created], added: true, duplicate: false, workoutId: created.id };
+};
+
+export const removePlannedAdhocExercise = (workouts, exId) => {
+  if (!Array.isArray(workouts) || !exId) return workouts;
+  const targetStr = String(exId);
+  let changed = false;
+  const next = [];
+
+  for (let i = 0; i < workouts.length; i++) {
+    const w = workouts[i];
+    if (w && w.programId === 'adhoc' && w.status !== 'completed') {
+      const oldExs = Array.isArray(w.exercises) ? w.exercises : [];
+      const filteredExs = oldExs.filter((e) => {
+        if (!e) return false;
+        const eid = e.id !== undefined && e.id !== null ? String(e.id) : '';
+        const compound = w.id ? `${eid}-${w.id}` : '';
+        return eid !== targetStr && compound !== targetStr;
+      });
+      if (filteredExs.length !== oldExs.length) {
+        changed = true;
+        if (filteredExs.length > 0) {
+          next.push({ ...w, exercises: filteredExs });
+        }
+        continue;
+      }
+    }
+    next.push(w);
+  }
+
+  return changed ? next : workouts;
+};
+
 
 

@@ -1,5 +1,5 @@
 import { db } from '../firebase';
-import { collection, addDoc, getDoc, getDocs, query, where, doc, updateDoc, setDoc, increment, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, addDoc, getDoc, getDocs, query, where, limit, doc, updateDoc, setDoc, increment, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { cleanFirestoreData } from './historySync';
 
 export const BAD_WORDS = [
@@ -49,9 +49,9 @@ export const censorBadWords = (text) => {
 
 export const reportPost = async (postId, reporterId, reason) => {
     try {
-        await addDoc(collection(db, 'logym_community_reports'), {
+        await addDoc(collection(db, 'logym_community_reports'), cleanFirestoreData({
             type: 'post', targetId: postId, reporterId, reason, timestamp: serverTimestamp()
-        });
+        }));
         const postRef = doc(db, 'logym_community_posts', postId);
         const postSnap = await getDoc(postRef);
         if (postSnap.exists()) {
@@ -82,7 +82,7 @@ export const banUserGlobal = async (userId) => {
         }), { merge: true });
 
         // Hide all posts from this user
-        const q = query(collection(db, 'logym_community_posts'), where('userId', '==', userId));
+        const q = query(collection(db, 'logym_community_posts'), where('userId', '==', userId), limit(200));
         const snap = await getDocs(q);
         const batch = writeBatch(db);
         snap.docs.forEach(doc => {
@@ -112,7 +112,7 @@ export const unbanUserGlobal = async (userId) => {
 
 export const getBannedUsers = async () => {
     try {
-        const q = query(collection(db, 'logym_users'), where('hasBeenBanned', '==', true));
+        const q = query(collection(db, 'logym_users'), where('hasBeenBanned', '==', true), limit(200));
         const snap = await getDocs(q);
         return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     } catch (error) {
@@ -123,9 +123,9 @@ export const getBannedUsers = async () => {
 
 export const reportUser = async (targetUserId, reporterId, reason) => {
     try {
-        await addDoc(collection(db, 'logym_community_reports'), {
+        await addDoc(collection(db, 'logym_community_reports'), cleanFirestoreData({
             type: 'user', targetId: targetUserId, reporterId, reason, timestamp: serverTimestamp()
-        });
+        }));
         const localBlocked = JSON.parse(localStorage.getItem('lyfit_blocked_users_local') || '[]');
         if (!localBlocked.includes(targetUserId)) {
             localBlocked.push(targetUserId);

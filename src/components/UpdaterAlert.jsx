@@ -97,9 +97,9 @@ export default function UpdaterAlert({
   const downloading = progress !== null && progress !== undefined;
   const [isTriggering, setIsTriggering] = useState(false);
 
-  // Kunci scroll background saat dialog update wajib terbuka tanpa merusak touch event tombol
+  // Kunci scroll background saat dialog update terbuka tanpa merusak touch event tombol
   useEffect(() => {
-    if (!open || !force) return;
+    if (!open) return;
     const originalOverflow = document.body.style.overflow;
     const originalHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -108,7 +108,7 @@ export default function UpdaterAlert({
       document.body.style.overflow = originalOverflow;
       document.documentElement.style.overflow = originalHtmlOverflow;
     };
-  }, [open, force]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -137,7 +137,7 @@ export default function UpdaterAlert({
     // Scrim sengaja TIDAK ikut di-fade: elemen ber-backdrop-filter yang animasi opacity-nya
     // sendiri bikin blur baru menyala setelah animasi selesai (kedipan layer).
     return (
-      <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-center p-6 bg-black/80 backdrop-blur-md overscroll-contain select-none no-swipe">
+      <div data-no-escape="true" className="fixed inset-0 z-[99999] flex flex-col items-center justify-center p-6 bg-black/80 backdrop-blur-md overscroll-contain select-none no-swipe">
         <div className={`w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl ${t.bgCardSolid} border ${t.border} ${t.textMain} flex flex-col items-center text-center animate-in zoom-in-95 duration-500 overscroll-contain touch-auto select-auto`}>
           <div className="pt-8 pb-4">
             <img src="/icon-512.webp" alt="LOGYM Logo" className="w-24 h-24 mx-auto rounded-2xl shadow-lg mb-4 bg-white/5 border border-white/10 p-2" />
@@ -218,9 +218,9 @@ export default function UpdaterAlert({
       <div className={`relative z-10 w-full sm:max-w-sm ${t.bgCardSolid} ${t.textMain} rounded-t-3xl rounded-b-none sm:rounded-2xl px-5 pt-5 pb-[max(env(safe-area-inset-bottom,0px),1.25rem)] sm:p-5 shadow-2xl shadow-black/80 border-t sm:border ${t.border} flex flex-col gap-3.5 overflow-hidden select-none animate-in slide-in-from-bottom-6 duration-300 ring-1 ring-black/5 dark:ring-white/10 sm:mb-6`}>
         {/* Tombol tutup disembunyikan saat mengunduh supaya kartu (dan progresnya) tidak hilang di tengah jalan */}
         {!downloading && (
-          <div className="absolute top-3.5 right-3.5">
-            <button onClick={onClose} className={`p-1 rounded-full ${t.textMuted} hover:${t.textMain} transition-colors`}>
-              <X size={18} />
+          <div className="absolute top-3 right-3">
+            <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.textMuted} hover:${t.textMain} transition-colors`}>
+              <X size={20} />
             </button>
           </div>
         )}

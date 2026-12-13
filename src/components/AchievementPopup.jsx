@@ -65,7 +65,7 @@ const AchievementPopup = ({ achievements, onClose, soundEnabled, playSoundEffect
   const btnShadow = t?.bgAccent ? '' : 'shadow-[#3b82f6]/30';
 
   return (
-    <div className="fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex flex-col justify-center p-4 animate-in fade-in overscroll-contain touch-none no-swipe" onClick={handleClose}>
+    <div className="fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex flex-col justify-center p-4 animate-in fade-in overscroll-contain touch-pan-y no-swipe" onClick={handleClose}>
       <div className={`w-full max-w-sm mx-auto relative rounded-3xl overflow-hidden ${isDark ? 'bg-slate-900 border border-white/10' : 'bg-white border border-black/10'} shadow-2xl animate-in zoom-in-95 duration-200`} onClick={e => e.stopPropagation()}>
         
         {/* Glow Background */}

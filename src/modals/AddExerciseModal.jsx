@@ -20,8 +20,13 @@ const AddExerciseModal = ({
   const [equipFilter, setEquipFilter] = useState([]);
   const [levelFilter, setLevelFilter] = useState([]);
   const [showFilters, setShowFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(100);
 
   const [onlineExercises, setOnlineExercises] = useState(getCachedExercises());
+
+  React.useEffect(() => {
+    setVisibleCount(100);
+  }, [deferredSearch, muscleFilter, equipFilter, levelFilter, activeAddModalTarget]);
 
   const toggleFilter = (arr, setArr, val) => {
     setArr(prev => prev.includes(val) ? prev.filter(x => x !== val) : [...prev, val]);
@@ -34,23 +39,27 @@ const AddExerciseModal = ({
   const combinedLibrary = React.useMemo(() => {
     const onlineMap = new Map();
     onlineExercises.forEach(ex => {
-      onlineMap.set(ex.name.trim().toLowerCase(), ex);
-      if (ex.id) onlineMap.set(String(ex.id), ex);
+      const nameKey = (ex?.name || '').trim().toLowerCase();
+      if (nameKey) onlineMap.set(nameKey, ex);
+      if (ex?.id) onlineMap.set(String(ex.id), ex);
     });
 
     const localMap = new Map();
     exerciseLibrary.forEach(localEx => {
       const aliasTargetId = exerciseAliasMap?.[String(localEx.id)];
       const onlineExByAlias = aliasTargetId ? onlineMap.get(aliasTargetId) : null;
-      const canonicalName = onlineExByAlias ? onlineExByAlias.name : localEx.name;
+      const canonicalName = onlineExByAlias ? onlineExByAlias.name : (localEx.name || '');
       const key = canonicalName.trim().toLowerCase();
-      if (!localMap.has(key)) {
+      if (key && !localMap.has(key)) {
         localMap.set(key, { ...localEx, name: canonicalName });
       }
     });
 
     const deduplicatedLocal = Array.from(localMap.values());
-    const onlineToAdd = onlineExercises.filter(ex => !localMap.has(ex.name.trim().toLowerCase()));
+    const onlineToAdd = onlineExercises.filter(ex => {
+      const nameKey = (ex?.name || '').trim().toLowerCase();
+      return nameKey && !localMap.has(nameKey);
+    });
     return [...deduplicatedLocal, ...onlineToAdd];
   }, [exerciseLibrary, onlineExercises]);
 
@@ -109,8 +118,10 @@ const AddExerciseModal = ({
       });
     }
 
-    return list.slice(0, 100);
+    return list;
   }, [indexedLibrary, muscleFilter, equipFilter, levelFilter, deferredSearch, ownScores]);
+
+  const visibleExercises = useMemo(() => filteredLib.slice(0, visibleCount), [filteredLib, visibleCount]);
 
   React.useEffect(() => {
     if (!activeAddModalTarget) return;
@@ -135,7 +146,7 @@ const AddExerciseModal = ({
     <div 
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-sm flex flex-col justify-center p-4 animate-in fade-in overscroll-contain touch-none no-swipe"
+      className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-sm flex flex-col justify-center p-4 animate-in fade-in overscroll-contain touch-pan-y no-swipe"
       onClick={() => setActiveAddModalTarget(null)}
     >
       <div 
@@ -221,7 +232,7 @@ const AddExerciseModal = ({
             </div>
             
             <div className="p-3 overflow-y-auto flex-1 hide-scrollbar space-y-2.5">
-              {filteredLib.map((ex, idx) => (
+              {visibleExercises.map((ex, idx) => (
                 <UnifiedExerciseCard
                   key={ex.id || `${ex.name}-${idx}`}
                   t={t} lang={lang} ex={ex}
@@ -229,7 +240,9 @@ const AddExerciseModal = ({
                     <button 
                       onClick={(e) => {
                         e.stopPropagation();
-                        const exToAdd = ex.source === 'exercisedb' ? { ...ex, id: Date.now() + Math.floor(Math.random() * 1000) } : ex;
+                        const exToAdd = ex.source === 'exercisedb'
+                          ? { ...ex, exerciseId: ex.exerciseId || ex.id, id: Date.now() + Math.floor(Math.random() * 1000) }
+                          : ex;
                         onAddExerciseTarget(exToAdd);
                       }} 
                       className={`px-4 py-2.5 rounded-xl ${t.bgAccent} font-bold body-md text-white opacity-90 hover:opacity-100 transition-opacity active:scale-95`}
@@ -238,12 +251,23 @@ const AddExerciseModal = ({
                     </button>
                   }
                   onOpenDetail={() => {
-                        const exToAdd = ex.source === 'exercisedb' ? { ...ex, id: Date.now() + Math.floor(Math.random() * 1000) } : ex;
+                        const exToAdd = ex.source === 'exercisedb'
+                          ? { ...ex, exerciseId: ex.exerciseId || ex.id, id: Date.now() + Math.floor(Math.random() * 1000) }
+                          : ex;
                         onAddExerciseTarget(exToAdd);
                   }}
                 />
               ))}
               {filteredLib.length === 0 && <div className="text-center py-6 font-bold text-slate-500">Tidak ada latihan yang cocok.</div>}
+              {filteredLib.length > visibleCount && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(c => c + 100)}
+                  className={`w-full py-3.5 rounded-xl border ${t.border} ${t.btnBg} ${t.textMain} text-sm font-bold hover:opacity-90 transition-opacity`}
+                >
+                  Tampilkan Lebih Banyak
+                </button>
+              )}
               <div className="mt-6 px-2 pb-6">
                   <button onClick={() => {
                       setActiveAddModalTarget(null);

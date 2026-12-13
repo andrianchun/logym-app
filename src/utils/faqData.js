@@ -11,5 +11,5 @@ export const FAQ_ITEMS = [
     { q: 'Bagaimana cara mengisi jadwal otomatis seperti minggu lalu?', a: 'Di tab Kalender, gunakan tombol "+ Ulangi 7 Hari Lalu" untuk menyalin rangkaian jadwal minggu lalu langsung ke minggu ini.' },
     { q: 'Bisa scan otomatis foto hasil timbangan pintar?', a: 'Bisa — di kartu Komposisi Tubuh Dasbor, pilih opsi foto/scan. AI Logym akan membaca otomatis berat badan, body fat %, dan metrik lainnya.' },
     { q: 'Bagaimana cara mengatur pengingat jadwal latihan?', a: 'Buka tab Pengaturan > Preferensi > Rutinitas Latihan, atur jam default latihan dan aktifkan tombol pengingat.' },
-    { q: 'Data saya aman jika berganti HP atau reinstall?', a: 'Sangat aman. Seluruh data tersimpan otomatis di akun cloud dan dicadangkan berkala. Kamu juga bisa melakukan ekspor/impor manual di tab Lanjutan.' }
+    { q: 'Data saya aman jika berganti HP atau reinstall?', a: 'Sangat aman. Seluruh data tersimpan otomatis di akun cloud dan dicadangkan berkala. Kamu juga bisa membagikan/menyalin cadangan JSON atau mengimpornya kembali di tab Lanjutan.' }
 ];

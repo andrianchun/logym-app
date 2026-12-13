@@ -5,6 +5,7 @@ import { playSoundEffect } from '../utils/audio';
 import SwipeInput from './SwipeInput';
 import { extractBiometricsFromImage } from '../utils/aiVision';
 import { checkOverallAIStatus } from '../utils/aiAgent';
+import useDialog from '../hooks/useDialog';
 
 const DashboardModals = ({
   t, lang, theme,
@@ -23,6 +24,7 @@ const DashboardModals = ({
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState(false);
+  const { dialog, showAlert } = useDialog(theme === 'dark');
 
   React.useEffect(() => {
     if (showManualModal) {
@@ -67,9 +69,9 @@ const DashboardModals = ({
   const lockCls = (field) => (hcLocked(field) ? 'opacity-50 cursor-not-allowed' : '');
 
   // Tarik data BLE yang tersimpan dan sinkronkan ke formBio
-  const handleBleFetch = () => {
+  const handleBleFetch = async () => {
     if (!bleManager?.available || !bleManager?.devices?.length) {
-      alert('Belum ada alat medis Bluetooth yang dipasangkan. Tambahkan di tab Pengaturan.');
+      await showAlert('Belum ada alat medis Bluetooth yang dipasangkan. Tambahkan di tab Pengaturan.', { title: 'Alat Bluetooth' });
       return;
     }
     bleManager.devices.forEach(d => {
@@ -209,7 +211,7 @@ const DashboardModals = ({
                   setTimeout(() => setScanSuccess(false), 2500);
               } catch (err) {
                   if (err.message === 'RATE_LIMIT_EXCEEDED' || err.message.includes('terlalu banyak permintaan') || err.message.includes('Server penuh') || err.message.includes('Semua jalur AI gagal') || err.message.includes('quota')) {
-                      alert(`Server AI sedang sibuk/penuh, dan API Key pribadi Anda juga telah mencapai limit. Silakan perbarui di menu Pengaturan (Settings).`);
+                      await showAlert('Server AI sedang sibuk/penuh, dan API Key pribadi Anda juga telah mencapai limit. Silakan perbarui di menu Pengaturan.', { title: 'Batas Kuota AI', type: 'error' });
                       if (setShowSettings) setShowSettings('lanjutan');
                   } else {
                       setScanError(err.message || 'Gagal membaca gambar');
@@ -266,19 +268,19 @@ const DashboardModals = ({
 
       {/* 2. MODAL INPUT MANUAL & IN-DEPTH EDITING */}
       {showManualModal && createPortal((
-        <div className={`fixed inset-0 -top-24 -bottom-24 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none ${t.textMain} font-sans`} onClick={() => setShowManualModal(false)}>
+        <div className={`fixed inset-0 -top-24 -bottom-24 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y ${t.textMain} font-sans`} onClick={() => setShowManualModal(false)}>
            <div className={`w-full max-w-md mx-auto ${t.bgCard} rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200 border ${t.border}`} onClick={(e) => e.stopPropagation()}>
               
               <div className="flex justify-between items-start p-5 pb-4 shrink-0">
                  <div>
                     <h3 className="h2 leading-tight">
                       {manualTab === 'komposisi'
-                        ? (lang?.workout === 'Latihan' ? 'Komposisi Tubuh' : 'Body Composition')
-                        : (lang?.workout === 'Latihan' ? 'Aktivitas Harian' : 'Daily Activity')}
+                        ? (lang?.tr ? lang.tr('bodyComposition', 'Komposisi Tubuh') : 'Komposisi Tubuh')
+                        : (lang?.tr ? lang.tr('dailyActivity', 'Aktivitas Harian') : 'Aktivitas Harian')}
                     </h3>
                     <div className="relative flex items-center space-x-2 mt-2 w-max cursor-pointer">
                         <CalendarDays size={14} className={t.textAccent} />
-                        <span className={`body-md ${t.textAccent}`}>{new Date(modalDate).toLocaleDateString(lang.workout === 'Latihan' ? 'id-ID' : 'en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}</span>
+                        <span className={`body-md ${t.textAccent}`}>{new Date(modalDate).toLocaleDateString(lang?.locale || 'id-ID', { year: 'numeric', month: '2-digit', day: '2-digit' })}</span>
                         <input type="date" value={modalDate} onChange={(e) => setModalDate(e.target.value)} onClick={(e) => { try { e.target.showPicker() } catch(err){} }} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
                     </div>
                  </div>
@@ -324,7 +326,7 @@ const DashboardModals = ({
                              setConfirmModal({
                                  isOpen: true,
                                  title: 'Hapus Data?',
-                                 message: `Yakin ingin menghapus data ${manualTab === 'komposisi' ? 'Komposisi Tubuh' : 'Aktivitas Harian'} di tanggal ${new Date(modalDate).toLocaleDateString(lang.workout === 'Latihan' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}? Data yang dihapus tidak bisa dikembalikan.`,
+                                 message: `Yakin ingin menghapus data ${manualTab === 'komposisi' ? 'Komposisi Tubuh' : 'Aktivitas Harian'} di tanggal ${new Date(modalDate).toLocaleDateString(lang?.locale || 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}? Data yang dihapus tidak bisa dikembalikan.`,
                                  onConfirm: handleDeleteBioData
                              }); 
                          }} 
@@ -403,13 +405,13 @@ const DashboardModals = ({
                         <div className="bg-black/5 dark:bg-white/5 rounded-2xl p-4 border border-black/5 dark:border-white/5">
                             <div className="flex items-center justify-between mb-2.5">
                                 <h4 className={`text-sm font-black ${t.textMain}`}>
-                                    {lang?.workout === 'Latihan' ? 'Kalori Dikonsumsi (kkal)' : 'Calories Consumed (kcal)'}
+                                    {lang?.tr ? lang.tr('caloriesConsumedKcal', 'Kalori Dikonsumsi (kkal)') : 'Kalori Dikonsumsi (kkal)'}
                                 </h4>
                                 {/* Terkunci untuk hari APA PUN yang datanya sudah ditulis Lomeal, bukan
                                     cuma hari ini — Lomeal mengirim tiap hari yang diedit, termasuk yang
                                     lampau, jadi mengetik manual di hari itu cuma akan tertimpa. Hari
                                     yang Lomeal tidak punya tetap bisa diisi tangan (jalur untuk sumber
-                                    lain, mis. MyFitnessPal lewat Health Connect). */}
+                                    lain melalui Health Connect). */}
                                 {lomealLocked && (
                                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 text-xs font-bold flex items-center gap-1">
                                         <Check size={10} /> LOMEAL
@@ -514,6 +516,7 @@ const DashboardModals = ({
            </div>
         </div>
       ), document.body)}
+      {dialog}
     </>
   );
 };

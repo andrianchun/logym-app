@@ -17,7 +17,7 @@ export async function extractBiometricsFromImage(base64Image, mimeType, userApiK
     
     const providers = ['google', 'openai', 'anthropic'];
 
-    const prompt = `You are a highly advanced medical and fitness data extractor. Analyze the provided image, which may be a screenshot of a health app, a smart scale app (like Zepp Life, Mi Fit, Garmin, Huawei Health, Renpho), a smartwatch screen, or a medical document.
+    const prompt = `You are a highly advanced medical and fitness data extractor. Analyze the provided image, which may be a screenshot of a health app, a smart scale app, a smartwatch screen, or a medical document.
 Extract all numerical biometric data and fitness metrics you can find.
 Pay close attention to all available fields like Body Score, BMR, Visceral Fat, Body Water, Protein, Body Age, etc.
 Format your response STRICTLY as a valid JSON object matching this schema. Use null if a field is completely missing or cannot be inferred.

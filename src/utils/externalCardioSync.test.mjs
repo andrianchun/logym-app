@@ -10,6 +10,7 @@ import {
   formatExternalWorkoutName,
   getWorkoutSortMinutes,
   deduplicateStepSamples,
+  pruneConflictingExternalWorkouts,
 } from './healthConnect.js';
 import { dailyBurnCalories, splitWorkoutCalories, calculateSmartWorkoutCalories } from './workoutCalc.js';
 
@@ -136,7 +137,61 @@ assert.equal(isWorkoutConflict(externalOtherWorkout, logymPullSession, '2026-11-
 
 // Case B: Sesi berbeda jam (pagi sepedahan vs sore Pull) -> TIDAK BENTROK
 assert.equal(isWorkoutConflict(sampleHcWorkout, logymPullSession, '2026-11-04'), false);
-console.log('✅ isWorkoutConflict (Anti-Double-Counting) passed');
+
+// Case C: Sesi eksternal yang SUDAH dikonversi (pakai startTime/endTime, tanpa startDate)
+//         seperti Samsung Health "Lainnya" (1j 50m) bentrok/berdekatan dengan "Legs & Core" (1j 18m)
+const convertedOtherFromSamsung = convertHcWorkoutToLogym({
+  workoutType: 'other',
+  duration: 6600, // 1 jam 50 menit
+  totalEnergyBurned: 709,
+  startDate: '2026-12-13T10:30:00.000Z', // 17:30 WIB
+  endDate: '2026-12-13T12:20:00.000Z',   // 19:20 WIB
+  sourceName: 'Samsung Health',
+  sourceId: 'com.sec.android.app.shealth',
+  platformId: 'sh_other_dup_1',
+}, '2026-12-13');
+
+const legsAndCoreCompleted = {
+  id: 'prog-legs',
+  programId: 'prog-legs',
+  programName: 'Legs & Core',
+  status: 'completed',
+  startedAt: new Date('2026-12-13T10:50:00.000Z').getTime(), // 17:50 WIB
+  duration: '1:18:00',
+  timestamp: '19:08',
+};
+
+const morningCyclingExternal = convertHcWorkoutToLogym({
+  workoutType: 'cycling',
+  duration: 2400,
+  totalEnergyBurned: 300,
+  startDate: '2026-12-13T00:00:00.000Z', // 07:00 WIB
+  endDate: '2026-12-13T00:40:00.000Z',   // 07:40 WIB
+  sourceName: 'Samsung Health',
+  platformId: 'sh_morning_cycle_1',
+}, '2026-12-13');
+
+const plannedPushSession = {
+  id: 'prog-push',
+  programId: 'prog-push',
+  programName: 'Push',
+  status: 'planned',
+  reminderTime: '07:15',
+};
+
+assert.equal(isWorkoutConflict(convertedOtherFromSamsung, legsAndCoreCompleted, '2026-12-13'), true);
+assert.equal(isWorkoutConflict(morningCyclingExternal, plannedPushSession, '2026-12-13'), false, 'sesi Terjadwal tidak boleh memblokir latihan eksternal');
+
+const prunedList = pruneConflictingExternalWorkouts(
+  [convertedOtherFromSamsung, morningCyclingExternal, plannedPushSession, legsAndCoreCompleted],
+  '2026-12-13'
+);
+assert.deepEqual(
+  prunedList.map(w => w.id),
+  ['hc_sh_morning_cycle_1', 'prog-push', 'prog-legs'],
+  'Samsung Health Lainnya yang dobel dengan Legs & Core harus terhapus, sepedahan pagi & sesi asli tetap utuh'
+);
+console.log('✅ isWorkoutConflict & pruneConflictingExternalWorkouts (Anti-Double-Counting) passed');
 
 // 7. Integrasi Energi SSOT (workoutCalc & dailyBurnCalories)
 const userWeight = 70;

@@ -5,6 +5,7 @@ import { getLocalYMD } from '../data/constants';
 import { formatNumber } from '../utils/numberFormat';
 import { dayBmr } from '../utils/bmr';
 import { enrichBioWithImpedance } from '../utils/xiaomiScaleCalc';
+import { resolveBcp47Locale } from '../utils/i18n';
 
 // Resolusi pinch-to-zoom bertingkat (sama persis dengan arsitektur VitalsChart):
 // Zoom-in: detail harian (per hari)
@@ -24,7 +25,7 @@ const DEFAULT_ACTIVE_METRICS = ['weight', 'bodyFat', 'musclePercent', 'ffmi', 'v
 
 const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPointClick, unitSystem, units, language, userProfile, isSubCard = false }) => {
   const isImp = unitSystem === 'imperial' || units?.weight === 'lbs';
-  const isID = language === 'ID';
+  const isID = String(language || 'ID').toUpperCase() === 'ID';
 
   const chartMetricsList = useMemo(() => [
       { key: 'weight', label: isID ? 'Berat Badan' : 'Weight', color: theme === 'dark' ? '#38bdf8' : '#0284c7' }, // Sky Blue
@@ -191,7 +192,7 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
 
           data.push({
               ts: d.getTime(),
-              name: d.toLocaleDateString(language === 'ID' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' }),
+              name: d.toLocaleDateString(resolveBcp47Locale(language), { day: 'numeric', month: 'short' }),
               dateFull: entry.dateStr,
               weight: histBio?.weight ? Number((isImp ? Number(histBio.weight) * 2.20462 : Number(histBio.weight)).toFixed(1)) : null,
               bodyFat: histBio?.bodyFat ? Number(histBio.bodyFat) : null,
@@ -255,8 +256,8 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
           return {
               ts: avgTs,
               dateFull: v.dates[v.dates.length - 1],
-              name: d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }),
-              periodLabel: d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+              name: d.toLocaleDateString(resolveBcp47Locale(language), { month: 'short', year: '2-digit' }),
+              periodLabel: d.toLocaleDateString(resolveBcp47Locale(language), { month: 'long', year: 'numeric' }),
               weight: round1(avg(v.weight)),
               bodyFat: round1(avg(v.bodyFat)),
               musclePercent: round1(avg(v.musclePercent)),
@@ -272,7 +273,7 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
               count: v.ts.length,
           };
       }).sort((a, b) => a.ts - b.ts);
-  }, [dailyPoints]);
+  }, [dailyPoints, language]);
 
   // 3. Data agregasi rata-rata per tahun
   const yearlyPoints = useMemo(() => {
@@ -579,14 +580,14 @@ const DashboardChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPo
                            return label;
                        }}
                        cursor={{ stroke: theme === 'dark' ? '#52525b' : '#d4d4d8', strokeWidth: 1, strokeDasharray: '3 3' }} 
-                       contentStyle={{ backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', borderRadius: '12px', border: '1px solid ' + t.border, padding: '8px 12px', fontSize: '11px', fontWeight: 'bold', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} 
+                       contentStyle={{ backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', borderRadius: '12px', border: '1px solid ' + t.border, padding: '8px 12px', fontSize: '1rem', fontWeight: 'bold', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} 
                        itemStyle={{ padding: 0, margin: 0, marginTop: '4px' }} 
-                       labelStyle={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '4px', fontSize: '10px' }} 
+                       labelStyle={{ color: theme === 'dark' ? '#a1a1aa' : '#71717a', marginBottom: '4px', fontSize: '1rem' }} 
                     />
                     <XAxis 
                        dataKey="name" 
                        stroke={theme === 'dark' ? '#a1a1aa' : '#64748b'} 
-                       fontSize={9} 
+                       fontSize={16} 
                        tickLine={false} 
                        axisLine={false} 
                        interval={chartData.length <= 8 ? 0 : 'preserveStartEnd'} 

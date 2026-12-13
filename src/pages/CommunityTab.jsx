@@ -51,6 +51,8 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const editFileInputRef = useRef(null);
   const [createPostOverrides, setCreatePostOverrides] = useState({});
+  const [reportTarget, setReportTarget] = useState(null);
+  const [reportReason, setReportReason] = useState('');
 
   const isDark = theme === 'dark';
   const { dialog, showAlert, showConfirm } = useDialog(isDark);
@@ -224,25 +226,31 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
     ));
   };
 
-  const handleReportPost = async (post) => {
+  const handleReportPost = (post) => {
     setMenuOpen(null);
-    const reason = prompt("Mengapa Anda melaporkan postingan ini? (Misal: Spam, Kata Kotor, Tidak Senonoh)");
-    if (!reason) return;
-    
-    const success = await reportPost(post.id, user?.uid, reason);
+    setReportReason('');
+    setReportTarget(post);
+  };
+
+  const submitReportPost = async () => {
+    const cleanReason = reportReason.trim();
+    if (!reportTarget || !cleanReason) return;
+    const target = reportTarget;
+    setReportTarget(null);
+    setReportReason('');
+    const success = await reportPost(target.id, user?.uid, cleanReason);
     if (success) {
       await showAlert("Laporan berhasil dikirim. Postingan telah disembunyikan dari beranda Anda.", { type: 'success' });
       // Hapus dari state lokal
-      setFeed(prev => prev.filter(p => p.id !== post.id));
+      setFeed(prev => prev.filter(p => p.id !== target.id));
     }
   };
 
   const handleBlockUser = async (targetUserId) => {
     setMenuOpen(null);
     const confirm = await showConfirm(
-      "Blokir Pengguna?",
       "Anda tidak akan lagi melihat postingan maupun komentar dari pengguna ini. Lanjutkan?",
-      "Ya, Blokir", "Batal"
+      { title: "Blokir Pengguna?", confirmText: "Ya, Blokir", cancelText: "Batal", danger: true }
     );
     if (!confirm) return;
 
@@ -1123,7 +1131,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
 
       {/* Edit Post Modal */}
       {editingPost && (
-        <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300 touch-none overscroll-contain">
+        <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300 touch-pan-y overscroll-contain">
           <div className={`w-full sm:max-w-xl ${isDark ? 'bg-slate-900/90 backdrop-blur-2xl border border-white/10' : 'bg-white/95 backdrop-blur-2xl border border-black/10'} rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col max-h-[85vh] shadow-2xl animate-in slide-in-from-bottom-10 overscroll-contain`}>
             
             {/* Header */}
@@ -1322,6 +1330,58 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
             onEditOwnProfile();
           } : undefined}
         />
+      )}
+
+      {reportTarget && (
+        <div
+          className="fixed inset-0 z-[1050] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overscroll-contain touch-pan-y"
+          onClick={() => setReportTarget(null)}
+        >
+          <div
+            className={`${t.bgCard} w-full max-w-sm rounded-3xl p-6 border ${t.border} shadow-2xl space-y-4`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className={`text-lg font-black ${t.textMain}`}>Laporkan Postingan</h3>
+            <p className={`text-sm ${t.textMuted}`}>Pilih atau tulis alasan laporan Anda:</p>
+            <div className="flex flex-wrap gap-2">
+              {['Spam', 'Kata Kasar', 'Konten Tidak Pantas', 'Informasi Keliru'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setReportReason(preset)}
+                  className={`px-3 py-2 min-h-[42px] rounded-xl text-xs font-bold border transition-colors ${reportReason === preset ? `${t.bgAccent} text-white border-transparent` : `${t.btnBg} ${t.textMain} ${t.border}`}`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="Alasan laporan..."
+              className={`w-full px-4 py-3 rounded-2xl ${t.inputBg} ${t.textMain} border ${t.border} outline-none text-sm font-medium`}
+            />
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                data-close-modal="true"
+                onClick={() => setReportTarget(null)}
+                className={`flex-1 py-3 min-h-[44px] rounded-2xl font-bold text-sm ${t.btnBg} ${t.textMuted}`}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!reportReason.trim()}
+                onClick={submitReportPost}
+                className={`flex-1 py-3 min-h-[44px] rounded-2xl font-black text-sm text-white ${t.bgAccent} disabled:opacity-40`}
+              >
+                Kirim Laporan
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* In-app dialog */}

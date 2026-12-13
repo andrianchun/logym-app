@@ -59,7 +59,7 @@ export default function useDialog(isDark = false, customBgClass = null) {
 
   const dialog = state ? createPortal(
     <div
-      className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center px-6 animate-in fade-in duration-150 overscroll-contain touch-none no-swipe"
+      className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center px-6 animate-in fade-in duration-150 overscroll-contain no-swipe"
       onClick={() => state.mode === 'alert' && close()}
     >
       <div
@@ -84,8 +84,9 @@ export default function useDialog(isDark = false, customBgClass = null) {
         {/* Buttons */}
         {state.mode === 'alert' && (
           <button
+            data-close-modal="true"
             onClick={() => close()}
-            className="w-full mt-1 py-2.5 rounded-2xl font-black text-sm bg-sky-500 text-white hover:bg-sky-600 active:scale-95 transition-all"
+            className="w-full min-h-[44px] mt-1 py-2.5 rounded-2xl font-black text-sm bg-sky-500 text-white hover:bg-sky-600 active:scale-95 transition-all"
           >
             OK
           </button>
@@ -94,8 +95,9 @@ export default function useDialog(isDark = false, customBgClass = null) {
         {state.mode === 'confirm' && (
           <div className="flex gap-2 mt-1">
             <button
+              data-close-modal="true"
               onClick={() => close(false)}
-              className={`flex-1 py-2.5 rounded-2xl font-black text-sm transition-all active:scale-95 ${
+              className={`flex-1 min-h-[44px] py-2.5 rounded-2xl font-black text-sm transition-all active:scale-95 ${
                 isDark ? 'bg-white/10 text-white hover:bg-white/15' : 'bg-black/8 text-black hover:bg-black/12'
               }`}
             >
@@ -103,7 +105,7 @@ export default function useDialog(isDark = false, customBgClass = null) {
             </button>
             <button
               onClick={() => close(true)}
-              className={`flex-1 py-2.5 rounded-2xl font-black text-sm text-white active:scale-95 transition-all ${
+              className={`flex-1 min-h-[44px] py-2.5 rounded-2xl font-black text-sm text-white active:scale-95 transition-all ${
                 state.danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-sky-500 hover:bg-sky-600'
               }`}
             >

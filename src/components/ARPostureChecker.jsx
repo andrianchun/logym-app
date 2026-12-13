@@ -59,7 +59,7 @@ const ARPostureChecker = ({
   lang,
   soundEnabled = true,
 }) => {
-  const isEn = lang?.id === 'EN';
+  const isEn = Boolean(lang?.id && lang.id !== 'ID');
   const config = useMemo(
     () => resolveExercise3DConfig(exercise, exercise3dConfig),
     [exercise]

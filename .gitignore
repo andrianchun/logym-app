@@ -40,6 +40,7 @@ scripts/translate-instructions.cjs
 # Local CLI tools & temporary audit files
 scripts/bin/
 audit_*.json
+tools/.locales-cache.json
 
 # Secrets & Credentials (WAJIB DILINDUNGI)
 .env

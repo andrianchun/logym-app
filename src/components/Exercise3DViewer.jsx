@@ -9,6 +9,7 @@ import {
   resolveExercise3DConfig,
 } from '../utils/tempoEngine';
 import { Exercise3DEngine } from '../utils/exercise3dEngine';
+import { centerOnClick } from '../utils/stripCenter';
 
 const PHASE_LABELS = {
   ID: {
@@ -38,7 +39,7 @@ const TEMPO_FIELD_LABELS = {
 };
 
 const Exercise3DViewer = ({ exercise, t, lang }) => {
-  const isEn = lang?.id === 'EN';
+  const isEn = Boolean(lang?.id && lang.id !== 'ID');
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const cameraStripRef = useRef(null);
@@ -289,7 +290,7 @@ const Exercise3DViewer = ({ exercise, t, lang }) => {
           {isPlaying ? <Pause size={18} /> : <Play size={18} />}
         </button>
 
-        <div className="flex-1 flex items-center gap-1.5 overflow-x-auto hide-scrollbar bg-black/60 border border-white/10 rounded-2xl p-1 backdrop-blur-md">
+        <div onClick={centerOnClick} className="flex-1 flex items-center gap-1.5 overflow-x-auto hide-scrollbar bg-black/60 border border-white/10 rounded-2xl p-1 backdrop-blur-md">
           {Object.values(TEMPO_PRESETS).map((preset) => {
             const active = activePresetId === preset.id;
             return (

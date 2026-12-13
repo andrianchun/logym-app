@@ -1,30 +1,25 @@
 # LOGYM — Progress Log (`PROGRESS.md`)
 
-- **Versi Berjalan (Live):** `1.2.26`
-- **Status Repo GitHub:** Terhubung ke `https://github.com/andrianchun/logym-app.git`
+- **Versi Berjalan (Live):** `1.2.27` (dirilis 13 Desember 2026)
+- **Status Lokal:** Bersih, sudah dirilis (rules `hexa-life`, Functions `logym`, Hosting `logym`, `git push`)
 
-## Fitur Aktif
-- Pelacak latihan gym, volume tonase, 1RM, kalender riwayat, active session multi-device, & Apple Health / Health Connect sync
-- Komunitas (`community_posts`, follow, blokir, leaderboard mingguan, moderasi admin)
-- AI Coach Logy (`logymAiChat`, `logymAiVision`)
-- Standar Emas `UpdaterAlert` (Solid Bottom Sheet + 60fps crawler + Forced mode) & OTA Capgo
+## Active Context
+- **Repo:** `e:\CODING\logym.app` (branch `main`, target Firebase `logym` / `logymassets` / Functions `codebase: "logym"`). Master Firestore & Storage rules berada eksklusif di `E:\CODING\hexa-life\`.
 
-## Audit & Pembaruan Terakhir (2026-12-13 — v1.2.26)
-- Pemolesan desain & anti-slop UI (lantai tipografi 16px, focus ring keyboard & scrollbar transparan, kunci scroll `html`+`body`, auto-center strip horizontal via `src/utils/stripCenter.js`, penghapusan teks gradien/glow/animasi loop non-live/emoji/badge jumlah, tombol header 44px)
-- Perbaikan akar masalah loop penulisan Firestore `LogymSync` (`src/App.jsx`: kunci dedup tanpa `updatedAt` + stabilisasi state `onSnapshot` `lomealSync`)
-- Proteksi media anti-IDM (`.hxdat` / `ProtectedLoopVideo.jsx` + `audit-anti-idm.mjs`) serta komponen 3D/AR/tempo yang ikut di working tree
+## Rilis v1.2.27 (13 Desember 2026)
+1. **Keamanan & Blaze:** rules ketat (`logymNotBanned()`, blokir self-unban/counter komunitas), `SERVER_DOMAIN_GUARD` + batas payload AI di `functions/index.js`, security headers + Anti-IDM di `firebase.json`, `limit()` pada seluruh query list, `cleanFirestoreData` di semua tulis cloud, kompresi WebP sebelum upload.
+2. **Sync PWA ↔ APK:** hapus loop ping-pong `lomealSync`, guard `main` vs `history`, `mainBaselineRef` di-seed, `fromCache` tak menghapus tanggal, `reconcileHistory` menggabungkan sesi `completed` + Health Connect; guard permanen di `tools/audit-sync-invariants.mjs` (Insiden 13–17).
+3. **Latihan & Health Connect:** semua latihan bisa jadi Sesi Ekstra (`adhoc` `planned`, tampil di APK), sesi ganda Samsung Health dibersihkan (`pruneConflictingExternalWorkouts`), popup `Target Terlampaui!` & toast sesi perangkat lain tak muncul tiap buka.
+4. **UI:** BottomNav kapsul melebar mulus ala Lomeal, header Dasbor 2 baris, tanpa kotak-dalam-kotak di Pengaturan, bendera SVG offline di Pilih Bahasa (`country-flag-icons`), fix outline fokus input.
+5. **i18n 78 bahasa:** ekstraktor frasa + template dinamis (`tools/sync-locales.mjs`), tanggal mengikuti bahasa aktif, `public/locales/*.json` ter-sync penuh.
+6. **Coach Logy:** chat kembali ke sesi terakhir & langsung di pesan terbawah (`src/utils/chatSessions.js`, Insiden 18).
+7. **Backup:** Bagikan/Salin JSON + Impor JSON (Anti-Wipeout) tanpa download file.
 
-## Pembaruan Sebelumnya (2026-11-25 — v1.2.25)
-- Menyeragamkan toast notifikasi cloud (`formatCloudErrorToast` + `<LogymToast>` tengah layar 16px tanpa path/jargon teknis & guard `autoDismissMs: 0` minimal 16px) sesuai `DESIGN.md`
-- Menanamkan gerbang mutlak **Localhost-First & Stop Sebelum ACC `release`/`rilis`** langsung ke `AGENTS.md` di seluruh proyek ekosistem `E:\CODING`
-- Memperbaiki akar masalah batas 1 MiB `history_years/{year}` (`v1.2.24`, `historySync.js` + `App.jsx`): pengiriman `deleteField()` nyata via `buildBioDataWirePayload` untuk log intraday >14 hari, perampingan snapshot `compactExerciseSnapshot` / `compactWorkout`, self-healing server (`buildServerCompactionPatch` & `buildEmergencyYearCompactPatch`), serta pemadatan `history_backups`
+## Known Issues & Pitfalls
+- **ESLint:** jangan tambah `--max-warnings 0` sebelum 617 warning historis dibereskan.
+- **Node 24 ESM:** import lokal antar `src/utils/*.js` yang diuji `node` wajib berekstensi `.js`; import JSON wajib `with { type: 'json' }`.
+- **Rilis:** selalu `--project hexa-life`; rules hanya dari `E:\CODING\hexa-life\`; `dist/ota/version.json` hanya dibuat `npm run build:ota`.
 
-## Pembaruan Sebelumnya (2026-11-24)
-- Menghapus blok `"firestore"` dari `logym.app/firebase.json` & menghapus `firestore.rules` vestigial agar tidak pernah menimpa rules produksi `hexa-life` (master kini di `E:\CODING\hexa-life\`)
-- Menghapus sisa Netlify (`netlify.toml`, folder `netlify/`), 16 gambar duplikat `public/* 2.webp` yang tidak terpakai, serta skrip temp lama
-- Menambahkan `users.json` ke `.gitignore` & `git rm --cached users.json` tanpa menghapus file lokal
-- Menambahkan `setGlobalOptions({ maxInstances: 10 })` pada Cloud Functions `logym`, `src/styles/tokens.css`, serta `<Button>` & `<Dialog>` standar
-
-## Next / Pending
-- Audit berkala keseragaman bahasa ID/EN dan kontras Light/Dark di seluruh modal komunitas & analitik
-- Tambahkan batas `limit()` pada beberapa query `getDocs` sekunder agar efisien di skala 1.000+ user
+## Next Step Exact
+1. Pantau `https://logym.web.app/ota/version.json` dan uji OTA di APK (buka ulang aplikasi).
+2. Tes manual: sync Sesi Ekstra PWA → APK, buka Coach Logy di sesi terakhir, ganti bahasa.

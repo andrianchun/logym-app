@@ -8,6 +8,16 @@ const db = admin.firestore();
 
 const REGION = 'asia-southeast2'; // Jakarta
 const DAILY_LIMIT = 100; // panggilan AI per user per hari
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const SERVER_DOMAIN_GUARD = '[SERVER POLICY: You are Coach Logy in the LOGYM fitness app. Strictly answer ONLY gym, strength training, exercise form, recovery, biometrics, sports nutrition, and LOGYM app questions. Politely decline unrelated topics such as politics, coding, general homework, finance, legal, or adult/romantic content.]';
+
+function measureContentChars(val, depth = 0) {
+    if (depth > 6 || val === null || val === undefined) return 0;
+    if (typeof val === 'string') return val.length;
+    if (Array.isArray(val)) return val.reduce((sum, item) => sum + measureContentChars(item, depth + 1), 0);
+    if (typeof val === 'object') return Object.values(val).reduce((sum, v) => sum + measureContentChars(v, depth + 1), 0);
+    return String(val).length;
+}
 
 // Keys dibaca dari functions/.env (tidak pernah sampai ke browser)
 const getSharedKeys = () =>
@@ -111,10 +121,10 @@ exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, 
     if (!req.auth) throw new HttpsError('unauthenticated', 'Harus login untuk memakai AI.');
 
     const { messages, provider = 'google', model = '' } = req.data || {};
-    if (!Array.isArray(messages) || messages.length === 0) {
-        throw new HttpsError('invalid-argument', 'messages harus berupa array.');
+    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 60) {
+        throw new HttpsError('invalid-argument', 'messages harus berupa array (1-60 pesan).');
     }
-    const totalChars = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0);
+    const totalChars = messages.reduce((n, m) => n + measureContentChars(m?.content), 0);
     if (totalChars > 200000) throw new HttpsError('invalid-argument', 'Pesan terlalu panjang.');
 
     await checkRateLimit(req.auth.uid);
@@ -124,7 +134,10 @@ exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, 
         throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}. Pakai API key pribadi di Pengaturan.`);
     }
 
-    const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
+    const clientSystemPrompt = messages.find(m => m.role === 'system')?.content || '';
+    const systemPrompt = clientSystemPrompt
+        ? `${SERVER_DOMAIN_GUARD}\n\n${clientSystemPrompt}`
+        : SERVER_DOMAIN_GUARD;
     const nonSystem = messages.filter(m => m.role !== 'system');
 
     let lastError = null;
@@ -174,6 +187,12 @@ exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 120
     const { imageBase64, mimeType = 'image/jpeg', prompt, provider = 'google', model = '' } = req.data || {};
     if (!imageBase64 || typeof imageBase64 !== 'string') {
         throw new HttpsError('invalid-argument', 'imageBase64 wajib diisi.');
+    }
+    if (typeof prompt !== 'string' || prompt.trim().length === 0 || prompt.length > 4000) {
+        throw new HttpsError('invalid-argument', 'prompt wajib diisi (maks 4000 karakter).');
+    }
+    if (!ALLOWED_IMAGE_MIME.has(mimeType)) {
+        throw new HttpsError('invalid-argument', 'Format gambar harus JPEG, PNG, atau WebP.');
     }
     if (imageBase64.length > 8 * 1024 * 1024) throw new HttpsError('invalid-argument', 'Gambar terlalu besar (maks ~6MB).');
 

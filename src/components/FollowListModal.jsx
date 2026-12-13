@@ -6,7 +6,7 @@ import {
   followUser, unfollowUser,
   blockUser, unblockUser, isBlocked, getFollowingIds
 } from '../utils/followApi';
-import { collection, query, where, getDocs, documentId } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, documentId } from 'firebase/firestore';
 import { db } from '../firebase';
 import UserProfileModal from './UserProfileModal';
 
@@ -37,7 +37,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
         const [myFollowing, myBlocked] = await Promise.all([
           getFollowingIds(currentUser.uid),
           (async () => {
-            const snap = await getDocs(query(collection(db, 'logym_blocks'), where('blockerId', '==', currentUser.uid)));
+            const snap = await getDocs(query(collection(db, 'logym_blocks'), where('blockerId', '==', currentUser.uid), limit(500)));
             return snap.docs.map(d => d.data().blockedId);
           })()
         ]);
@@ -204,7 +204,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
 
   const modal = (
     <div
-      className="fixed inset-0 z-[2000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-300 overscroll-contain touch-none"
+      className="fixed inset-0 z-[2000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-300 overscroll-contain touch-pan-y"
       onClick={onClose}
     >
       <div

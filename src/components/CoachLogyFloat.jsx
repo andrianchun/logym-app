@@ -37,6 +37,8 @@ function CoachLogyFloat({
     isWorkoutActive = false,
     onPositionChange,     // callback(pos: {x,y}) → parent untuk origin animasi chat
     readiness = null,     // { score, status, message }
+    theme = 'dark',
+    t = null,
 }) {
     // ── POSISI ──────────────────────────────────────────────────────────────
     const defaultPos = () => ({
@@ -268,9 +270,7 @@ function CoachLogyFloat({
             {/* ── SPEECH BUBBLE ─────────────────────────────────────────── */}
             {showInsight && (topInsight || hasReadiness) && !isDismissed && (
                 <div
-                    className="pointer-events-auto absolute w-[250px]
-                        bg-slate-900/97 backdrop-blur-xl border border-blue-500/40
-                        rounded-2xl p-3.5 shadow-2xl shadow-blue-500/20"
+                    className={`pointer-events-auto absolute w-[250px] ${theme === 'light' ? 'bg-white/95 border border-black/10 text-slate-900 shadow-2xl' : 'bg-slate-900/95 border border-blue-500/40 text-white shadow-2xl shadow-blue-500/20'} backdrop-blur-xl rounded-2xl p-3.5`}
                     style={{
                         ...(snappedToRight ? { right: SIZE + 10 } : { left: SIZE + 10 }),
                         ...(bubbleAbove ? { bottom: 0 } : { top: 0 }),
@@ -282,23 +282,24 @@ function CoachLogyFloat({
                 >
                     <button
                         onClick={handleDismiss}
-                        className="absolute top-2 right-2 text-slate-500 hover:text-slate-300 transition-colors"
+                        aria-label="Tutup"
+                        className={`absolute top-1 right-1 min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t?.textMuted || 'text-slate-500'} hover:opacity-80 transition-colors`}
                     >
-                        <X size={13} />
+                        <X size={16} />
                     </button>
                     {topInsight && (
-                        <div className="flex items-center gap-1.5 mb-2 pr-4">
-                            <span className="text-blue-400 text-xs font-bold">
+                        <div className="flex items-center gap-1.5 mb-2 pr-8">
+                            <span className={`${t?.textAccent || 'text-blue-400'} text-xs font-bold`}>
                                 Catatan Coach
                             </span>
                         </div>
                     )}
-                    <p className="text-white/90 text-xs leading-relaxed mb-3">
+                    <p className={`${t?.textMain || 'text-white/90'} text-xs leading-relaxed mb-3 pr-6`}>
                         {insightMessage()}
                     </p>
                     <button
                         onClick={handleOpenChat}
-                        className="w-full flex items-center justify-between bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-300 text-xs font-bold px-3 py-2 rounded-xl transition-colors group"
+                        className={`w-full min-h-[42px] flex items-center justify-between ${theme === 'light' ? 'bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/25 text-blue-600' : 'bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-300'} text-xs font-bold px-3 py-2 rounded-xl transition-colors group`}
                     >
                         <span>Tanya Coach Logy</span>
                         <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />

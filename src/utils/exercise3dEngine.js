@@ -6,6 +6,7 @@ import { computeTempoFrame, easeOutCubic } from './tempoEngine.js';
 
 const baseGltfCache = new Map();
 const animClipCache = new Map();
+const MAX_GLTF_CACHE = 8;
 const sharedLoader = new GLTFLoader();
 
 class AssetUnavailableError extends Error {
@@ -46,6 +47,10 @@ const loadBaseGltfOnce = async (url) => {
       throw err;
     });
     baseGltfCache.set(url, p);
+    while (baseGltfCache.size > MAX_GLTF_CACHE) {
+      const oldestKey = baseGltfCache.keys().next().value;
+      baseGltfCache.delete(oldestKey);
+    }
   }
   return baseGltfCache.get(url);
 };
@@ -57,6 +62,10 @@ const loadAnimGltfOnce = async (url) => {
       throw err;
     });
     animClipCache.set(url, p);
+    while (animClipCache.size > MAX_GLTF_CACHE) {
+      const oldestKey = animClipCache.keys().next().value;
+      animClipCache.delete(oldestKey);
+    }
   }
   return animClipCache.get(url);
 };

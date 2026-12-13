@@ -2,14 +2,14 @@
  * Readiness Engine — skor kesiapan latihan 0-100, dihitung Logym sendiri.
  * Deterministik, tanpa panggilan API.
  *
- * SEJARAH YANG PENTING: versi lama memakai `energyScore` sebagai input, yaitu angka milik Samsung
- * Health yang harus diketik user manual — Samsung tidak pernah mengekspornya ke Health Connect.
+ * SEJARAH YANG PENTING: versi lama memakai `energyScore` sebagai input, yaitu angka manual dari
+ * aplikasi pelacak perangkat lain yang harus diketik user — data tersebut tidak diekspor ke Health Connect.
  * Praktisnya field itu selalu kosong, jadi skornya cuma mencerminkan durasi tidur. Sekarang
  * dihitung dari sinyal yang BENAR-BENAR ada di Health Connect + kurva sirkadian + kafein Lomeal.
  *
- * HRV sengaja tidak dipakai sebagai syarat wajib: Samsung tidak mengekspornya ke Health Connect.
+ * HRV sengaja tidak dipakai sebagai syarat wajib karena ketersediaan antar perangkat tidak seragam di Health Connect.
  * RHR dibandingkan BASELINE adalah penggantinya yang sah — naiknya nadi istirahat terhadap
- * kebiasaan sendiri itu penanda lelah/sakit yang dipakai Oura & Whoop juga.
+ * kebiasaan sendiri itu penanda lelah/sakit yang lazim dipakai di pelacak kebugaran modern.
  */
 
 const MIN_BASELINE_DAYS = 3;

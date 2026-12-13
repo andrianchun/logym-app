@@ -33,10 +33,13 @@
       ],
       "headers": [
         {
-          "comment": "Default no-cache: semua rute SPA di-rewrite ke index.html, jadi glob *.html tidak kena. Aturan yang lebih spesifik di bawah menimpa ini.",
+          "comment": "Default no-cache + security headers dasar: semua rute SPA di-rewrite ke index.html, jadi glob *.html tidak kena. Aturan yang lebih spesifik di bawah menimpa ini.",
           "source": "**",
           "headers": [
-            { "key": "Cache-Control", "value": "no-cache" }
+            { "key": "Cache-Control", "value": "no-cache" },
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
           ]
         },
         {
@@ -91,7 +94,20 @@
           "source": "**",
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" },
-            { "key": "Access-Control-Allow-Origin", "value": "*" }
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+          ]
+        },
+        {
+          "source": "**/*.@(hxdat|binz)",
+          "headers": [
+            { "key": "Content-Type", "value": "text/plain; charset=x-user-defined" },
+            { "key": "Accept-Ranges", "value": "none" },
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Content-Disposition", "value": "inline" },
+            { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
           ]
         }
       ]

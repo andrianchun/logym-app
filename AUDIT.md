@@ -229,15 +229,55 @@ Setiap perubahan pada struktur latihan atau timer wajib lolos verifikasi di 5 la
   4. **Multi-Set Cardio Lower Bound Invariant**: `sessionSpanSeconds` **WAJIB** memperhitungkan durasi riil multi-set kardio (`Math.max(stampSpan, totalSetSecs)`), mencegah durasi sesi terpangkas menjadi hitungan detik jika set dicentang hampir bersamaan.
   5. **Penomoran Adaptif Latihan Ekstra**: Jika tidak ada program utama yang aktif (`activeProgramsList.length === 0`), indeks penomoran latihan ekstra dimulai dari 1.
 
+### Insiden 13: Loop Ping-Pong `1899` ↔ `1933` & `[Auto-Backup]` Berulang (13 Desember 2026)
+* **Gejala**: Console terus membanjiri `[LogymSync] Terkirim ke Lomeal: {kcal: 1899}`, disusul `1933`, `[Sync] Perubahan lokal dipertahankan`, dan `[Auto-Backup]` berulang tanpa henti.
+* **Akar Masalah**: Listener `onSnapshot(historyDocRef)` (`history_years/{year}`) ikut membaca `data?.lomealSync` yang hanya hidup di `mainDocRef` (`logym_users/{uid}`), sehingga tiap snapshot history me-reset `lomealToday`/`lomealTargets` ke `null` dan memicu siklus tulis balik. Selain itu `getLogymSyncKey` memakai `JSON.stringify` yang peka urutan key, dan `isUpdatingFromServer` dipakai bersama oleh `main` dan `history`.
+* **Pelajaran**:
+  1. `lomealSync` / `logymSync` **HANYA** boleh dibaca di `unsubscribeMain`, dilarang keras ada di `unsubscribeHistory`.
+  2. `getLogymSyncKey` wajib memakai `stableStringify`.
+  3. Pisahkan guard server `isUpdatingMainFromServerRef` dan `isUpdatingHistoryFromServerRef`, dan tahan efek otomatis mutasi `history` sampai `hasSyncedHistory` bernilai `true`.
+
+### Insiden 14: Toast Sesi Perangkat Lain & Popup `"Target Terlampaui!"` Muncul Tiap Buka/Refresh (13 Desember 2026)
+* **Gejala**: Setiap membuka app atau refresh `localhost`, selalu muncul toast `"Sesi latihan dari perangkat lain dilanjutkan."` serta modal selebrasi `"Target Terlampaui!"` padahal pengguna tidak sedang mencentang set apa pun.
+* **Pelajaran**:
+  1. Jalur `active_sessions` wajib mengecek `sessionContentFingerprint`, `isSessionAlreadyCompleted`, dan `shouldRestoreRemoteSession`, serta tidak meng-echo hasil hidrasi tanggal maupun hasil restore kembali ke Firestore; `clearCloudSession()` wajib membatalkan timer tertunda & menghapus `lyfit_active_session_<uid>`.
+  2. Selebrasi 10RM di `ExerciseCard.jsx` & `ImmersiveWorkout.jsx` wajib dipersistensikan per hari (`readCelebrated10RM` / `writeCelebrated10RM`) dan **hanya** memicu popup/suara jika benar-benar didahului interaksi centang/timer selesai (`lastUserSetCheckAtRef`).
+
+### Insiden 15: Tidak Semua Latihan Bisa Jadi Latihan Ekstra & Ekstra Tidak Sinkron ke APK (13 Desember 2026)
+* **Gejala**: Gerakan yang sama dengan program hari itu atau di luar 100 hasil pertama tidak muncul saat ditambah sebagai Ekstra, dan kartu `Ekstra` yang baru ditambah hanya tampil di localhost.
+* **Pelajaran**:
+  1. Gunakan `filterDisplayExtraExercises` yang hanya menyaring instance ID yang sudah tersimpan di workout `adhoc`, bukan menyaring nama/ID program reguler. `AddExerciseModal.jsx` memakai pagination **"Tampilkan Lebih Banyak"** dan mempertahankan `exerciseId` ExerciseDB.
+  2. Latihan Ekstra yang baru ditambah langsung disimpan sebagai workout `adhoc` berstatus `planned` di `history[date].workouts` lewat `upsertPlannedAdhocExercise` / `removePlannedAdhocExercise` agar langsung sinkron lintas perangkat (PWA ↔ APK).
+
+### Insiden 16: Duplikat Samsung Health (`Lainnya`) Menumpuk di Atas Sesi Logym (13 Desember 2026)
+* **Gejala**: Sesi `Samsung Health: Lainnya` (mis. `709 kcal`) muncul berdampingan dengan `Legs & Core` (`352 kcal`) di Kalender sehingga kalori harian terhitung ganda.
+* **Pelajaran**:
+  1. `isWorkoutConflict` wajib memakai `getWorkoutTimeRange` (mendukung `startTime`/`endTime` maupun `startDate`/`endDate`), mengabaikan sesi `planned`, dan mendeteksi overlap/kedekatan untuk tipe eksternal `other` / `strength`.
+  2. Jalankan `pruneConflictingExternalWorkouts` di `runHcSync`, `handleSaveWorkout`, dan self-heal saat memuat `history` (sekaligus hitung ulang `bioData.activityCalories` via `dailyBurnCalories`).
+
+### Insiden 17: Clash Data PWA ↔ APK Saat Sinkronisasi (13 Desember 2026)
+* **Gejala**: Perubahan `bioData` lokal (mis. `targetCalories`) menahan masuknya sesi `completed` dari perangkat lain, atau snapshot cache lokal berisiko bertabrakan dengan server.
+* **Pelajaran**:
+  1. `unsubscribeMain` wajib men-seed `mainBaselineRef` (`markMainBaseline`) saat snapshot live tiba agar boot tidak menulis ulang seluruh dokumen utama.
+  2. `reconcileHistory` wajib tetap menggabungkan workout baru/`completed`, field Health Connect non-manual (termasuk `steps` yang lebih tinggi), dan `deletedProjected` meski tanggal tersebut memiliki perubahan lokal tertunda.
+  3. Snapshot `fromCache: true` dilarang mengirim `snapshotYear` ke `reconcileHistory` agar cache basi tidak pernah menghapus tanggal dari server.
+
+### Insiden 18: Chat Coach Logy Buka dari Atas & Lupa Sesi Terakhir (13 Desember 2026)
+* **Gejala**: Chat selalu tampak digulir dari atas ke bawah saat dibuka, dan selalu kembali ke sesi pertama (bukan sesi terakhir yang dibuka).
+* **Pelajaran**:
+  1. `GymAIChat` di-unmount saat ditutup, jadi state sesi aktif hilang; pilih sesi lewat `pickInitialSessionId` (`src/utils/chatSessions.js`) dari `lyfit_ai_last_session_<uid>`, bukan `loaded[0]` dari Firestore.
+  2. Cache lokal wajib menyertakan sesi aktif (`pickSessionsForLocalCache`) dan dibaca sinkron saat mount agar chat langsung terbuka di sesi terakhir.
+  3. Ganti/muat sesi wajib scroll instan ke bawah (`useLayoutEffect`, `behavior: auto`); scroll halus hanya untuk pesan baru di sesi yang sama.
+
 ---
 
 ## 5. Checklist Wajib Sebelum Rilis / Selesai Debugging
 
-- [ ] 1. Apakah semua skenario unit test lolos? (`npm test` / `node src/utils/workoutCalc.test.mjs && node src/utils/historySync.test.mjs`)
-- [ ] 2. Apakah build produksi sukses tanpa error? (`npm run build`)
+- [ ] 1. Apakah seluruh suite tes & audit invarian lulus? (`npm test`, termasuk `audit:sync`, `audit:anti-idm`, dan seluruh `src/utils/*.test.mjs`)
+- [ ] 2. Apakah build produksi & lint sukses tanpa error? (`npm run lint && npm run build`)
 - [ ] 3. Apakah data yang dikirim ke Firestore sudah melewati `cleanFirestoreData`?
 - [ ] 4. Apakah Floating Bar, Immersive Mode, dan Kalender menampilkan angka kalori/durasi yang konsisten?
-- [ ] 5. Apakah modal baru memiliki proteksi scroll lock (`overscroll-contain touch-none`) and `data-close-modal="true"`?
+- [ ] 5. Apakah modal baru memiliki proteksi scroll lock (`overscroll-contain touch-pan-y`) and `data-close-modal="true"`?
 - [ ] 6. Apakah semua video MP4 berformat H.264 (avc1) dan thumbnail berformat True WebP?
 - [ ] 7. Apakah multi-sesi mendeteksi sesi yang belum selesai dengan akurat, membuka kartu sesi target, dan tombol "SESI SELESAI" berwarna Biru LOGYM hanya jika SELURUH sesi hari itu tuntas?
 - [ ] 8. Apakah ukuran bundle OTA sudah diverifikasi di bawah batas wajar?
@@ -246,7 +286,10 @@ Setiap perubahan pada struktur latihan atau timer wajib lolos verifikasi di 5 la
 - [ ] 11. Apakah gesture swipe-down di Immersive Mode memicu minimize seketika dan pencocokan media/riwayat latihan mendukung normalisasi alias?
 - [ ] 12. Apakah multi-sesi ekstra (adhoc) tersimpan sebagai entri terpisah tanpa saling menimpa latihan atau durasi?
 - [ ] 13. Apakah timer kardio/treadmill memakai jam dinding (Date.now()) dan durasi otomatis terisi saat set dicentang?
-- [ ] 14. Apakah audit Zero-Download & Anti-IDM lolos 0 FAIL? (`npm run audit:anti-idm` / `node tools/audit-anti-idm.mjs`)
-
-
-
+- [ ] 14. Apakah audit Zero-Download & Anti-IDM lolos 0 FAIL? (`npm run audit:anti-idm`)
+- [ ] 15. Apakah `unsubscribeHistory` bersih dari `lomealSync` dan guard `main` vs `history` terpisah? (`npm run audit:sync`)
+- [ ] 16. Apakah `active_sessions` tidak memantulkan sesi yang sudah selesai dan popup 10RM terikat interaksi nyata?
+- [ ] 17. Apakah semua latihan bisa ditambahkan ke Sesi Ekstra dan langsung sinkron sebagai `adhoc` `planned`?
+- [ ] 18. Apakah `pruneConflictingExternalWorkouts` aktif membersihkan sesi `Samsung Health` yang bentrok dengan sesi Logym `completed`?
+- [ ] 19. Apakah `reconcileHistory` menggabungkan Health Connect `bioData` non-manual + `deletedProjected` dan `fromCache: true` tidak menghapus tanggal?
+- [ ] 20. Apakah Coach Logy kembali ke sesi terakhir yang dibuka dan langsung berada di pesan paling bawah (tanpa animasi dari atas)?

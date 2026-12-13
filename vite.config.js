@@ -84,12 +84,22 @@ export default defineConfig({
         // sekali karena request-nya gak pernah sampai jaringan — inilah yang bikin user
         // "harus hapus cache/data" biar update kelihatan. Lihat OTA-TEMPLATE.md jebakan #1.
         navigateFallback: null,
-        globIgnores: ['index.html'],
-        runtimeCaching: [{
-          urlPattern: ({ request }) => request.mode === 'navigate',
-          handler: 'NetworkFirst',
-          options: { cacheName: 'html', networkTimeoutSeconds: 3, expiration: { maxEntries: 1 } },
-        }],
+        globIgnores: ['index.html', 'locales/**', 'generator/**', 'exercise-assets/exercise_registry.json'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: { cacheName: 'html', networkTimeoutSeconds: 3, expiration: { maxEntries: 1 } },
+          },
+          {
+            urlPattern: /\/locales\/.*\.json$/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'logym-locales',
+              expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+        ],
       },
     }),
   ],

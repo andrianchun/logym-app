@@ -17,3 +17,4 @@ Kontrak resmi koleksi Firestore pada project **`hexa-life`** (dideklarasikan di 
 - `logym_usernames/{username}`, `logym_notifications/{notifId}`, `logym_follows/{followId}`, `logym_blocks/{blockId}`
 - `logym_leaderboards/{weekId}`, `logym_community_reports/{reportId}`, `logym_exercise_stats/{slug}`
 - `logym_ai_inbox/{id}`, `logym_bug_reports/{id}`
+- `logym__aiUsage/{uid}` — Penghitung batas pemanggilan AI harian (ditulis oleh Cloud Functions)

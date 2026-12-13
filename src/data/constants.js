@@ -2461,8 +2461,8 @@ export const canonicalizeExercise = (ex) => {
 
 export const getExerciseDisplayName = (ex, lang = 'id') => {
   if (!ex) return '';
-  const isEn = String(lang || '').toLowerCase() === 'en';
-  if (isEn && ex.name_en) return ex.name_en;
+  const isNonId = String(lang || 'id').toLowerCase() !== 'id';
+  if (isNonId && ex.name_en) return ex.name_en;
   return ex.name || '';
 };
 
@@ -2946,18 +2946,17 @@ export const normalizeMuscleKey = (str) => {
 };
 
 export const formatTarget = (t, language = 'ID') => {
-  // muscleDictionary keys-nya 'EN'/'ID' uppercase — normalisasi di sini supaya kalau ada
-  // state bahasa kesimpan lowercase (pernah kejadian saat reset logout), badge target otot
-  // tidak diam-diam kosong lagi.
-  const langKey = (language || 'ID').toUpperCase();
+  // muscleDictionary keys-nya 'EN'/'ID' uppercase — normalisasi di sini supaya bahasa non-ID
+  // (EN, JA, AR, dll.) memakai kunci 'EN' sebagai dasar dan bisa diterjemahkan ke bahasa aktif.
+  const dictKey = String(language || 'ID').toUpperCase() === 'ID' ? 'ID' : 'EN';
   if (Array.isArray(t)) {
     return t.map(m => {
         const key = normalizeMuscleKey(m);
-        return muscleDictionary[key] ? muscleDictionary[key][langKey] : m;
+        return muscleDictionary[key] ? muscleDictionary[key][dictKey] : m;
     }).join(', ');
   }
   const key = normalizeMuscleKey(t);
-  return muscleDictionary[key] ? muscleDictionary[key][langKey] : (t || 'Lainnya');
+  return muscleDictionary[key] ? muscleDictionary[key][dictKey] : (t || (dictKey === 'ID' ? 'Lainnya' : 'Other'));
 };
 
 export const getLocalYMD = (date) => {

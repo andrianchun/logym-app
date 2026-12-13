@@ -1038,7 +1038,7 @@ export const cleanSourceAppName = (sourceName, sourceId) => {
 
 export const mapHcWorkoutType = (type, lang = 'id') => {
   const t = (type || '').toLowerCase();
-  const isEn = String(lang || '').toLowerCase() === 'en';
+  const isEn = String(lang || 'id').toLowerCase() !== 'id';
 
   if (t.includes('cycl') || t.includes('bik')) return isEn ? 'Cycling' : 'Bersepeda';
   if (t.includes('run') || t.includes('jog')) return isEn ? 'Running' : 'Lari';
@@ -1065,7 +1065,7 @@ export const mapHcWorkoutType = (type, lang = 'id') => {
 
 export const formatExternalWorkoutName = (name, lang = 'id') => {
   if (!name) return '';
-  const isEn = String(lang || '').toLowerCase() === 'en';
+  const isEn = String(lang || 'id').toLowerCase() !== 'id';
   const clean = String(name).trim();
   if (/^bersepeda(\s*\(\s*cycling\s*\))?$/i.test(clean) || /^cycling$/i.test(clean)) return isEn ? 'Cycling' : 'Bersepeda';
   if (/^lari(\s*\(\s*running\s*\))?$/i.test(clean) || /^running$/i.test(clean)) return isEn ? 'Running' : 'Lari';
@@ -1175,13 +1175,19 @@ export const convertHcWorkoutToLogym = (w, ymd, lang = 'id') => {
 
 export const getWorkoutTimeRange = (w, ymd) => {
   if (!w) return null;
-  if (w.startTime) {
-    const s = new Date(w.startTime).getTime();
+  const isoStart = w.startTime || w.startDate;
+  if (isoStart) {
+    const s = new Date(isoStart).getTime();
+    if (!Number.isFinite(s)) return null;
     let durMs = 3600000;
-    if (w.endTime) {
-      durMs = Math.max(1000, new Date(w.endTime).getTime() - s);
+    const isoEnd = w.endTime || w.endDate;
+    if (isoEnd) {
+      const e = new Date(isoEnd).getTime();
+      if (Number.isFinite(e) && e > s) durMs = e - s;
     } else if (typeof w.durationSecs === 'number' && w.durationSecs > 0) {
       durMs = w.durationSecs * 1000;
+    } else if (typeof w.duration === 'number' && w.duration > 0) {
+      durMs = (w.startDate ? w.duration * 1000 : w.duration * 60000);
     } else if (typeof w.duration === 'string') {
       const parts = w.duration.split(':').map(Number);
       if (parts.length === 3) durMs = (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000;
@@ -1227,21 +1233,53 @@ export const getWorkoutTimeRange = (w, ymd) => {
 };
 
 export const isWorkoutConflict = (externalWorkout, existingWorkout, ymd) => {
-  if (!externalWorkout?.startDate || !existingWorkout) return false;
-  const wStart = new Date(externalWorkout.startDate).getTime();
-  const wEnd = new Date(externalWorkout.endDate || externalWorkout.startDate).getTime();
-  const durationMs = Math.max(1000, wEnd - wStart);
+  if (!externalWorkout || !existingWorkout) return false;
+  if (existingWorkout.status && existingWorkout.status !== 'completed') return false;
 
+  const extRange = getWorkoutTimeRange(externalWorkout, ymd);
   const exRange = getWorkoutTimeRange(existingWorkout, ymd);
-  if (!exRange) return false;
+  if (!extRange || !exRange) return false;
 
-  const overlapStart = Math.max(wStart, exRange.start);
-  const overlapEnd = Math.min(wEnd, exRange.end);
+  const durationMs = Math.max(1000, extRange.end - extRange.start);
+  const exDur = Math.max(1000, exRange.end - exRange.start);
+
+  const overlapStart = Math.max(extRange.start, exRange.start);
+  const overlapEnd = Math.min(extRange.end, exRange.end);
   const overlapMs = Math.max(0, overlapEnd - overlapStart);
 
   // Jika tumpang tindih waktu > 40% durasi sesi salah satunya, anggap konflik
-  const exDur = Math.max(1000, exRange.end - exRange.start);
-  return (overlapMs / durationMs) > 0.4 || (overlapMs / exDur) > 0.4;
+  if ((overlapMs / durationMs) > 0.4 || (overlapMs / exDur) > 0.4) return true;
+
+  // Untuk sesi 'other' atau 'strength' dari watch/tracker eksternal (mis. Samsung Health "Lainnya"),
+  // pengguna sering memulai/menghentikan jam sedikit bergeser dari sesi Logym.
+  const rawType = String(externalWorkout.workoutType || '').toLowerCase();
+  const isOtherOrStrength =
+    rawType === 'other' ||
+    rawType.includes('strength') ||
+    rawType.includes('weight') ||
+    externalWorkout.programId === 'other-external' ||
+    externalWorkout.programId === 'strength-external';
+  if (isOtherOrStrength) {
+    if ((overlapMs / durationMs) >= 0.15 || (overlapMs / exDur) >= 0.15) return true;
+    const gapMs = Math.max(0, Math.max(extRange.start - exRange.end, exRange.start - extRange.end));
+    if (gapMs <= 3 * 60 * 60 * 1000) return true;
+  }
+
+  return false;
+};
+
+export const pruneConflictingExternalWorkouts = (workouts, ymd) => {
+  if (!Array.isArray(workouts) || workouts.length === 0) return workouts;
+  const completedNative = workouts.filter(
+    (w) => w && !w.isExternal && !w.programId?.endsWith('-external') && w.status === 'completed'
+  );
+  const filtered = workouts.filter((w) => {
+    if (!w) return false;
+    if (!w.isExternal && !w.programId?.endsWith('-external')) return true;
+    if (w.workoutType && !isAllowedExternalType(w.workoutType)) return false;
+    return !completedNative.some((nativeW) => isWorkoutConflict(w, nativeW, ymd));
+  });
+  return filtered.length === workouts.length ? workouts : filtered;
 };
 
 export const hcPullExternalWorkouts = async (startYmd, endYmd, existingHistory = {}, lang = 'id') => {
@@ -1275,8 +1313,8 @@ export const hcPullExternalWorkouts = async (startYmd, endYmd, existingHistory =
       const alreadyImported = existing.some(exW => exW.externalId === platformId || exW.id === `hc_${platformId}`);
       if (alreadyImported) continue;
 
-      // Cek tumpang tindih waktu untuk mencegah double counting
-      const hasConflict = existing.some(exW => isWorkoutConflict(w, exW, ymd));
+      // Cek tumpang tindih waktu hanya terhadap sesi yang sudah selesai untuk mencegah double counting
+      const hasConflict = existing.filter(exW => exW?.status === 'completed').some(exW => isWorkoutConflict(w, exW, ymd));
       if (hasConflict) continue;
 
       const mapped = convertHcWorkoutToLogym(w, ymd, lang);

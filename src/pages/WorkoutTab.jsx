@@ -5,7 +5,7 @@ import { fetchExercisesFromApi } from '../utils/exerciseDbApi';
 import { shareWorkoutToFeed } from '../utils/communityApi';
 import { normalizeMuscleKey, resolveProjectedProgramId, getDayWorkouts, defaultMasterExercises, findMatchingMasterExercise, canonicalizeExercise } from '../data/constants';
 import { cleanSourceAppName, formatExternalWorkoutName } from '../utils/healthConnect';
-import { estimate10RM, defaultSetWeight, gymStepFor, getEquipmentConfig, calculateActualWeight, calculateInputWeight, getSetActualWeight, rm10Series, buildExLookupByName, canonicalExId, calculateProgressiveOverloadTarget, resolveExerciseProgressiveTarget, resolveDefaultExerciseDuration } from '../utils/workoutCalc';
+import { estimate10RM, defaultSetWeight, gymStepFor, getEquipmentConfig, calculateActualWeight, calculateInputWeight, getSetActualWeight, rm10Series, buildExLookupByName, canonicalExId, calculateProgressiveOverloadTarget, resolveExerciseProgressiveTarget, resolveDefaultExerciseDuration, filterDisplayExtraExercises } from '../utils/workoutCalc';
 
 // Import Komponen Pecahan
 import WorkoutHeader from '../components/WorkoutHeader';
@@ -211,32 +211,10 @@ const WorkoutTab = ({
     return sessionToRun === 'extra' ? [] : activeProgramsList.filter(p => p.workoutId === sessionToRun || p.id === sessionToRun);
   }, [sessionToRun, activeProgramsList]);
 
-  const activeProgramExIds = useMemo(() => {
-    const set = new Set();
-    activeProgramsList.forEach(p => {
-      (p.exercises || []).forEach(e => {
-        if (e.name) set.add(e.name.toLowerCase().trim());
-        if (e.id) set.add(String(e.id));
-        if (e.originalId) set.add(String(e.originalId));
-        if (p.workoutId && String(e.id).endsWith(`-${p.workoutId}`)) {
-          set.add(String(e.id).slice(0, -(String(p.workoutId).length + 1)));
-        }
-      });
-    });
-    return set;
-  }, [activeProgramsList]);
-
-  const displayExtraExercises = useMemo(() => {
-    return (extraExercises || []).filter(ex => {
-      if (!ex) return false;
-      const name = (ex.name || '').toLowerCase().trim();
-      const exIdStr = String(ex.id || '');
-      const origIdStr = String(ex.originalId || '');
-      const isNameInActive = name && activeProgramExIds.has(name);
-      const isIdInActive = (exIdStr && activeProgramExIds.has(exIdStr)) || (origIdStr && activeProgramExIds.has(origIdStr));
-      return !isNameInActive && !isIdInActive;
-    });
-  }, [extraExercises, activeProgramExIds]);
+  const displayExtraExercises = useMemo(
+    () => filterDisplayExtraExercises(extraExercises, sourceWorkouts),
+    [extraExercises, sourceWorkouts]
+  );
 
   const sessionExtras = useMemo(() => {
     return sessionToRun === 'extra' ? displayExtraExercises : [];
@@ -388,17 +366,20 @@ const WorkoutTab = ({
     }, 80);
   };
 
-  const prevExtraLen = React.useRef(extraExercises.length);
+  const plannedAdhocWorkout = activeProgramsList.find(p => p.id === 'adhoc' && p.status !== 'completed');
+  const totalExtraCount = (plannedAdhocWorkout?.exercises?.length || 0) + displayExtraExercises.length;
+  const prevExtraLen = React.useRef(totalExtraCount);
   React.useEffect(() => {
-    if (extraExercises.length > prevExtraLen.current) {
-      setExpandedSessions({ 'extra': true });
+    if (totalExtraCount > prevExtraLen.current) {
+      const targetId = plannedAdhocWorkout?.workoutId || 'extra';
+      setExpandedSessions({ [targetId]: true });
       setTimeout(() => {
-        const el = document.getElementById('session-extra');
+        const el = document.getElementById(`session-${targetId}`);
         smartScrollTo(el, 80);
       }, 150);
     }
-    prevExtraLen.current = extraExercises.length;
-  }, [extraExercises.length]);
+    prevExtraLen.current = totalExtraCount;
+  }, [totalExtraCount, plannedAdhocWorkout?.workoutId]);
 
   React.useEffect(() => {
     if (focusWorkoutId && !scrolledTargets[focusWorkoutId]) {
@@ -476,7 +457,7 @@ const WorkoutTab = ({
 
   const handleOpenWarmup = () => {
     const payload = {
-      name: lang?.id === 'en' ? 'Warm-up' : 'Pemanasan',
+      name: lang?.warmup || 'Pemanasan',
       name_en: 'Warm-up',
       ytVideo: effectiveWarmupVideos,
       type: 'warmup'
@@ -487,7 +468,7 @@ const WorkoutTab = ({
 
   const handleOpenCooldown = () => {
     const payload = {
-      name: lang?.id === 'en' ? 'Cool-down' : 'Pendinginan',
+      name: lang?.cooldown || 'Pendinginan',
       name_en: 'Cool-down',
       ytVideo: effectiveCooldownVideos,
       type: 'cooldown'
@@ -1554,14 +1535,14 @@ const WorkoutTab = ({
                             className="flex flex-col items-start flex-1 min-w-0 pr-4 cursor-pointer"
                           >
                             <span className="text-xs font-bold text-sky-400 opacity-90 mb-1">
-                              {prog.isExtra ? (lang?.id === 'en' ? 'Extra' : 'Ekstra') : (lang?.id === 'en' ? 'Session' : 'Sesi')}
+                              {prog.isExtra ? (lang?.tr ? lang.tr('extra', 'Ekstra') : 'Ekstra') : (lang?.tr ? lang.tr('session', 'Sesi') : 'Sesi')}
                             </span>
                             <h2 className="text-lg sm:text-xl font-black uppercase tracking-wide break-words leading-tight">
                               {(() => {
                                 if (!prog.isExtra) return prog.name;
                                 const formatted = formatExternalWorkoutName(prog.name, lang?.id || 'id');
                                 if (!formatted || formatted === 'Ekstra' || formatted === 'adhoc' || formatted === 'Latihan Ekstra' || formatted === 'Extra Workout') {
-                                  return lang?.id === 'en' ? 'Extra Workout' : 'Latihan Ekstra';
+                                  return lang?.tr ? lang.tr('extraWorkout', 'Latihan Ekstra') : 'Latihan Ekstra';
                                 }
                                 return formatted;
                               })()}
@@ -1616,7 +1597,7 @@ const WorkoutTab = ({
                             {group.items.map(({ex, idx}) => (
                               <div id={`exercise-card-${ex.id}`} key={`${prog.id}-${ex.id}-${idx}`}>
                               <ExerciseCard 
-                                ex={ex} idx={idx} isExtra={false}
+                                ex={ex} idx={idx} isExtra={prog.id === 'adhoc' && prog.status !== 'completed'}
                                 t={t} lang={lang} soundEnabled={soundEnabled}
                                 units={units}
                                 gymProfiles={gymProfiles}
@@ -2099,7 +2080,7 @@ const WorkoutTab = ({
       {/* CELEBRATION MODAL */}
       {/* CELEBRATION MODAL */}
       {isActive && showCelebration && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 overscroll-contain touch-none no-swipe">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 overscroll-contain touch-pan-y no-swipe">
            <div className="absolute inset-0 bg-black/80 backdrop-blur-md animate-in fade-in duration-300"></div>
            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200vw] h-[200vw] bg-[radial-gradient(ellipse_at_center,rgba(59,130,246,0.2)_0%,transparent_50%)] animate-spin-slow pointer-events-none"></div>
            <div className="relative z-10 flex flex-col items-center animate-in zoom-in-95 fade-in slide-in-from-bottom-10 duration-500">

@@ -67,7 +67,7 @@
           <div>
             <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
               Logym AI Video Generator
-              <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-400 font-semibold border border-sky-500/30">Gemini 3.6/3.7</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-400 font-semibold border border-sky-500/30">Gemini 3.6/3.7</span>
             </h1>
             <p class="text-xs text-slate-400">Database Video & Thumbnail Generator (~884 Gerakan)</p>
           </div>
@@ -148,8 +148,8 @@
         </button>
 
         <button onclick="exportRegistryJson()" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition">
-          <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
-          <span>Export JSON</span>
+          <i data-lucide="share-2" class="w-4 h-4 text-emerald-400"></i>
+          <span>Salin / Bagikan JSON</span>
         </button>
       </div>
     </section>
@@ -215,7 +215,7 @@
       <div class="overflow-x-auto custom-scroll">
         <table class="w-full text-left border-collapse min-w-[1100px]">
           <thead>
-            <tr class="bg-slate-950/80 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider sticky top-0 z-20 backdrop-blur-md">
+            <tr class="bg-slate-950/80 border-b border-slate-800 text-xs font-bold text-slate-400 uppercase tracking-wider sticky top-0 z-20 backdrop-blur-md">
               <th class="py-3.5 px-4 w-[170px]">Nama Gerakan</th>
               <th class="py-3.5 px-3 w-[140px]">Nama File (ID)</th>
               <th class="py-3.5 px-3 w-[110px]">Otot Target</th>
@@ -353,8 +353,8 @@
           Tutup
         </button>
         <button id="previewModalDownload" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-sky-500/20 transition">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Unduh WebP (1080x1080)</span>
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Salin / Bagikan WebP</span>
         </button>
       </div>
     </div>
@@ -540,12 +540,112 @@
       return `A smooth, continuous 4-second seamless workout loop of an athletic fitness model (Coach Logy) performing ${item.name} using ${eq} in a modern dark fitness studio. The ${primaryTarget} muscles are illuminated with glowing holographic Electric Cyan Blue (#0088FF) muscle fibers during peak contraction. Controlled biomechanical execution, perfect posture, 1:1 square framing, 4k 60fps.`;
     }
 
-    // 1-Click Copy to Clipboard Helper
+    // 1-Click Copy to Clipboard + Anti-IDM HXVD Off-DOM Decoder Helper
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const hxvdBlobCache = new Map();
+    function toProtectedMediaUrl(url) {
+      if (!url || typeof url !== 'string') return url;
+      return url.replace(/\.(mp4|webm)($|\?)/i, '.hxdat$2');
+    }
+
+    function unpackHxvdBuffer(rawAb) {
+      if (!rawAb || rawAb.byteLength < 9) return rawAb;
+      const src = new Uint8Array(rawAb);
+      const isHxVd = src[0] === 0x48 && src[1] === 0x58 && src[2] === 0x56 && src[3] === 0x44 && src[4] === 0x01;
+      if (!isHxVd) return rawAb;
+      const s0 = src[5], s1 = src[6], s2 = src[7];
+      const len = src.length - 8;
+      const out = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        const mask = ((s0 + Math.imul(i, 31)) ^ s1 ^ (Math.imul(i >> 3, 17) + s2)) & 0xff;
+        out[i] = src[8 + i] ^ mask;
+      }
+      return out.buffer;
+    }
+
+    async function loadHxvdBlobUrl(rawUrl) {
+      if (!rawUrl || rawUrl.startsWith('blob:') || rawUrl.startsWith('data:')) return rawUrl;
+      const safeUrl = toProtectedMediaUrl(rawUrl);
+      if (hxvdBlobCache.has(safeUrl)) return hxvdBlobCache.get(safeUrl);
+      const res = await fetch(safeUrl, { credentials: 'same-origin', headers: { Accept: 'text/plain, */*;q=0.1' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const ab = unpackHxvdBuffer(await res.arrayBuffer());
+      const blobUrl = URL.createObjectURL(new Blob([ab], { type: rawUrl.includes('.webm') ? 'video/webm' : 'video/mp4' }));
+      if (hxvdBlobCache.size >= 16) {
+        const oldest = hxvdBlobCache.keys().next().value;
+        URL.revokeObjectURL(hxvdBlobCache.get(oldest));
+        hxvdBlobCache.delete(oldest);
+      }
+      hxvdBlobCache.set(safeUrl, blobUrl);
+      return blobUrl;
+    }
+
+    function mountHxvdCanvas(canvas, rawUrl) {
+      if (!canvas || !rawUrl) return;
+      const offDec = document.createElement('video');
+      offDec.muted = true;
+      offDec.loop = true;
+      offDec.playsInline = true;
+      let stopped = false;
+      const draw = () => {
+        if (stopped || !document.body.contains(canvas)) {
+          stopped = true;
+          try { offDec.pause(); offDec.removeAttribute('src'); offDec.load(); } catch {}
+          return;
+        }
+        if (offDec.readyState >= 2 && offDec.videoWidth > 0) {
+          if (canvas.width !== offDec.videoWidth || canvas.height !== offDec.videoHeight) {
+            canvas.width = offDec.videoWidth;
+            canvas.height = offDec.videoHeight;
+          }
+          const ctx = canvas.getContext('2d', { alpha: false });
+          if (ctx) ctx.drawImage(offDec, 0, 0, canvas.width, canvas.height);
+        }
+        requestAnimationFrame(draw);
+      };
+      loadHxvdBlobUrl(rawUrl).then((blobUrl) => {
+        if (stopped) return;
+        offDec.src = blobUrl;
+        offDec.play().then(() => requestAnimationFrame(draw)).catch(() => {});
+      }).catch(() => {});
+    }
+
+    async function copyOrShareImage(imgSrc, title) {
+      try {
+        const res = await fetch(imgSrc);
+        const blob = await res.blob();
+        if (navigator.share) {
+          const file = new File([blob], `${(title || 'logym').replace(/[^a-z0-9]/gi, '_')}.webp`, { type: blob.type || 'image/webp' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: title || 'Logym Asset', files: [file] });
+            return;
+          }
+        }
+        if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+          await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+          alert('Gambar disalin ke papan klip!');
+          return;
+        }
+        await navigator.clipboard.writeText(imgSrc);
+        alert('URL gambar disalin ke papan klip!');
+      } catch (err) {
+        alert('Gagal menyalin gambar: ' + err.message);
+      }
+    }
+
     function copyText(text, btnElement, label = 'Tersalin!') {
       navigator.clipboard.writeText(text).then(() => {
         if (btnElement) {
           const originalHTML = btnElement.innerHTML;
-          btnElement.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400 inline"></i> <span class="text-emerald-400 font-bold">${label}</span>`;
+          btnElement.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400 inline"></i> <span class="text-emerald-400 font-bold">${escHtml(label)}</span>`;
           lucide.createIcons();
           setTimeout(() => {
             btnElement.innerHTML = originalHTML;
@@ -599,11 +699,11 @@
             <td class="py-4 px-4 align-top">
               <div class="flex flex-col gap-1.5 max-w-[200px]">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  ${item.isFavorite ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold text-[10px] border border-amber-500/30">⭐ #${item.popularityRank}</span>` : ''}
-                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 font-mono text-[10px] uppercase">${(item.equipments || ['Bodyweight'])[0]}</span>
+                  ${item.isFavorite ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold text-xs border border-amber-500/30">#${escHtml(item.popularityRank)}</span>` : ''}
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 font-mono text-xs uppercase">${escHtml((item.equipments || ['Bodyweight'])[0])}</span>
                 </div>
-                <h4 class="font-bold text-sm text-white leading-snug">${item.name}</h4>
-                <div class="text-[10px] text-slate-500 flex items-center gap-1">
+                <h4 class="font-bold text-sm text-white leading-snug">${escHtml(item.name)}</h4>
+                <div class="text-xs text-slate-400 flex items-center gap-1">
                   <i data-lucide="list-ordered" class="w-3 h-3"></i>
                   <span>${(item.instructions_id || item.instructions_en || []).length} Langkah How-To</span>
                 </div>
@@ -613,17 +713,17 @@
             <!-- 2. NAMA FILE (ID) -->
             <td class="py-4 px-3 align-top">
               <div class="flex flex-col gap-1.5 max-w-[170px]">
-                <span class="font-mono text-xs text-sky-400 font-semibold break-all select-all">${item.id}</span>
+                <span class="font-mono text-xs text-sky-400 font-semibold break-all select-all">${escHtml(item.id)}</span>
                 
                 <div class="flex items-center gap-1">
                   <button 
-                    onclick="copyText('${item.id}', this, 'Copied!')"
-                    class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold flex items-center gap-1 border border-slate-700 transition"
+                    onclick="copyText('${escHtml(item.id)}', this, 'Copied!')"
+                    class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1 border border-slate-700 transition"
                     title="Salin base filename untuk rename thumbnail/video"
                   >
                     <i data-lucide="copy" class="w-3 h-3"></i> Salin ID
                   </button>
-                  <span class="text-[9px] text-slate-500 font-mono">.webp / .mp4</span>
+                  <span class="text-xs text-slate-500 font-mono">.webp / .hxdat</span>
                 </div>
               </div>
             </td>
@@ -632,9 +732,9 @@
             <td class="py-4 px-3 align-top">
               <div class="flex flex-col gap-1 max-w-[130px]">
                 <span class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold text-xs border border-sky-500/30 inline-block w-fit">
-                  ${primaryMuscle}
+                  ${escHtml(primaryMuscle)}
                 </span>
-                ${secondaryMuscles ? `<span class="text-[10px] text-slate-400 pl-1">+ ${secondaryMuscles}</span>` : ''}
+                ${secondaryMuscles ? `<span class="text-xs text-slate-400 pl-1">+ ${escHtml(secondaryMuscles)}</span>` : ''}
               </div>
             </td>
 
@@ -642,23 +742,23 @@
             <td class="py-4 px-3 align-top">
               <div class="flex flex-col gap-1.5 max-w-[280px]">
                 <textarea 
-                  id="img-prompt-${item.id}"
+                  id="img-prompt-${escHtml(item.id)}"
                   rows="3"
                   class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 text-xs focus:outline-none focus:border-sky-500 custom-scroll resize-none"
-                  onchange="updateExercisePrompt('${item.id}', this.value)"
+                  onchange="updateExercisePrompt('${escHtml(item.id)}', this.value)"
                   placeholder="Prompt gambar 3D 1:1 Coach Logy..."
-                >${imgPrompt}</textarea>
+                >${escHtml(imgPrompt)}</textarea>
                 
                 <div class="flex items-center justify-between">
                   <button 
-                    onclick="copyText(document.getElementById('img-prompt-${item.id}').value, this, 'Prompt Copied!')"
-                    class="text-[10px] text-slate-400 hover:text-sky-400 flex items-center gap-1 font-medium"
+                    onclick="copyText(document.getElementById('img-prompt-${escHtml(item.id)}').value, this, 'Prompt Copied!')"
+                    class="text-xs text-slate-400 hover:text-sky-400 flex items-center gap-1 font-medium"
                   >
                     <i data-lucide="copy" class="w-3 h-3"></i> Salin Prompt
                   </button>
                   <button 
-                    onclick="regenerateSinglePrompt('${item.id}')"
-                    class="text-[10px] text-sky-400 hover:underline flex items-center gap-1 font-medium"
+                    onclick="regenerateSinglePrompt('${escHtml(item.id)}')"
+                    class="text-xs text-sky-400 hover:underline flex items-center gap-1 font-medium"
                   >
                     <i data-lucide="refresh-cw" class="w-3 h-3"></i> Auto-Draft Gemini
                   </button>
@@ -672,60 +772,60 @@
                 
                 <!-- Frame A: Posisi Awal / Start -->
                 <div class="flex flex-col items-center gap-1">
-                  <span class="text-[9px] font-bold text-sky-400">Frame A (Awal)</span>
+                  <span class="text-xs font-bold text-sky-400">Frame A (Awal)</span>
                   ${item.thumbnail_start ? `
-                    <div class="relative group cursor-pointer" onclick="openKeyframePreview('${item.thumbnail_start}', '${item.name} - Posisi Awal')">
+                    <div class="relative group cursor-pointer" onclick="openKeyframePreview('${escHtml(item.thumbnail_start)}', '${escHtml(item.name)} - Posisi Awal')">
                       <img 
-                        src="${item.thumbnail_start}" 
-                        alt="${item.name} - Awal" 
+                        src="${escHtml(item.thumbnail_start)}" 
+                        alt="${escHtml(item.name)} - Awal" 
                         class="w-16 h-16 rounded-xl object-cover border border-sky-500/40 shadow hover:scale-105 transition"
                       >
                       <div class="absolute inset-0 bg-black/40 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                         <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-white"></i>
                       </div>
                     </div>
-                    <a 
-                      href="${item.thumbnail_start}" 
-                      download="${item.id}_start.webp"
-                      class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-sky-300 font-medium flex items-center gap-0.5 border border-slate-700"
-                      title="Unduh Frame Awal"
+                    <button 
+                      type="button"
+                      onclick="copyOrShareImage('${escHtml(item.thumbnail_start)}', '${escHtml(item.id)}_start')"
+                      class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-sky-300 font-medium flex items-center gap-0.5 border border-slate-700"
+                      title="Salin Frame Awal"
                     >
-                      <i data-lucide="download" class="w-2.5 h-2.5"></i> Unduh
-                    </a>
+                      <i data-lucide="copy" class="w-2.5 h-2.5"></i> Salin
+                    </button>
                   ` : `
-                    <div class="w-16 h-16 rounded-xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-600">
+                    <div class="w-16 h-16 rounded-xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-500">
                       <i data-lucide="image" class="w-4 h-4 mb-0.5 opacity-40"></i>
-                      <span class="text-[8px]">Pending</span>
+                      <span class="text-xs">Pending</span>
                     </div>
                   `}
                 </div>
 
                 <!-- Frame B: Posisi Akhir / Puncak -->
                 <div class="flex flex-col items-center gap-1">
-                  <span class="text-[9px] font-bold text-emerald-400">Frame B (Akhir)</span>
+                  <span class="text-xs font-bold text-emerald-400">Frame B (Akhir)</span>
                   ${item.thumbnail_end || item.thumbnailUrl ? `
-                    <div class="relative group cursor-pointer" onclick="openKeyframePreview('${item.thumbnail_end || item.thumbnailUrl}', '${item.name} - Posisi Akhir')">
+                    <div class="relative group cursor-pointer" onclick="openKeyframePreview('${escHtml(item.thumbnail_end || item.thumbnailUrl)}', '${escHtml(item.name)} - Posisi Akhir')">
                       <img 
-                        src="${item.thumbnail_end || item.thumbnailUrl}" 
-                        alt="${item.name} - Akhir" 
+                        src="${escHtml(item.thumbnail_end || item.thumbnailUrl)}" 
+                        alt="${escHtml(item.name)} - Akhir" 
                         class="w-16 h-16 rounded-xl object-cover border border-emerald-500/40 shadow hover:scale-105 transition"
                       >
                       <div class="absolute inset-0 bg-black/40 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                         <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-white"></i>
                       </div>
                     </div>
-                    <a 
-                      href="${item.thumbnail_end || item.thumbnailUrl}" 
-                      download="${item.id}_end.webp"
-                      class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-emerald-300 font-medium flex items-center gap-0.5 border border-slate-700"
-                      title="Unduh Frame Akhir"
+                    <button 
+                      type="button"
+                      onclick="copyOrShareImage('${escHtml(item.thumbnail_end || item.thumbnailUrl)}', '${escHtml(item.id)}_end')"
+                      class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-emerald-300 font-medium flex items-center gap-0.5 border border-slate-700"
+                      title="Salin Frame Akhir"
                     >
-                      <i data-lucide="download" class="w-2.5 h-2.5"></i> Unduh
-                    </a>
+                      <i data-lucide="copy" class="w-2.5 h-2.5"></i> Salin
+                    </button>
                   ` : `
-                    <div class="w-16 h-16 rounded-xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-600">
+                    <div class="w-16 h-16 rounded-xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-500">
                       <i data-lucide="image" class="w-4 h-4 mb-0.5 opacity-40"></i>
-                      <span class="text-[8px]">Pending</span>
+                      <span class="text-xs">Pending</span>
                     </div>
                   `}
                 </div>
@@ -737,38 +837,34 @@
             <td class="py-4 px-3 align-top">
               <div class="flex flex-col gap-1.5 max-w-[280px]">
                 <textarea 
-                  id="vid-prompt-${item.id}"
+                  id="vid-prompt-${escHtml(item.id)}"
                   rows="3"
                   class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 font-mono text-xs focus:outline-none focus:border-blue-500 custom-scroll resize-none"
-                  onchange="updateVideoPrompt('${item.id}', this.value)"
+                  onchange="updateVideoPrompt('${escHtml(item.id)}', this.value)"
                   placeholder="Prompt video AI (Kling / Luma / Veo / Runway)..."
-                >${vidPrompt}</textarea>
+                >${escHtml(vidPrompt)}</textarea>
                 
                 <div class="flex items-center justify-between">
                   <button 
-                    onclick="copyText(document.getElementById('vid-prompt-${item.id}').value, this, 'Video Prompt Copied!')"
-                    class="px-2.5 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-bold text-[10px] flex items-center gap-1 border border-blue-500/30 transition"
+                    onclick="copyText(document.getElementById('vid-prompt-${escHtml(item.id)}').value, this, 'Video Prompt Copied!')"
+                    class="px-2.5 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-bold text-xs flex items-center gap-1 border border-blue-500/30 transition"
                   >
                     <i data-lucide="copy" class="w-3 h-3"></i> Salin Prompt Video
                   </button>
-                  <span class="text-[9px] text-slate-400 font-medium">💡 Pakai Frame A & B</span>
+                  <span class="text-xs text-slate-400 font-medium">Pakai Frame A & B</span>
                 </div>
               </div>
             </td>
 
-            <!-- 7. PREVIEW VIDEO (AUTOPLAY AUTOLOOP) -->
+            <!-- 7. PREVIEW VIDEO (HXVD OFF-DOM CANVAS) -->
             <td class="py-4 px-3 align-top text-center">
               <div class="flex flex-col items-center gap-2">
                 ${hasVideo ? `
-                  <div class="relative group cursor-pointer" onclick="openVideoModal('${item.id}')">
-                    <video 
-                      src="${item.videoUrl}" 
-                      autoplay 
-                      loop 
-                      muted 
-                      playsinline 
+                  <div class="relative group cursor-pointer" onclick="openVideoModal('${escHtml(item.id)}')">
+                    <canvas 
+                      data-hxvd-src="${escHtml(item.videoUrl)}"
                       class="w-20 h-20 rounded-2xl object-cover bg-black border border-blue-500/40 shadow-lg group-hover:scale-105 transition"
-                    ></video>
+                    ></canvas>
                     <div class="absolute inset-0 bg-black/40 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                       <i data-lucide="play" class="w-5 h-5 text-white"></i>
                     </div>
@@ -776,32 +872,32 @@
                   
                   <div class="flex items-center gap-1">
                     <button 
-                      onclick="openVideoModal('${item.id}')" 
-                      class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold border border-slate-700"
+                      onclick="openVideoModal('${escHtml(item.id)}')" 
+                      class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700"
                     >
                       Ganti
                     </button>
-                    <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-400 text-[10px] font-bold border border-sky-500/30">
-                      🎬 Aktif
+                    <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-400 text-xs font-bold border border-sky-500/30">
+                      Aktif
                     </span>
                   </div>
                 ` : `
-                  <div class="w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-600">
+                  <div class="w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-500">
                     <i data-lucide="video" class="w-6 h-6 mb-1 opacity-50"></i>
-                    <span class="text-[9px]">Belum Ada</span>
+                    <span class="text-xs">Belum Ada</span>
                   </div>
 
                   <div class="flex flex-col gap-1 w-full max-w-[100px]">
                     <button 
-                      onclick="quickGenerateVideoRow('${item.id}')" 
-                      class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] flex items-center justify-center gap-1 shadow transition"
+                      onclick="quickGenerateVideoRow('${escHtml(item.id)}')" 
+                      class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1 shadow transition"
                       title="Auto-render video loop 4 detik"
                     >
                       <i data-lucide="sparkles" class="w-3 h-3"></i> Auto Loop
                     </button>
                     <button 
-                      onclick="openVideoModal('${item.id}')" 
-                      class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold border border-slate-700"
+                      onclick="openVideoModal('${escHtml(item.id)}')" 
+                      class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700"
                     >
                       + Input Video
                     </button>
@@ -834,6 +930,9 @@
         `;
       }
 
+      tbody.querySelectorAll('canvas[data-hxvd-src]').forEach((cvs) => {
+        mountHxvdCanvas(cvs, cvs.getAttribute('data-hxvd-src'));
+      });
       lucide.createIcons();
     }
 
@@ -1225,12 +1324,7 @@ Kembalikan HANYA teks prompt bahasa Indonesia tanpa pengantar/penutup.`;
       document.getElementById('previewModalImg').src = imgSrc;
       
       const downloadBtn = document.getElementById('previewModalDownload');
-      downloadBtn.onclick = () => {
-        const a = document.createElement('a');
-        a.href = imgSrc;
-        a.download = `${title.toLowerCase().replace(/[^a-z0-9]/g, '_')}.webp`;
-        a.click();
-      };
+      downloadBtn.onclick = () => copyOrShareImage(imgSrc, title);
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1246,12 +1340,7 @@ Kembalikan HANYA teks prompt bahasa Indonesia tanpa pengantar/penutup.`;
       document.getElementById('previewModalImg').src = item.thumbnailUrl;
       
       const downloadBtn = document.getElementById('previewModalDownload');
-      downloadBtn.onclick = () => {
-        const a = document.createElement('a');
-        a.href = item.thumbnailUrl;
-        a.download = `logym_${item.id}.webp`;
-        a.click();
-      };
+      downloadBtn.onclick = () => copyOrShareImage(item.thumbnailUrl, `logym_${item.id}`);
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1291,7 +1380,8 @@ Kembalikan HANYA teks prompt bahasa Indonesia tanpa pengantar/penutup.`;
       
       const previewBox = document.getElementById('videoModalPreview');
       if (item.videoUrl) {
-        previewBox.innerHTML = `<video src="${item.videoUrl}" autoplay loop muted playsinline class="w-full h-full object-contain rounded-2xl bg-black"></video>`;
+        previewBox.innerHTML = `<canvas id="videoModalCanvas" class="w-full h-full object-contain rounded-2xl bg-black"></canvas>`;
+        mountHxvdCanvas(document.getElementById('videoModalCanvas'), item.videoUrl);
       } else {
         previewBox.innerHTML = `<div class="text-center text-slate-500 text-xs p-6"><i data-lucide="video" class="w-8 h-8 mx-auto mb-2 opacity-40"></i>Masukkan link video loop (MP4/WebP) atau upload file untuk melihat pratinjau.</div>`;
         lucide.createIcons();
@@ -1391,7 +1481,8 @@ Kembalikan HANYA teks prompt bahasa Indonesia tanpa pengantar/penutup.`;
             item.videoUrl = videoUrl;
             item.status = 'video_ready';
             document.getElementById('videoUrlInput').value = videoUrl;
-            previewBox.innerHTML = `<video src="${videoUrl}" autoplay loop muted playsinline class="w-full h-full object-contain rounded-2xl bg-black shadow-inner"></video>`;
+            previewBox.innerHTML = `<canvas id="videoModalCanvas" class="w-full h-full object-contain rounded-2xl bg-black shadow-inner"></canvas>`;
+            mountHxvdCanvas(document.getElementById('videoModalCanvas'), videoUrl);
             saveRegistryState();
             resolve();
           };
@@ -1479,15 +1570,22 @@ Kembalikan HANYA teks prompt bahasa Indonesia tanpa pengantar/penutup.`;
       document.getElementById('btnPauseBatch').textContent = 'Menjeda...';
     }
 
-    // Export Registry to JSON file
-    function exportRegistryJson() {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exerciseRegistry, null, 2));
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `logym_exercise_database_approved_${new Date().toISOString().slice(0,10)}.json`);
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
+    // Export Registry via Share / Clipboard (Zero Download / Anti-IDM)
+    async function exportRegistryJson() {
+      const jsonStr = JSON.stringify(exerciseRegistry, null, 2);
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: `Logym Registry ${new Date().toISOString().slice(0,10)}`,
+            text: jsonStr
+          });
+          return;
+        }
+        await navigator.clipboard.writeText(jsonStr);
+        alert('Registry JSON disalin ke papan klip!');
+      } catch (err) {
+        alert('Gagal menyalin JSON: ' + err.message);
+      }
     }
 
     // Settings Modal Handlers

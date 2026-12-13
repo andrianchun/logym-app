@@ -107,7 +107,7 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
   };
 
   return (
-    <div className="fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300 touch-none overscroll-contain no-swipe">
+    <div className="fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300 touch-pan-y overscroll-contain no-swipe">
       <div className={`w-full sm:max-w-xl ${isDark ? 'bg-slate-900/90 backdrop-blur-2xl border border-white/10' : 'bg-white/90 backdrop-blur-2xl border border-black/10'} rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col max-h-[85vh] shadow-2xl animate-in slide-in-from-bottom-10 overscroll-contain`}>
         
         {/* Header */}

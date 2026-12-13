@@ -57,8 +57,8 @@ button, a, [role="button"] {
 
 /* --- GLASSMORPHISM SURFACES (Optimized for 60-120fps Mobile GPU) --- */
 .glass-nav {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 .glass-card {
   backdrop-filter: blur(12px);
@@ -144,8 +144,9 @@ svg:focus, .recharts-wrapper:focus, .recharts-surface:focus { outline: none !imp
 
 * { -webkit-tap-highlight-color: transparent !important; }
 :focus:not(:focus-visible) { outline: none; }
-:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-.dark :focus-visible { outline-color: #38bdf8; }
+:focus-visible:not(.outline-none):not(input):not(textarea):not(select) { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.dark :focus-visible:not(.outline-none):not(input):not(textarea):not(select) { outline-color: #38bdf8; }
+input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select:focus, select:focus-visible { outline: none; }
 
 /* Scrollbar ramping, track transparan, tanpa tombol panah OS */
 * { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent; }

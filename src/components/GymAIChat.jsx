@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { doc, setDoc, deleteDoc, getDocs, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { doc, setDoc, deleteDoc, getDocs, collection, addDoc, query, limit, serverTimestamp } from 'firebase/firestore';
 import { Send, X, Check, Loader2, Dumbbell, Menu, Plus, MessageSquare, Trash2, Bookmark, ChevronDown, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -9,6 +9,19 @@ import renderMiniMarkdown from '../utils/miniMarkdown';
 import { db } from '../firebase';
 import { cleanFirestoreData } from '../utils/historySync';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { lastChatSessionKey, pickInitialSessionId, pickSessionsForLocalCache } from '../utils/chatSessions';
+
+// Baca cache lokal secara sinkron supaya chat langsung terbuka di sesi terakhir (tanpa menunggu cloud).
+const readLocalChat = (uid) => {
+    try {
+        const raw = localStorage.getItem(uid ? `lyfit_ai_sessions_${uid}` : 'lyfit_ai_sessions_guest');
+        const list = raw ? JSON.parse(raw) : [];
+        const id = pickInitialSessionId(list, localStorage.getItem(lastChatSessionKey(uid)));
+        return { list, id, msgs: list.find((s) => s.id === id)?.messages || [] };
+    } catch {
+        return { list: [], id: null, msgs: [] };
+    }
+};
 
 const sendBackgroundNotification = async (title, body) => {
     try {
@@ -66,6 +79,9 @@ const cleanRoutineName = (name) => (name || '')
 export default function GymAIChat({
     isOpen,
     onClose,
+    t,
+    theme = 'dark',
+    lang,
     userApiKeys,
     userProfile,
     history,
@@ -90,7 +106,8 @@ export default function GymAIChat({
     readiness = null,
     activityTargets = null,
 }) {
-    const [messages, setMessages] = useState([]);
+    const [initialChat] = useState(() => readLocalChat(user?.uid));
+    const [messages, setMessages] = useState(initialChat.msgs);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [expandedRoutines, setExpandedRoutines] = useState(() => new Set());
@@ -156,8 +173,8 @@ export default function GymAIChat({
         return () => clearTimeout(phaseTimer.current);
     }, [isOpen]);
 
-    const [sessions, setSessions] = useState([]);
-    const [activeSessionId, setActiveSessionId] = useState(null);
+    const [sessions, setSessions] = useState(initialChat.list);
+    const [activeSessionId, setActiveSessionId] = useState(initialChat.id);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const activeSessionIdRef = useRef(activeSessionId);
     useEffect(() => { activeSessionIdRef.current = activeSessionId; }, [activeSessionId]);
@@ -177,8 +194,12 @@ export default function GymAIChat({
             if (saved) { try { loaded = JSON.parse(saved); } catch (e) {} }
             lastSavedSessionsRef.current = {};
             setSessions(loaded);
-            setActiveSessionId(loaded.length > 0 ? loaded[0].id : null);
-            setMessages(loaded.length > 0 ? loaded[0].messages : []);
+            let preferredGuest = null;
+            try { preferredGuest = localStorage.getItem(lastChatSessionKey(null)); } catch { /* diabaikan */ }
+            const guestId = pickInitialSessionId(loaded, activeSessionIdRef.current || preferredGuest);
+            const guestPicked = loaded.find((s) => s.id === guestId) || null;
+            setActiveSessionId(guestPicked ? guestPicked.id : null);
+            setMessages(guestPicked ? guestPicked.messages || [] : []);
             return;
         }
 
@@ -189,7 +210,7 @@ export default function GymAIChat({
         (async () => {
             let loadedSessions = [];
             try {
-                const snap = await getDocs(collection(db, 'logym_users', uid, 'ai_sessions'));
+                const snap = await getDocs(query(collection(db, 'logym_users', uid, 'ai_sessions'), limit(50)));
                 loadedSessions = snap.docs.map(d => d.data());
             } catch (err) {
                 console.warn('Gagal memuat sesi chat dari cloud, pakai cache lokal:', err);
@@ -226,8 +247,12 @@ export default function GymAIChat({
 
             setSessions(loadedSessions);
             if (loadedSessions.length > 0) localStorage.setItem(sessionsKey, JSON.stringify(loadedSessions));
-            setActiveSessionId(loadedSessions.length > 0 ? loadedSessions[0].id : null);
-            setMessages(loadedSessions.length > 0 ? loadedSessions[0].messages : []);
+            let preferredId = null;
+            try { preferredId = localStorage.getItem(lastChatSessionKey(uid)); } catch { /* diabaikan */ }
+            const pickedId = pickInitialSessionId(loadedSessions, activeSessionIdRef.current || preferredId);
+            const picked = loadedSessions.find((s) => s.id === pickedId) || null;
+            setActiveSessionId(picked ? picked.id : null);
+            setMessages(picked ? picked.messages || [] : []);
         })();
 
         return () => { cancelled = true; };
@@ -246,7 +271,7 @@ export default function GymAIChat({
             try {
                 // Batasi cache lokal hanya 3 sesi terakhir agar tidak memakan kuota 5MB localStorage.
                 // Firestore adalah SSOT yang menyimpan seluruh riwayat sesi chat secara lengkap.
-                const localTrimmed = sessions.slice(0, 3);
+                const localTrimmed = pickSessionsForLocalCache(sessions, activeSessionId, 3);
                 localStorage.setItem(sessionsKey, JSON.stringify(localTrimmed));
             } catch (err) {
                 console.warn('[GymAIChat] Gagal menyimpan cache sesi ke localStorage (kuota penuh?):', err);
@@ -284,7 +309,13 @@ export default function GymAIChat({
         }, 2000);
 
         return () => clearTimeout(timer);
-    }, [sessions, user?.uid]);
+    }, [sessions, activeSessionId, user?.uid]);
+
+    // Ingat sesi terakhir yang dibuka (jangan ditimpa null saat "Chat Baru" kosong).
+    useEffect(() => {
+        if (!activeSessionId) return;
+        try { localStorage.setItem(lastChatSessionKey(user?.uid), activeSessionId); } catch { /* kuota penuh: diabaikan */ }
+    }, [activeSessionId, user?.uid]);
 
     // Lift "is there anything unread" up to App.jsx so the floating avatar can badge itself,
     // even while this whole panel is scaled to 0 / not visibly open.
@@ -421,18 +452,26 @@ export default function GymAIChat({
         }
     };
 
+    const chatScrollRef = useRef(null);
     const scrollToBottom = (behavior = 'smooth') => {
-        messagesEndRef.current?.scrollIntoView({ behavior });
+        const el = chatScrollRef.current;
+        if (!el) return;
+        el.scrollTo({ top: el.scrollHeight, behavior });
     };
 
-    const isFirstScroll = useRef(true);
-    useEffect(() => {
-        if (isFirstScroll.current) {
-            isFirstScroll.current = false;
+    // Ganti/muat sesi -> langsung di pesan paling bawah (tanpa animasi dari atas);
+    // pesan baru di sesi yang sama -> scroll halus.
+    const lastScrolledSessionRef = useRef(undefined);
+    useLayoutEffect(() => {
+        const sessionChanged = lastScrolledSessionRef.current !== activeSessionId;
+        lastScrolledSessionRef.current = activeSessionId;
+        if (sessionChanged) {
+            scrollToBottom('auto');
+            requestAnimationFrame(() => scrollToBottom('auto'));
             return;
         }
         scrollToBottom('smooth');
-    }, [messages, isLoading]);
+    }, [messages, isLoading, activeSessionId]);
 
     const handleSend = async () => {
         if (!input.trim() || isLoading) return;
@@ -464,13 +503,13 @@ export default function GymAIChat({
         // setiap kali user mengirim pertanyaan lebih dari 15 karakter.
         if (userMsg.content.length > 15 && user?.uid) {
             try {
-                addDoc(collection(db, 'logym_ai_inbox'), {
+                addDoc(collection(db, 'logym_ai_inbox'), cleanFirestoreData({
                     uid: user.uid,
                     email: userProfile?.email || 'unknown',
                     question: userMsg.content,
                     timestamp: serverTimestamp(),
                     isReviewed: false
-                }).catch(e => console.error("Gagal merekam pertanyaan AI:", e));
+                })).catch(e => console.error("Gagal merekam pertanyaan AI:", e));
             } catch (e) {
                 // Abaikan error agar chat tetap berjalan
             }
@@ -513,7 +552,7 @@ export default function GymAIChat({
             const favoriteProgramSummary = needsContext ? summarizeFavoriteProgram(history) : '';
             // Referensi cara-pakai-app juga cuma nempel kalau pesannya kelihatan nanya soal fitur/navigasi app.
             const appHelpBlock = needsAppHelpContext(userMsg.content) ? APP_HELP_REFERENCE : '';
-            const systemContent = buildSystemPrompt(userProfile, exLibStr, logsSummary, healthRecoverySummary, activeProgramsSummary, logyPersona, logyCustomInstruction, logyMemory, favoriteProgramSummary, appHelpBlock, extraCatalogStr);
+            const systemContent = buildSystemPrompt(userProfile, exLibStr, logsSummary, healthRecoverySummary, activeProgramsSummary, logyPersona, logyCustomInstruction, logyMemory, favoriteProgramSummary, appHelpBlock, extraCatalogStr, lang?.languageName || 'Indonesian');
 
             // Keep only last 10 real messages; local error/warning bubbles never go to the API
             const recentHistory = messages.filter(m => !m.isError && !m.isSystemWarning).slice(-10);
@@ -779,17 +818,17 @@ export default function GymAIChat({
                     : 'transform 0.38s cubic-bezier(0.34, 1.15, 0.64, 1), opacity 0.3s ease',
             }}
         >
-            <div className="pointer-events-auto flex flex-col w-full max-w-md h-[85vh] max-h-[800px] bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_0_40px_rgba(0,0,0,0.5)] overflow-hidden relative overscroll-contain">
+            <div className={`pointer-events-auto flex flex-col w-full max-w-md h-[85vh] max-h-[800px] ${theme === 'light' ? 'bg-white/95 border border-black/10 text-slate-900' : 'bg-slate-900/90 border border-white/10 text-white'} backdrop-blur-2xl rounded-[2rem] shadow-[0_0_40px_rgba(0,0,0,0.5)] overflow-hidden relative overscroll-contain`}>
             {isSidebarOpen && <div className="absolute inset-0 bg-black/60 z-[110] transition-opacity cursor-pointer" onClick={() => setIsSidebarOpen(false)} />}
 
-            <div className={`absolute inset-y-0 left-0 w-64 bg-slate-900 border-r border-white/10 z-[120] transform transition-transform duration-300 flex flex-col ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-                <div className="p-4 border-b border-white/10">
-                    <button onClick={handleNewChat} className="w-full bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 border border-blue-500/30 font-bold py-2 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors">
+            <div className={`absolute inset-y-0 left-0 w-64 ${t?.bgCardSolid || 'bg-slate-900'} border-r ${t?.border || 'border-white/10'} z-[120] transform transition-transform duration-300 flex flex-col ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+                <div className={`p-4 border-b ${t?.border || 'border-white/10'}`}>
+                    <button onClick={handleNewChat} className={`w-full min-h-[42px] bg-blue-500/15 hover:bg-blue-500/25 ${t?.textAccent || 'text-blue-400'} border border-blue-500/30 font-bold py-2 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors`}>
                         <Plus size={18} /> Chat Baru
                     </button>
                 </div>
-                <div className="flex-1 overflow-y-auto p-2 space-y-1">
-                    {sessions.sort((a, b) => b.updatedAt - a.updatedAt).map(session => (
+                <div className="flex-1 overflow-y-auto p-2 space-y-1 overscroll-contain touch-pan-y">
+                    {[...sessions].sort((a, b) => b.updatedAt - a.updatedAt).map(session => (
                         <div
                             key={session.id}
                             onClick={() => {
@@ -798,7 +837,7 @@ export default function GymAIChat({
                                 setIsSidebarOpen(false);
                                 if (session.unread) setSessions(prev => prev.map(s => s.id === session.id ? { ...s, unread: false } : s));
                             }}
-                            className={`w-full text-left p-3 rounded-xl flex items-center justify-between group cursor-pointer transition-colors ${activeSessionId === session.id ? 'bg-white/10 text-white' : session.origin === 'logy' ? 'bg-blue-500/10 hover:bg-blue-500/15 text-blue-100' : 'hover:bg-white/5 text-slate-400 hover:text-white'}`}
+                            className={`w-full text-left p-3 rounded-xl flex items-center justify-between group cursor-pointer transition-colors ${activeSessionId === session.id ? `${t?.btnBg || 'bg-white/10'} ${t?.textMain || 'text-white'}` : session.origin === 'logy' ? `bg-blue-500/10 hover:bg-blue-500/15 ${t?.textMain || 'text-blue-100'}` : `hover:bg-black/5 dark:hover:bg-white/5 ${t?.textMuted || 'text-slate-400'}`}`}
                         >
                             <div className="flex items-center gap-2 truncate pr-2">
                                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${session.origin === 'logy' ? 'bg-blue-400' : 'bg-slate-600'}`} />
@@ -825,27 +864,27 @@ export default function GymAIChat({
                 </div>
 
                 {/* HEADER */}
-                <div className="p-4 border-b border-white/10 flex items-center justify-between bg-black/40 backdrop-blur-md z-10">
+                <div className={`p-4 border-b ${t?.border || 'border-white/10'} flex items-center justify-between ${theme === 'light' ? 'bg-white/70' : 'bg-black/40'} backdrop-blur-md z-10`}>
                     <div className="flex items-center gap-3">
                         <div
                             className="w-10 h-10 rounded-full border-2 border-blue-400 shadow-md bg-slate-900 shrink-0"
                             style={{ backgroundImage: 'url(/bg-program.webp)', backgroundSize: '450%', backgroundPosition: '52% 7%' }}
                         />
                         <div>
-                            <h3 className="font-bold text-white leading-tight">Coach Logy</h3>
+                            <h3 className={`font-bold ${t?.textMain || 'text-white'} leading-tight`}>Coach Logy</h3>
                             <div className="flex items-center gap-1 mt-1">
                                 <span className={`w-2 h-2 rounded-full bg-emerald-500`}></span>
-                                <span className="text-sky-400 text-xs font-semibold">Online</span>
+                                <span className={`${t?.textAccent || 'text-sky-400'} text-xs font-semibold`}>Online</span>
                             </div>
                         </div>
                     </div>
-                    <button data-close-modal="true" onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-full bg-white/5 hover:bg-white/10 transition-colors">
+                    <button data-close-modal="true" onClick={onClose} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center ${t?.textMuted || 'text-slate-400'} rounded-full ${t?.btnBg || 'bg-white/5'} transition-colors`}>
                         <X size={20} />
                     </button>
                 </div>
 
                 {/* CHAT AREA */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4 z-10">
+                <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 z-10 overscroll-contain touch-pan-y">
                     {messages.length === 0 && (
                         <div className="flex flex-col items-center justify-center text-center space-y-4 mt-8 mb-4">
                             <div 
@@ -853,16 +892,16 @@ export default function GymAIChat({
                                 style={{ backgroundImage: 'url(/bg-program.webp)', backgroundSize: '450%', backgroundPosition: '52% 7%' }}
                             />
                             <div>
-                                <p className="text-white font-bold">Tanya Coach Logy</p>
-                                <p className="text-xs text-slate-400 max-w-[280px] mx-auto mt-1">Saya bisa menganalisa riwayat latihanmu dan membuat program khusus.</p>
-                                <p className="text-xs text-slate-500 mt-3 font-medium">Atau pilih FAQ instan berikut:</p>
+                                <p className={`${t?.textMain || 'text-white'} font-bold`}>Tanya Coach Logy</p>
+                                <p className={`text-xs ${t?.textMuted || 'text-slate-400'} max-w-[280px] mx-auto mt-1`}>Saya bisa menganalisa riwayat latihanmu dan membuat program khusus.</p>
+                                <p className={`text-xs ${t?.textMuted || 'text-slate-500'} mt-3 font-medium`}>Atau pilih FAQ instan berikut:</p>
                             </div>
                             <div className="w-full space-y-2 mt-4">
-                                {FAQ_ITEMS.map((faq, i) => (
+                                {(lang?.faqItems || FAQ_ITEMS).map((faq, i) => (
                                     <button 
                                         key={i}
                                         onClick={() => handleFaqClick(faq)}
-                                        className="w-full text-left bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-sm p-3 rounded-xl transition-colors group flex items-center justify-between"
+                                        className={`w-full text-left ${t?.btnBg || 'bg-white/5'} border ${t?.border || 'border-white/10'} ${t?.textMain || 'text-slate-300'} text-sm p-3 rounded-xl transition-colors group flex items-center justify-between`}
                                     >
                                         <span className="flex-1 pr-2">{faq.q}</span>
                                         <ChevronRight size={16} className="text-slate-600 group-hover:text-blue-400 transition-colors shrink-0" />
@@ -891,11 +930,11 @@ export default function GymAIChat({
                                     <Bookmark size={14} fill={(logyMemory || []).includes(msg.content.trim().slice(0, 160)) ? 'currentColor' : 'none'} />
                                 </button>
                             )}
-                            <div className={`max-w-[85%] rounded-2xl p-4 ${msg.role === 'user' ? 'bg-gradient-to-b from-blue-500/30 to-blue-600/15 backdrop-blur-xl saturate-150 border border-blue-400/30 shadow-lg text-white rounded-tr-sm' : 'bg-gradient-to-b from-white/15 to-white/5 backdrop-blur-xl saturate-150 text-slate-100 border border-white/15 rounded-tl-sm shadow-lg shadow-black/20'}`}>
+                            <div className={`max-w-[85%] rounded-2xl p-4 ${msg.role === 'user' ? (theme === 'light' ? 'bg-blue-600 text-white shadow-md rounded-tr-sm' : 'bg-gradient-to-b from-blue-500/30 to-blue-600/15 backdrop-blur-xl saturate-150 border border-blue-400/30 shadow-lg text-white rounded-tr-sm') : (theme === 'light' ? 'bg-slate-100 text-slate-900 border border-black/10 rounded-tl-sm shadow-sm' : 'bg-gradient-to-b from-white/15 to-white/5 backdrop-blur-xl saturate-150 text-slate-100 border border-white/15 rounded-tl-sm shadow-lg shadow-black/20')}`}>
                                 {isThinkingPlaceholder ? (
                                     <div className="flex items-center gap-2">
                                         <Loader2 size={16} className="text-blue-400 animate-spin shrink-0" />
-                                        <span className="text-xs text-blue-300">{THINKING_PHASES[thinkingPhaseIdx]}</span>
+                                        <span className={`text-xs ${theme === 'light' ? 'text-blue-700' : 'text-blue-300'}`}>{THINKING_PHASES[thinkingPhaseIdx]}</span>
                                     </div>
                                 ) : (
                                     <>
@@ -913,11 +952,11 @@ export default function GymAIChat({
                 </div>
 
                 {/* INPUT AREA */}
-                <div className="p-4 pb-8 sm:pb-4 border-t border-white/10 bg-black/40 backdrop-blur-md z-10">
+                <div className={`p-4 pb-8 sm:pb-4 border-t ${t?.border || 'border-white/10'} ${theme === 'light' ? 'bg-white/80' : 'bg-black/40'} backdrop-blur-md z-10`}>
                     <div className="flex items-center gap-2">
                         <button 
                             onClick={() => setIsSidebarOpen(true)} 
-                            className="p-3 text-slate-400 hover:text-white bg-white/5 border border-white/10 rounded-xl transition-colors shrink-0"
+                            className={`p-3 ${t?.textMuted || 'text-slate-400'} ${t?.btnBg || 'bg-white/5'} border ${t?.border || 'border-white/10'} rounded-xl transition-colors shrink-0`}
                             title="Menu Sesi Chat"
                         >
                             <Menu size={20} />
@@ -928,7 +967,7 @@ export default function GymAIChat({
                             onChange={(e) => { setInput(e.target.value); autoResizeInput(); }}
                             onKeyDown={handleInputKeyDown}
                             placeholder="Tanya Logy"
-                            className="flex-1 bg-white/[0.04] backdrop-blur-sm text-white text-sm rounded-xl px-4 py-3 outline-none border border-white/5 focus:border-blue-500/50 resize-none max-h-32"
+                            className={`flex-1 ${theme === 'light' ? 'bg-black/5 text-slate-900 border-black/10' : 'bg-white/[0.04] text-white border-white/5'} backdrop-blur-sm text-sm rounded-xl px-4 py-3 outline-none border focus:border-blue-500/50 resize-none max-h-32`}
                             rows={1}
                             style={{ minHeight: '44px' }}
                         />

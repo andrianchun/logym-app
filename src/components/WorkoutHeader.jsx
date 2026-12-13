@@ -1,5 +1,6 @@
 import React from 'react';
 import { Flame } from 'lucide-react';
+import { resolveBcp47Locale } from '../utils/i18n';
 
 const WorkoutHeader = ({
   t,
@@ -13,9 +14,10 @@ const WorkoutHeader = ({
   onOpenWellness
 }) => {
   const dateObj = new Date(selectedDate.includes('T') ? selectedDate : selectedDate + 'T00:00:00');
-  const dayName = dateObj.toLocaleDateString(language === 'ID' ? 'id-ID' : 'en-US', { weekday: 'long' });
+  const bcp47 = resolveBcp47Locale(language);
+  const dayName = dateObj.toLocaleDateString(bcp47, { weekday: 'long' });
   // Tahun dihilangkan agar tampilan lebih ringkas dan tombol aksi bisa sejajar berdampingan
-  const dateName = dateObj.toLocaleDateString(language === 'ID' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'long' });
+  const dateName = dateObj.toLocaleDateString(bcp47, { day: 'numeric', month: 'long' });
 
   return (
     <div className="mb-3 mt-1 sm:mt-2">

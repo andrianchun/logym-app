@@ -1,12 +1,18 @@
 import React from 'react';
 import { Database, Trash2 } from 'lucide-react';
 import { getLocalYMD } from '../data/constants';
+import useDialog from '../hooks/useDialog';
 
 export default function DeveloperTools({ user, setHistory, t, theme }) {
+  const { dialog, showAlert, showConfirm } = useDialog(theme === 'dark');
   if (!user || user.email !== 'untheryan@gmail.com') return null;
 
-  const generateDummyData = () => {
-    if (!confirm("Are you sure you want to inject massive dummy data? This will overwrite your local history state and could sync to Firebase.")) return;
+  const generateDummyData = async () => {
+    const ok = await showConfirm(
+      'Are you sure you want to inject massive dummy data? This will overwrite your local history state and could sync to Firebase.',
+      { title: 'Inject Dummy Data', confirmText: 'Inject', cancelText: 'Cancel', danger: true }
+    );
+    if (!ok) return;
 
     const baseHR = 120;
     const createDummyHR = (seed) => {
@@ -92,11 +98,15 @@ export default function DeveloperTools({ user, setHistory, t, theme }) {
         return next;
     });
     
-    alert('Dummy data injected successfully into the last 15 days!');
+    await showAlert('Dummy data injected successfully into the last 15 days!', { title: 'Done', type: 'success' });
   };
 
-  const clearDummyData = () => {
-    if (!confirm("Are you sure you want to clear ALL workouts containing 'dummy_' in their ID?")) return;
+  const clearDummyData = async () => {
+    const ok = await showConfirm(
+      "Are you sure you want to clear ALL workouts containing 'dummy_' in their ID?",
+      { title: 'Clear Dummy Data', confirmText: 'Clear', cancelText: 'Cancel', danger: true }
+    );
+    if (!ok) return;
     
     setHistory(prev => {
         const next = { ...prev };
@@ -122,7 +132,7 @@ export default function DeveloperTools({ user, setHistory, t, theme }) {
         return next;
     });
     
-    alert('Dummy data cleared successfully!');
+    await showAlert('Dummy data cleared successfully!', { title: 'Done', type: 'success' });
   };
 
   return (
@@ -139,25 +149,26 @@ export default function DeveloperTools({ user, setHistory, t, theme }) {
                 href="/generator/index.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-md hover:from-sky-400 hover:to-blue-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] text-center"
+                className="w-full py-2.5 min-h-[42px] bg-gradient-to-r from-sky-500 to-blue-600 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-md hover:from-sky-400 hover:to-blue-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] text-center"
             >
                 Buka Generator Video & Aset (PWA)
             </a>
             <div className="flex gap-2">
                 <button 
                     onClick={generateDummyData}
-                    className="flex-1 py-2 bg-blue-500/10 text-blue-500 rounded-lg text-xs font-bold hover:bg-blue-500/20 transition-colors"
+                    className="flex-1 py-2 min-h-[42px] bg-blue-500/10 text-blue-500 rounded-lg text-xs font-bold hover:bg-blue-500/20 transition-colors"
                 >
                     INJECT DUMMY DATA
                 </button>
                 <button 
                     onClick={clearDummyData}
-                    className="flex-1 py-2 bg-red-500/10 text-red-500 rounded-lg text-xs font-bold flex items-center justify-center gap-1 hover:bg-red-500/20 transition-colors"
+                    className="flex-1 py-2 min-h-[42px] bg-red-500/10 text-red-500 rounded-lg text-xs font-bold flex items-center justify-center gap-1 hover:bg-red-500/20 transition-colors"
                 >
                     <Trash2 size={12} /> CLEAR DUMMIES
                 </button>
             </div>
         </div>
+        {dialog}
     </div>
   );
 }

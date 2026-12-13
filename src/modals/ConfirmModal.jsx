@@ -20,7 +20,7 @@ const ConfirmModal = ({ confirmModal, setConfirmModal, t, lang, soundEnabled, pl
 
   return (
     <div 
-      className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-none no-swipe ${t?.textMain} font-sans`} 
+      className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in overscroll-contain touch-pan-y no-swipe ${t?.textMain} font-sans`} 
       onClick={() => { if (confirmModal.onCancel) confirmModal.onCancel(); setConfirmModal({isOpen:false}); }}
     >
       <div 

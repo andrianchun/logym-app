@@ -458,8 +458,8 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
       key: 'goal',
       icon: <Target className={`${t.textAccent} mb-4`} size={40} />,
       options: [
-        { id: 'muscle_gain', label: 'Membangun Otot (Hypertrophy)', desc: 'Fokus membesarkan ukuran otot.' },
-        { id: 'fat_loss', label: 'Menurunkan Lemak (Cutting)', desc: 'Bakar kalori dan pertahankan otot.' },
+        { id: 'muscle_gain', label: 'Membangun Otot', desc: 'Fokus membesarkan ukuran otot.' },
+        { id: 'fat_loss', label: 'Menurunkan Lemak', desc: 'Bakar kalori dan pertahankan otot.' },
         { id: 'strength', label: 'Menambah Kekuatan', desc: 'Fokus angkat beban lebih berat.' },
         { id: 'general', label: 'Kesehatan Umum', desc: 'Hanya ingin lebih bugar dan aktif.' }
       ]
@@ -551,7 +551,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
   };
 
   return (
-    <div className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md animate-in fade-in no-swipe overscroll-contain touch-none`} role="dialog" onClick={onClose}>
+    <div className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md animate-in fade-in no-swipe overscroll-contain touch-pan-y`} role="dialog" onClick={onClose}>
       <div 
         className={`w-full h-full ${t.bgCard} overflow-hidden flex flex-col animate-in slide-in-from-bottom-10 fade-in duration-300 relative overscroll-contain`} 
         onClick={e => e.stopPropagation()}

@@ -754,3 +754,210 @@ console.log('historySync OK');
   assert.equal(compactWorkout({ id: 'w0', overriddenExercises: [slimEx] }).overriddenExercises[0].name, 'Cable Crossover');
   console.log('compaction, self-heal & toast formatting OK');
 }
+
+// ---- Active session deduplication, completion guard & celebrated 10RM persistence ----
+{
+  const {
+    sessionContentFingerprint,
+    isSessionAlreadyCompleted,
+    shouldRestoreRemoteSession,
+    readCelebrated10RM,
+    writeCelebrated10RM,
+  } = await import('./historySync.js');
+
+  // 1. sessionContentFingerprint harus stabil terhadap urutan key objek
+  const fpA = sessionContentFingerprint({
+    exerciseLogs: { '101-w1': [{ w: 40, r: 10, done: true }] },
+    skippedExercises: { '102-w1': true },
+    extraExercises: [],
+  });
+  const fpB = sessionContentFingerprint({
+    extraExercises: [],
+    skippedExercises: { '102-w1': true },
+    exerciseLogs: { '101-w1': [{ done: true, r: 10, w: 40 }] },
+  });
+  assert.equal(fpA, fpB, 'fingerprint sesi harus stabil terhadap urutan key');
+
+  // 2. isSessionAlreadyCompleted mendeteksi sesi yang sudah tersimpan di workouts completed
+  const completedDay = {
+    workouts: [
+      {
+        id: 'w1',
+        status: 'completed',
+        log: { '101-w1': [{ w: 40, r: 10, done: true }] },
+        skipped: { '102-w1': true },
+      },
+    ],
+  };
+  assert.equal(
+    isSessionAlreadyCompleted(
+      { exerciseLogs: { '101-w1': [{ done: true, r: 10, w: 40 }] }, skippedExercises: { '102-w1': true }, extraExercises: [] },
+      completedDay
+    ),
+    true,
+    'sesi yang seluruh log/skipnya sudah tersimpan completed harus terdeteksi selesai'
+  );
+  assert.equal(
+    isSessionAlreadyCompleted(
+      { exerciseLogs: { '101-w1': [{ done: true, r: 12, w: 40 }] }, skippedExercises: {}, extraExercises: [] },
+      completedDay
+    ),
+    false,
+    'sesi dengan set berbeda dari versi completed harus dianggap masih aktif'
+  );
+  assert.equal(
+    isSessionAlreadyCompleted(
+      { exerciseLogs: { '101-w1': [{ w: 40, r: 10, done: true }] }, extraExercises: [{ id: 999 }] },
+      completedDay
+    ),
+    false,
+    'extraExercises aktif tidak boleh dianggap sudah selesai'
+  );
+  assert.equal(
+    isSessionAlreadyCompleted(
+      { exerciseLogs: { '101-w1': [{ w: 40, r: 10, done: true }] } },
+      { workouts: [{ id: 'w1', status: 'planned', log: { '101-w1': [{ w: 40, r: 10, done: true }] } }] }
+    ),
+    false,
+    'workout belum completed tidak boleh menghentikan active_sessions'
+  );
+
+  // 3. shouldRestoreRemoteSession menolak ping-pong identik, sesi sudah selesai, atau bobot lebih kecil
+  const bobot = (p) => Object.values(p?.exerciseLogs || {}).reduce((n, sets) => n + Object.values(sets || {}).filter(s => s?.done).length, 0);
+  const logOne = { exerciseLogs: { '101-w1': [{ w: 10, r: 12, done: true }] }, skippedExercises: {}, extraExercises: [] };
+  const logTwo = { exerciseLogs: { '101-w1': [{ w: 10, r: 12, done: true }, { w: 10, r: 12, done: true }] }, skippedExercises: {}, extraExercises: [] };
+
+  assert.equal(
+    shouldRestoreRemoteSession({ _p: logOne, _bobot: 1, savedAt: 2000 }, logOne, 1000, {}, bobot),
+    false,
+    'isi identik antara lokal dan remote tidak boleh memicu restore toast berulang'
+  );
+  assert.equal(
+    shouldRestoreRemoteSession(
+      { _p: { exerciseLogs: { '101-w1': [{ w: 40, r: 10, done: true }] }, skippedExercises: { '102-w1': true }, extraExercises: [] }, _bobot: 1, savedAt: 9999 },
+      null,
+      0,
+      completedDay,
+      bobot
+    ),
+    false,
+    'sesi remote yang sudah completed di history tidak boleh direstore ulang'
+  );
+  assert.equal(
+    shouldRestoreRemoteSession({ _p: logOne, _bobot: 1, savedAt: 9999 }, logTwo, 1000, {}, bobot),
+    false,
+    'sesi remote dengan bobot lebih sedikit tidak boleh mengalahkan lokal'
+  );
+  assert.equal(
+    shouldRestoreRemoteSession({ _p: logTwo, _bobot: 2, savedAt: 2000 }, logOne, 5000, {}, bobot),
+    true,
+    'sesi remote yang benar-benar lebih berisi dan berbeda harus diterima'
+  );
+
+  // 4. readCelebrated10RM & writeCelebrated10RM persistensi dan rollover tanggal
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  try {
+    assert.equal(readCelebrated10RM(104, '2026-12-13'), 0);
+    writeCelebrated10RM(104, 10.5, '2026-12-13');
+    assert.equal(readCelebrated10RM(104, '2026-12-13'), 10.5);
+    writeCelebrated10RM(104, 9.0, '2026-12-13');
+    assert.equal(readCelebrated10RM(104, '2026-12-13'), 10.5, 'nilai lebih rendah tidak boleh menurunkan rekor');
+    assert.equal(readCelebrated10RM(104, '2026-12-14'), 0, 'rollover hari baru harus reset otomatis');
+  } finally {
+    delete globalThis.localStorage;
+  }
+
+  console.log('activeSession & celebrated10RM OK');
+}
+
+// ---- Cross-device workout merge even when bioData has unsaved local diff ----
+{
+  // 1. Lokal punya diff bioData (targetCalories) dengan workouts kosong [] == baseline,
+  //    lalu server mengirim workout 'completed' dari HP → wajib tergabung ke next.workouts!
+  const prevBioDirty = {
+    '2026-12-13': { bioData: { targetCalories: 2300 }, workouts: [] },
+  };
+  const baseEmptyWorkouts = {
+    '2026-12-13': dayFingerprint({ bioData: { targetCalories: 2000 }, workouts: [] }),
+  };
+  const serverWithPhoneWorkout = {
+    '2026-12-13': {
+      bioData: { targetCalories: 2000 },
+      workouts: {
+        'prog-legs': { id: 'prog-legs', status: 'completed', duration: '45:00', _i: 0 },
+      },
+    },
+  };
+  const mergedNew = reconcileHistory(prevBioDirty, serverWithPhoneWorkout, baseEmptyWorkouts, '2026');
+  assert.equal(mergedNew.next['2026-12-13'].workouts.length, 1, 'workout completed dari HP harus masuk walau bioData lokal dirty');
+  assert.equal(mergedNew.next['2026-12-13'].workouts[0].id, 'prog-legs');
+  assert.equal(mergedNew.next['2026-12-13'].bioData.targetCalories, 2300, 'bioData lokal harus tetap terjaga');
+  assert.deepEqual(mergedNew.kept, ['2026-12-13']);
+  assert.equal(mergedNew.baseline['2026-12-13'], baseEmptyWorkouts['2026-12-13'], 'baseline tidak bergeser agar bioData tetap terkirim');
+
+  // 2. Lokal punya workout planned (status != completed) + bioData dirty, server mengirim versi completed
+  const prevPlanned = {
+    '2026-12-13': {
+      bioData: { steps: 5000 },
+      workouts: [{ id: 'prog-legs', status: 'planned' }],
+    },
+  };
+  const basePlanned = {
+    '2026-12-13': dayFingerprint({
+      bioData: { steps: 1000 },
+      workouts: [{ id: 'prog-legs', status: 'planned' }],
+    }),
+  };
+  const mergedUpgrade = reconcileHistory(prevPlanned, serverWithPhoneWorkout, basePlanned, '2026');
+  assert.equal(mergedUpgrade.next['2026-12-13'].workouts[0].status, 'completed', 'status workout dari HP harus upgrade planned ke completed');
+  assert.equal(mergedUpgrade.next['2026-12-13'].bioData.steps, 5000);
+
+  // 3. Saat PWA menambah Ekstra (hasUnsavedLocal = true), steps/sleep/hrv non-manual dan deletedProjected
+  //    dari HP tetap digabungkan, sementara field bertanda _manualFlags tidak ditimpa.
+  const prevPwaWithExtra = {
+    '2026-12-13': {
+      bioData: {
+        steps: 3000,
+        weight: 79.8,
+        _manualFlags: { steps: 3000 }, // steps sengaja dikunci manual -> tidak boleh ditimpa server
+        targetCalories: 2300,
+      },
+      workouts: [{ id: 'adhoc_pwa', programId: 'adhoc', status: 'planned' }],
+    },
+  };
+  const baseBeforeExtra = {
+    '2026-12-13': dayFingerprint({
+      bioData: { steps: 1000, targetCalories: 2000 },
+      workouts: [],
+    }),
+  };
+  const serverFromApk = {
+    '2026-12-13': {
+      bioData: { steps: 8500, sleep: 7.2, hrv: 58, targetCalories: 2000 },
+      deletedProjected: { 'prog-push': true },
+      workouts: {},
+    },
+  };
+  const mergedBio = reconcileHistory(prevPwaWithExtra, serverFromApk, baseBeforeExtra, '2026');
+  assert.equal(mergedBio.next['2026-12-13'].bioData.steps, 3000, 'field bertanda manual tidak boleh ditimpa HC server');
+  assert.equal(mergedBio.next['2026-12-13'].bioData.sleep, 7.2, 'sleep HC dari APK harus ikut masuk');
+  assert.equal(mergedBio.next['2026-12-13'].bioData.hrv, 58, 'hrv HC dari APK harus ikut masuk');
+  assert.equal(mergedBio.next['2026-12-13'].deletedProjected['prog-push'], true, 'deletedProjected dari APK harus ter-union');
+
+  // 4. Steps non-manual lokal (lebih kecil) otomatis ter-upgrade ke steps server yang lebih tinggi
+  const prevLowerSteps = {
+    '2026-12-13': {
+      bioData: { steps: 2100, targetCalories: 2300 },
+      workouts: [{ id: 'adhoc_pwa', programId: 'adhoc', status: 'planned' }],
+    },
+  };
+  const mergedSteps = reconcileHistory(prevLowerSteps, serverFromApk, baseBeforeExtra, '2026');
+  assert.equal(mergedSteps.next['2026-12-13'].bioData.steps, 8500, 'steps HC non-manual harus upgrade ke nilai APK yang lebih tinggi');
+
+  console.log('reconcileHistory bioDirty workout merge OK');
+}
