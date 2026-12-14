@@ -86,6 +86,7 @@ import { Loader2, Download, X, RotateCcw } from 'lucide-react';
 // pertahankan yang lokal.
 
 import { readCache, writeCache, freeLocalStorageSpace, pruneHistoryForLocalCache } from './utils/storageCache.js';
+import { buildHexaPrefsPatch, resolveLangForApp, resolveThemeForApp, shouldApplyRemotePref } from './utils/hexaPrefs';
 
 // Jalankan pembersihan awal saat boot untuk memastikan tersisa ruang lega untuk Firestore
 freeLocalStorageSpace();
@@ -334,6 +335,37 @@ export default function App() {
     showOtaAlert(pesan, { title: 'Pembaruan gagal', type: 'error' });
   }, [apkError, showOtaAlert]);
   const [language, setLanguage] = useState(() => readCache('__CACHED_LANGUAGE', 'ID'));
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const hexaPrefsAppliedRef = useRef({ themeAt: 0, langAt: 0 });
+
+  const handleUserSetTheme = useCallback((next) => {
+    const resolved = typeof next === 'function' ? next(themeRef.current) : next;
+    setTheme(next);
+    if (user?.uid && !__previewUser) {
+      const now = Date.now();
+      const patch = buildHexaPrefsPatch({ theme: resolved, now });
+      if (patch) {
+        hexaPrefsAppliedRef.current.themeAt = now;
+        setDoc(doc(db, 'hexa_profiles', user.uid), { uid: user.uid, ...patch }, { merge: true }).catch(() => {});
+      }
+    }
+  }, [user?.uid, __previewUser]);
+
+  const handleUserSetLanguage = useCallback((next) => {
+    const resolved = typeof next === 'function' ? next(languageRef.current) : next;
+    setLanguage(next);
+    if (user?.uid && !__previewUser) {
+      const now = Date.now();
+      const patch = buildHexaPrefsPatch({ lang: resolved, now });
+      if (patch) {
+        hexaPrefsAppliedRef.current.langAt = now;
+        setDoc(doc(db, 'hexa_profiles', user.uid), { uid: user.uid, ...patch }, { merge: true }).catch(() => {});
+      }
+    }
+  }, [user?.uid, __previewUser]);
   const [soundEnabled, setSoundEnabled] = useState(() => readCache('__CACHED_SOUND_ENABLED', true));
   const [healthConnectEnabled, setHealthConnectEnabled] = useState(() => readCache('__CACHED_HEALTH_CONNECT_ENABLED', false));
   const [defaultRestTime, setDefaultRestTime] = useState(() => readCache('__CACHED_DEFAULT_REST_TIME', 120));
@@ -471,7 +503,9 @@ export default function App() {
   historyMirror.current = history;
   useEffect(() => {
     const timer = setTimeout(() => {
-      const cachedCompact = pruneHistoryForLocalCache(history, 90);
+      const base = (typeof lastSavedHistoryJson !== 'undefined' && lastSavedHistoryJson?.current) || {};
+      const pendingDates = new Set(Object.keys(history || {}).filter(d => base[d] !== dayFingerprint(history[d])));
+      const cachedCompact = pruneHistoryForLocalCache(history, 90, pendingDates);
       if (!writeCache('__CACHED_HISTORY', cachedCompact)) {
         setCloudSaveError('Penyimpanan lokal penuh — cache latihan tidak bisa ditulis. Kosongkan ruang penyimpanan; sampai itu beres, data antar perangkat bisa tidak sinkron.');
       }
@@ -483,7 +517,10 @@ export default function App() {
   // Flush pending history cache write saat aplikasi ditutup/berpindah latar belakang
   useEffect(() => {
     const flushCache = () => {
-      const cachedCompact = pruneHistoryForLocalCache(historyMirror.current, 90);
+      const cur = historyMirror.current || {};
+      const base = (typeof lastSavedHistoryJson !== 'undefined' && lastSavedHistoryJson?.current) || {};
+      const pendingDates = new Set(Object.keys(cur).filter(d => base[d] !== dayFingerprint(cur[d])));
+      const cachedCompact = pruneHistoryForLocalCache(cur, 90, pendingDates);
       writeCache('__CACHED_HISTORY', cachedCompact);
     };
     window.addEventListener('beforeunload', flushCache);
@@ -514,13 +551,14 @@ export default function App() {
           patch = fillOnlyPatch(existingBio, hcData);
         } else {
           patch = {};
+          const MULTI_SOURCE_BIO_FIELDS = new Set(['weight', 'height', 'waist', 'bodyFat', 'bloodPressure', 'nutritionCalories']);
           HC_FIELDS.forEach((k) => {
             if (manualFlags[k] !== undefined) return;
             if (hcData[k] !== undefined) {
               // HC punya data → update kalau beda
               if (existingBio[k] !== hcData[k]) patch[k] = hcData[k];
-            } else if (existingBio[k] !== undefined) {
-              // HC TIDAK punya data tapi bioData masih simpan → hapus (data dihapus di HC)
+            } else if (existingBio[k] !== undefined && existingBio[k] !== null && !MULTI_SOURCE_BIO_FIELDS.has(k)) {
+              // HC TIDAK punya data tapi bioData masih simpan → hapus hanya untuk field eksklusif HC
               patch[k] = undefined;
             }
           });
@@ -963,7 +1001,6 @@ export default function App() {
       return next;
     });
 
-    // Hanya periksa program kosong jika user sedang KELUAR dari tab 'program'
     if (curActive === 'program' && newTab !== 'program') {
       const curPrograms = programsRef.current;
       const emptyCustomPrograms = curPrograms.filter(p => {
@@ -991,11 +1028,12 @@ export default function App() {
                  setConfirmModal({ isOpen: false, title: '', message: '', onConfirm: null, onCancel: null });
              }
          });
-         return;
+         return false;
       }
     }
 
     _setActiveTab(newTab);
+    return true;
   }, []);
 
   const [focusRoutineId, setFocusRoutineId] = useState(null);
@@ -1548,14 +1586,16 @@ export default function App() {
 
   const handleApplyRecommendedPlan = (plan) => {
     playSoundEffect('success', soundEnabled);
-    const newPlanId = plan.id || `plan-${Date.now()}`;
-    const userExperience = plan.userExperience || 'beginner';
+    const newPlanId = plan.id || plan.planId || `plan-${Date.now()}`;
+    const resolvedGoal = plan.userGoal || (Array.isArray(plan.goal) ? plan.goal[0] : plan.goal);
+    const userExperience = plan.userExperience || (Array.isArray(plan.experience) ? plan.experience[0] : plan.experience) || 'beginner';
     
-    if (plan.userGoal || plan.userExperience || plan.biometrics) {
+    if (resolvedGoal || userExperience || plan.injuries || plan.biometrics) {
       setUserProfile(prev => ({
         ...prev,
-        goal: plan.userGoal || prev?.goal,
-        experience: plan.userExperience || prev?.experience,
+        goal: resolvedGoal || prev?.goal,
+        experience: userExperience || prev?.experience,
+        ...(plan.injuries ? { injuries: plan.injuries } : {}),
         hasCompletedOnboarding: true,
         ...(plan.biometrics || {})
       }));
@@ -1671,6 +1711,7 @@ export default function App() {
         planName: uniqueName,
         planLevel: userExperience,
         planGoal: plan.calculatedTargets?.nutritionGoal || 'maintenance',
+        source: plan.source || (newPlanId.startsWith('plan_ai_') ? 'ai' : 'template'),
         assignedDays: (Array.isArray(routine.assignedDays) && routine.assignedDays.length > 0)
           ? routine.assignedDays 
           : (routine.day ? [routine.day] : [])
@@ -1692,8 +1733,7 @@ export default function App() {
     }
 
     setTimeout(() => {
-      const layout = window.innerWidth < 640 ? 'mobile' : 'desktop';
-      const el = document.getElementById(`plan-${layout}-${newPlanId}`);
+      const el = document.getElementById(`plan-${newPlanId}`) || document.getElementById(`plan-mobile-${newPlanId}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
@@ -2461,6 +2501,30 @@ export default function App() {
     };
   }, [user?.uid, isAuthChecking]);
 
+  useEffect(() => {
+    if (__previewUser || isAuthChecking || !user?.uid) return undefined;
+    return onSnapshot(doc(db, 'hexa_profiles', user.uid), (snap) => {
+      if (!snap.exists()) return;
+      const prefs = snap.data()?.prefs;
+      if (!prefs) return;
+      if (shouldApplyRemotePref(prefs.themeUpdatedAt, hexaPrefsAppliedRef.current.themeAt)) {
+        const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches !== false;
+        const nextTheme = resolveThemeForApp(prefs.theme, { supportsSystem: false, prefersDark });
+        if (nextTheme) {
+          hexaPrefsAppliedRef.current.themeAt = prefs.themeUpdatedAt;
+          if (nextTheme !== themeRef.current) setTheme(nextTheme);
+        }
+      }
+      if (shouldApplyRemotePref(prefs.langUpdatedAt, hexaPrefsAppliedRef.current.langAt)) {
+        const nextLang = resolveLangForApp(prefs.lang);
+        if (nextLang) {
+          hexaPrefsAppliedRef.current.langAt = prefs.langUpdatedAt;
+          if (nextLang !== languageRef.current) setLanguage(nextLang);
+        }
+      }
+    }, () => {});
+  }, [user?.uid, isAuthChecking, __previewUser]);
+
   // Muat arsip tahun-tahun terdahulu saat user membuka atau menjelajahi kalender tahun lampau
   const loadedHistoryYearsRef = useRef(new Set([new Date().getFullYear().toString(), String(new Date().getFullYear() - 1)]));
   const [loadingHistoryYear, setLoadingHistoryYear] = useState(null);
@@ -2637,7 +2701,9 @@ export default function App() {
                         deleteField()
                      )
                   } : {}),
-                  ...(dayData.bioData ? { bioData: buildBioDataWirePayload(stripLomealOwned(dayData.bioData), dateStr, deleteField()) } : {}),
+                  ...(dayData.bioData
+                    ? { bioData: buildBioDataWirePayload(stripLomealOwned(dayData.bioData), dateStr, deleteField()) }
+                    : (dayData.bioData === null ? { bioData: deleteField() } : {})),
                   _activeSession: deleteField()
                };
            } else {
@@ -2672,7 +2738,9 @@ export default function App() {
                              deleteField()
                           )
                        } : {}),
-                       ...(dayData.bioData ? { bioData: buildBioDataWirePayload(stripLomealOwned(dayData.bioData), d, deleteField()) } : {}),
+                       ...(dayData.bioData
+                         ? { bioData: buildBioDataWirePayload(stripLomealOwned(dayData.bioData), d, deleteField()) }
+                         : (dayData.bioData === null ? { bioData: deleteField() } : {})),
                        _activeSession: deleteField()
                     };
                     newBaseline[d] = dayFingerprint(nextHistory[d]);
@@ -3582,7 +3650,9 @@ export default function App() {
       const s = backHandlerStateRef.current;
 
       // 1. Tutup modal overlay paling atas (termasuk ImmersiveWorkout / dialog)
-      const activeModals = Array.from(document.querySelectorAll('.fixed.inset-0:not(.pointer-events-none)')).filter(el => window.getComputedStyle(el).display !== 'none');
+      const activeModals = Array.from(
+        document.querySelectorAll('.fixed.inset-0:not(.pointer-events-none):not([data-not-modal="true"])')
+      ).filter(el => el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== 'hidden');
       if (activeModals.length > 0) {
         const topModal = activeModals[activeModals.length - 1];
         const designatedCloseBtn = topModal.querySelector('[data-close-modal="true"]') || (topModal.getAttribute('data-close-modal') === 'true' ? topModal : null);
@@ -3669,7 +3739,9 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
-      const activeModals = Array.from(document.querySelectorAll('.fixed.inset-0:not(.pointer-events-none)')).filter(el => window.getComputedStyle(el).display !== 'none');
+      const activeModals = Array.from(
+        document.querySelectorAll('.fixed.inset-0:not(.pointer-events-none):not([data-not-modal="true"])')
+      ).filter(el => el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== 'hidden');
       if (activeModals.length === 0) return;
       const topModal = activeModals[activeModals.length - 1];
       if (topModal.hasAttribute('data-no-escape')) return;
@@ -3871,7 +3943,7 @@ export default function App() {
           },
           confirmText: 'Simpan & Lanjut',
           onDiscard: () => {
-             handleCancelWorkout(sessionToRunRef.current);
+             handleCancelWorkout(sessionToRunRef.current, { skipConfirm: true });
              setTimeout(doNav, 100);
           },
           discardText: 'Buang Sesi Sebelumnya'
@@ -4259,7 +4331,8 @@ export default function App() {
       }
 
       if (isDoneNow && !currentLogs[setIdx].skipped) {
-        const weight = Number(currentLogs[setIdx].w) || 0;
+        const eqConf = getEquipmentConfig(gymProfiles, activeGymId, ex, userProfile);
+        const weight = getSetActualWeight(currentLogs[setIdx], eqConf);
         const reps = Number(currentLogs[setIdx].r) || 0;
         if (ex && weight > 0 && (!ex.type || ex.type === 'weight' || ex.type === 'reps')) {
            const c10RM = estimate10RM(weight, reps);
@@ -4541,72 +4614,74 @@ export default function App() {
     });
   };
 
-  const handleCancelWorkout = (progId) => {
+  const executeCancelWorkout = (progId) => {
+    playSoundEffect('click', soundEnabled);
+    setIsImmersiveMode(false);
+    setIsWorkoutActive(false);
+    setWorkoutStartTime(null);
+    setRestTargetTime(null);
+    clearCloudSession(); 
+    const targetDateStr = selectedDate;
+    try { sessionStorage.removeItem(`wellness_checked_${targetDateStr}`); } catch (e) {}
+    
+    const batalEkstra = progId === 'extra';
+    const cancelMatchedWorkout = history[targetDateStr]?.workouts?.find(
+      w => w.id === focusWorkoutId || w.programId === progId
+    );
+    const targetProgExs = progId === 'extra'
+      ? (extraExercises || [])
+      : (programs.find(p => p.id === progId || p.id === focusWorkoutId)?.exercises
+         || cancelMatchedWorkout?.overriddenExercises
+         || cancelMatchedWorkout?.exercises
+         || sessionExercises
+         || []);
+    const opsiBelah = { progId, workoutId: focusWorkoutId, extraExercises, sessionExercises: targetProgExs };
+    const sisaLogsBatal = splitSessionLogs(exerciseLogs, opsiBelah).sisa;
+    const sisaSkipBatal = splitSessionLogs(skippedExercises, opsiBelah).sisa;
+
+    let restoredLogs = sisaLogsBatal;
+    let restoredSkipped = sisaSkipBatal;
+    let restoredExtra = extraExercises || [];
+
+    if (sessionSnapshot) {
+       const snapLogs = splitSessionLogs(sessionSnapshot.exerciseLogs, opsiBelah).milikSesi;
+       const snapSkip = splitSessionLogs(sessionSnapshot.skippedExercises, opsiBelah).milikSesi;
+       restoredLogs = { ...sisaLogsBatal, ...snapLogs };
+       restoredSkipped = { ...sisaSkipBatal, ...snapSkip };
+       if (batalEkstra) restoredExtra = sessionSnapshot.extraExercises || [];
+    }
+    
+    setHistory(prev => {
+      const prevDayData = prev[targetDateStr] || {};
+      return {
+         ...prev,
+         [targetDateStr]: {
+            ...prevDayData,
+            _activeSession: {
+               exerciseLogs: restoredLogs,
+               skippedExercises: restoredSkipped,
+               extraExercises: restoredExtra
+            }
+         }
+      }
+    });
+    setExerciseLogs(restoredLogs);
+    setSkippedExercises(restoredSkipped);
+    setExtraExercises(restoredExtra);
+    setSessionSnapshot(null);          
+  };
+
+  const handleCancelWorkout = (progId, opts = {}) => {
+    if (opts?.skipConfirm) {
+      executeCancelWorkout(progId);
+      return;
+    }
     setConfirmModal({
         isOpen: true,
         title: 'Batalkan Perubahan',
         message: 'Kamu yakin ingin membatalkan? Progress yang baru saja kamu buat selama sesi ini berjalan akan dibuang dan kembali ke data terakhir yang tersimpan.',
         confirmText: 'Ya, Batalkan',
-        onConfirm: () => {
-            playSoundEffect('click', soundEnabled);
-            setIsImmersiveMode(false);
-            setIsWorkoutActive(false);
-            setWorkoutStartTime(null);
-            setRestTargetTime(null);
-            clearCloudSession(); 
-            const targetDateStr = selectedDate;
-            try { sessionStorage.removeItem(`wellness_checked_${targetDateStr}`); } catch (e) {}
-            
-            // Membatalkan SATU sesi tidak boleh menggulung sesi lain yang belum disimpan.
-            // Snapshot dipulihkan hanya untuk kunci milik sesi yang dibatalkan; kunci sesi lain
-            // dibiarkan seperti sekarang. extras cuma ikut dipulihkan kalau yang dibatalkan
-            // memang sesi Ekstra.
-            const batalEkstra = progId === 'extra';
-            const cancelMatchedWorkout = history[targetDateStr]?.workouts?.find(
-              w => w.id === focusWorkoutId || w.programId === progId
-            );
-            const targetProgExs = progId === 'extra'
-              ? (extraExercises || [])
-              : (programs.find(p => p.id === progId || p.id === focusWorkoutId)?.exercises
-                 || cancelMatchedWorkout?.overriddenExercises
-                 || cancelMatchedWorkout?.exercises
-                 || sessionExercises
-                 || []);
-            const opsiBelah = { progId, workoutId: focusWorkoutId, extraExercises, sessionExercises: targetProgExs };
-            const sisaLogsBatal = splitSessionLogs(exerciseLogs, opsiBelah).sisa;
-            const sisaSkipBatal = splitSessionLogs(skippedExercises, opsiBelah).sisa;
-
-            let restoredLogs = sisaLogsBatal;
-            let restoredSkipped = sisaSkipBatal;
-            let restoredExtra = extraExercises || [];
-
-            if (sessionSnapshot) {
-               const snapLogs = splitSessionLogs(sessionSnapshot.exerciseLogs, opsiBelah).milikSesi;
-               const snapSkip = splitSessionLogs(sessionSnapshot.skippedExercises, opsiBelah).milikSesi;
-               restoredLogs = { ...sisaLogsBatal, ...snapLogs };
-               restoredSkipped = { ...sisaSkipBatal, ...snapSkip };
-               if (batalEkstra) restoredExtra = sessionSnapshot.extraExercises || [];
-            }
-            
-            setHistory(prev => {
-              const prevDayData = prev[targetDateStr] || {};
-              return {
-                 ...prev,
-                 [targetDateStr]: {
-                    ...prevDayData,
-                    _activeSession: {
-                       exerciseLogs: restoredLogs,
-                       skippedExercises: restoredSkipped,
-                       extraExercises: restoredExtra
-                    }
-                 }
-              }
-            });
-            setExerciseLogs(restoredLogs);
-            setSkippedExercises(restoredSkipped);
-            setExtraExercises(restoredExtra);
-            setSessionSnapshot(null);          
-        }
+        onConfirm: () => executeCancelWorkout(progId)
     });
   };
 
@@ -4775,7 +4850,7 @@ export default function App() {
     // riwayat dari program LAIN tidak ikut terhitung.
     const lookup = buildExLookupByName(history, exerciseLibrary, extraExercises,
       ...programs.map(p => p.exercises));
-    const records = recomputeStrengthRecords(history, keys, lookup);
+    const records = recomputeStrengthRecords(history, keys, lookup, gymProfiles, activeGymId, userProfile);
     if (Object.keys(records).length === 0) return;
     setExerciseLibrary(lib => {
       let changed = false;
@@ -5535,6 +5610,7 @@ export default function App() {
          isOpen={showQuestionnaire}
          user={user}
          userProfile={userProfile}
+         setConfirmModal={setConfirmModal}
          onClose={() => {
            setShowQuestionnaire(false);
            if (user?.uid) {
@@ -5585,7 +5661,7 @@ export default function App() {
         <React.Suspense fallback={null}>
           <SettingsModal
              showSettings={showSettings} setShowSettings={setShowSettings} t={t} lang={lang} 
-             theme={theme} setTheme={setTheme} language={language} setLanguage={setLanguage} 
+             theme={theme} setTheme={handleUserSetTheme} language={language} setLanguage={handleUserSetLanguage} 
              soundEnabled={soundEnabled} setSoundEnabled={setSoundEnabled}
              userApiKeys={userApiKeys} setUserApiKeys={setUserApiKeys}
              keyStatuses={keyStatuses}
@@ -5637,7 +5713,7 @@ export default function App() {
       
       <main className={`${activeTab === 'calendar' ? 'p-0 flex-1 flex flex-col min-h-0 overflow-hidden' : activeTab === 'database' ? 'px-4 pb-4 pt-0 min-h-[70vh] max-w-5xl mx-auto w-full' : 'p-4 min-h-[70vh] max-w-5xl mx-auto w-full'}`}>
         <TabSlider activeTab={activeTab} tabIndex={['dashboard','workout','calendar','program','database'].indexOf(activeTab)} className={activeTab === 'calendar' ? 'flex-1 flex flex-col min-h-0' : ''}>
-         <div style={{ display: activeTab === 'dashboard' ? 'block' : 'none' }} className="w-full">
+         <div style={{ display: activeTab === 'dashboard' ? 'block' : 'none' }} data-tab-hidden={activeTab !== 'dashboard' ? 'true' : undefined} className="w-full">
              <DashboardTab setConfirmModal={setConfirmModal} 
                isActive={activeTab === 'dashboard'}
                t={t} lang={lang} language={language} user={user} 
@@ -5663,7 +5739,7 @@ export default function App() {
          </div>
          
          {mountedTabs.has('workout') && (
-             <div style={{ display: activeTab === 'workout' ? 'block' : 'none' }} className="w-full">
+             <div style={{ display: activeTab === 'workout' ? 'block' : 'none' }} data-tab-hidden={activeTab !== 'workout' ? 'true' : undefined} className="w-full">
                  <WorkoutTab 
                   isActive={activeTab === 'workout'}
                   setConfirmModal={setConfirmModal}
@@ -5673,7 +5749,7 @@ export default function App() {
                   activeProgramId={activeProgramId} setActiveProgramId={setActiveProgramId} soundEnabled={soundEnabled} playSoundEffect={playSoundEffect} 
                    warmupVideos={warmupVideos} cooldownVideos={cooldownVideos} onOpenDetail={handleOpenGlobalExerciseDetail}
                    exerciseLibrary={exerciseLibrary} setExerciseLibrary={setExerciseLibrary}
-                   exerciseLogs={exerciseLogs} skippedExercises={skippedExercises} extraExercises={extraExercises}
+                   exerciseLogs={exerciseLogs} skippedExercises={skippedExercises} extraExercises={extraExercises} setExtraExercises={setExtraExercises}
                    expandedSessions={expandedSessions} setExpandedSessions={setExpandedSessions}
                    onSetChange={handleSetChange} onToggleSet={handleToggleSet} onSkipSet={handleSkipSet} onAddSet={handleAddSet} onAddWarmupSets={handleAddWarmupSets} onRemoveSet={handleRemoveSet}
                    onToggleSkip={handleToggleSkip} onRemoveExtra={handleRemoveExtraEx} onRemoveProgramExercise={handleRemoveProgramExercise}
@@ -5702,7 +5778,7 @@ export default function App() {
          )}
          
          {mountedTabs.has('calendar') && (
-             <div style={{ display: activeTab === 'calendar' ? 'flex' : 'none' }} className="flex-1 flex flex-col min-h-0 w-full">
+             <div style={{ display: activeTab === 'calendar' ? 'flex' : 'none' }} data-tab-hidden={activeTab !== 'calendar' ? 'true' : undefined} className="flex-1 flex flex-col min-h-0 w-full">
                  <CalendarTab 
                    isActive={activeTab === 'calendar'}
                    setConfirmModal={setConfirmModal} 
@@ -5729,7 +5805,7 @@ export default function App() {
          )}
 
          {mountedTabs.has('program') && (
-             <div style={{ display: activeTab === 'program' ? 'block' : 'none' }} className="w-full">
+             <div style={{ display: activeTab === 'program' ? 'block' : 'none' }} data-tab-hidden={activeTab !== 'program' ? 'true' : undefined} className="w-full">
                  <ProgramTab setConfirmModal={setConfirmModal} 
                    isActive={activeTab === 'program'}
                    onPostCreated={handlePostCreated}
@@ -5759,7 +5835,7 @@ export default function App() {
          )}
 
          {mountedTabs.has('database') && (
-             <div style={{ display: activeTab === 'database' ? 'block' : 'none' }} className="w-full">
+             <div style={{ display: activeTab === 'database' ? 'block' : 'none' }} data-tab-hidden={activeTab !== 'database' ? 'true' : undefined} className="w-full">
                  <DatabaseTab setConfirmModal={setConfirmModal} 
                     isActive={activeTab === 'database'}
                     t={t} lang={lang}

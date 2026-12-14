@@ -52,8 +52,8 @@ const CalendarMonthPanel = React.memo(function CalendarMonthPanel({
     return out;
   }, [panelYear, panelMonth, weekStartDay]);
 
-  const targetDuration = activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 7) : 45);
-  const targetCalories = activityTargets?.calories || 400;
+  const targetDuration = activityTargets?.dailyActiveMinutes || ((activityTargets?.weeklyActiveMinutes || activityTargets?.weeklyDuration) ? Math.round((activityTargets.weeklyActiveMinutes || activityTargets.weeklyDuration) / 7) : 45);
+  const targetCalories = activityTargets?.burnCalories || activityTargets?.activityCalories || activityTargets?.calories || 400;
   const targetSteps = activityTargets?.steps || 10000;
 
   return (
@@ -147,7 +147,7 @@ const CalendarTab = ({
   setActiveTab, soundEnabled, playSoundEffect, navigateToWorkoutDate,
   exerciseLogs, skippedExercises, handleEditPastWorkout,
   weekStartDay = 0, defaultReminderTime = "15:00", reminderEnabled = true,
-  unitSystem, setConfirmModal, activePlanIds = [], userProfile, gymProfiles, activeGymId, logyPersona = 'santai', activityTargets, sessionToRun, isWorkoutActive, workoutStartTime,
+  unitSystem, units, setConfirmModal, activePlanIds = [], userProfile, gymProfiles, activeGymId, logyPersona = 'santai', activityTargets, sessionToRun, isWorkoutActive, workoutStartTime,
   extraExercises = [], setExtraExercises,
   isActive = true,
   ensureYearHistoryLoaded = null,
@@ -182,7 +182,7 @@ const CalendarTab = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isWorkoutActive, workoutStartTime, exerciseLogs, userProfile?.weight, tickBerjalan]);
 
-  const isImp = unitSystem === 'imperial';
+  const isImp = unitSystem === 'imperial' || units?.weight === 'lbs';
   const isID = (lang?.id || (typeof lang === 'string' ? lang : 'ID')).toUpperCase() === 'ID';
 
   const dayHeaders = useMemo(() => {
@@ -950,29 +950,35 @@ const CalendarTab = ({
       return;
     }
     
-    const h = { ...history };
     const sourceWorkouts = getDayWorkouts(calendarSelectedDate);
     if (sourceWorkouts.length === 0) return;
-    
-    const targetD = h[targetDateInput] || { workouts: [] };
-    const newWorkouts = sourceWorkouts.map(w => ({
-        ...w,
-        id: `action_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        status: 'planned',
-        log: {}
-    }));
-    h[targetDateInput] = { ...targetD, workouts: [...(targetD.workouts||[]), ...newWorkouts] };
-    
-    if (newWorkouts.length > 0 && actionType === 'copy') {
-      // (Optional) We could schedule things here, but user wants them off by default
-    }
-    
-    if (actionType === 'move') {
-       const sourceD = h[calendarSelectedDate] || { workouts: [] };
-       h[calendarSelectedDate] = { ...sourceD, workouts: [] };
-    }
-    
-    setHistory(h);
+
+    setHistory(prev => {
+      const h = { ...prev };
+      const targetD = h[targetDateInput] || { workouts: [] };
+      const newWorkouts = sourceWorkouts.map(w => ({
+          ...w,
+          id: `action_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          programId: String(w.id).startsWith('projected_') ? resolveProjectedProgramId(w.id) : w.programId,
+          status: 'planned',
+          log: {}
+      }));
+      h[targetDateInput] = { ...targetD, workouts: [...(targetD.workouts||[]), ...newWorkouts] };
+
+      if (actionType === 'move') {
+         const sourceD = h[calendarSelectedDate] || { workouts: [] };
+         const nextDeletedProjected = deletedProjectedMap(sourceD.deletedProjected);
+         sourceWorkouts.forEach(w => {
+           if (String(w.id).startsWith('projected_')) {
+             nextDeletedProjected[String(resolveProjectedProgramId(w.id))] = true;
+           } else if (w.programId && w.programId !== 'adhoc') {
+             nextDeletedProjected[String(w.programId)] = true;
+           }
+         });
+         h[calendarSelectedDate] = { ...sourceD, workouts: [], deletedProjected: nextDeletedProjected };
+      }
+      return h;
+    });
     setShowActionMenu(null);
   };
 
@@ -1010,22 +1016,31 @@ const CalendarTab = ({
        setClipboardSourceDate(null);
        return;
     }
-    const h = { ...history };
     const srcWorkouts = getDayWorkouts(clipboardSourceDate);
-    const targetD = h[targetDateStr] || { workouts: [] };
-    
-    const newWorkouts = srcWorkouts.map(w => ({
-       ...w,
-       id: `moved_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-    }));
-    h[targetDateStr] = { ...targetD, workouts: [...(targetD.workouts||[]), ...newWorkouts] };
-    
-    if (clipboardAction === 'move') {
-       const srcD = h[clipboardSourceDate] || { workouts: [] };
-       h[clipboardSourceDate] = { ...srcD, workouts: [] };
-    }
-    
-    setHistory(h);
+    setHistory(prev => {
+      const h = { ...prev };
+      const targetD = h[targetDateStr] || { workouts: [] };
+      const newWorkouts = srcWorkouts.map(w => ({
+         ...w,
+         programId: String(w.id).startsWith('projected_') ? resolveProjectedProgramId(w.id) : w.programId,
+         id: `moved_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      }));
+      h[targetDateStr] = { ...targetD, workouts: [...(targetD.workouts||[]), ...newWorkouts] };
+      
+      if (clipboardAction === 'move') {
+         const srcD = h[clipboardSourceDate] || { workouts: [] };
+         const nextDeletedProjected = deletedProjectedMap(srcD.deletedProjected);
+         srcWorkouts.forEach(w => {
+           if (String(w.id).startsWith('projected_')) {
+             nextDeletedProjected[String(resolveProjectedProgramId(w.id))] = true;
+           } else if (w.programId && w.programId !== 'adhoc') {
+             nextDeletedProjected[String(w.programId)] = true;
+           }
+         });
+         h[clipboardSourceDate] = { ...srcD, workouts: [], deletedProjected: nextDeletedProjected };
+      }
+      return h;
+    });
     setClipboardAction(null);
     setClipboardSourceDate(null);
   };
@@ -1661,8 +1676,8 @@ const CalendarTab = ({
                                  const logsToUse = (w.log && Object.keys(w.log).length > 0) ? w.log : dayData.exerciseLogs;
                                  dailyCalories += calculateSmartWorkoutCalories(userProfile?.weight, w, logsToUse) || 0;
                              });
-                             const tDuration = activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 7) : 45);
-                             const tCalories = activityTargets?.calories || 400;
+                             const tDuration = activityTargets?.dailyActiveMinutes || ((activityTargets?.weeklyActiveMinutes || activityTargets?.weeklyDuration) ? Math.round((activityTargets.weeklyActiveMinutes || activityTargets.weeklyDuration) / 7) : 45);
+                             const tCalories = activityTargets?.burnCalories || activityTargets?.activityCalories || activityTargets?.calories || 400;
                              const tSteps = activityTargets?.steps || 10000;
 
                              return (
@@ -1683,7 +1698,7 @@ const CalendarTab = ({
                                      </div>
                                      {(bio.weight || bio.fat || bio.bodyFat || bio.bloodPressure || bio.heartRate || bio.bloodSugar || bio.sleep || bio.temperature || bio.notes) && (
                                        <div className="mt-2 pt-4 border-t border-black/10 dark:border-white/10 grid grid-cols-2 gap-y-3 gap-x-2 text-xs opacity-80">
-                                         {bio.weight && <div><b className="opacity-70">Berat:</b><br/>{bio.weight} {isImp ? 'lbs' : 'kg'}</div>}
+                                         {bio.weight && <div><b className="opacity-70">Berat:</b><br/>{isImp ? Number((Number(bio.weight) * 2.20462).toFixed(1)) : bio.weight} {isImp ? 'lbs' : 'kg'}</div>}
                                          {(bio.fat || bio.bodyFat) && <div><b className="opacity-70">Lemak:</b><br/>{bio.bodyFat || bio.fat}%</div>}
                                          {bio.bloodPressure && <div><b className="opacity-70">Tensi:</b><br/>{bio.bloodPressure} mmHg</div>}
                                          {bio.heartRate && <div><b className="opacity-70">Detak Jantung:</b><br/>{bio.heartRate} bpm</div>}
@@ -1710,8 +1725,9 @@ const CalendarTab = ({
                                             // Attempt to extract real HR from workout logs
                                             if (logsToUse) {
                                                Object.values(logsToUse).forEach(exLogs => {
-                                                  exLogs.forEach(s => {
-                                                     if (s.done && Number(s.heartRate) > 0) {
+                                                  const setList = Array.isArray(exLogs) ? exLogs : Object.values(exLogs || {});
+                                                  setList.forEach(s => {
+                                                     if (s && s.done && Number(s.heartRate) > 0) {
                                                          sumHr += Number(s.heartRate);
                                                          countHr++;
                                                      }
@@ -1720,7 +1736,7 @@ const CalendarTab = ({
                                             }
                                             const realAvgHr = countHr > 0 ? Math.round(sumHr / countHr) : null;
                                             
-                                            const age = calculateAge(userProfile?.biometrics?.birthDate || userProfile?.birthDate) || 30;
+                                            const age = calculateAge(userProfile?.dob || userProfile?.biometrics?.birthDate || userProfile?.birthDate) || 30;
                                             const maxHR = 220 - age;
 
                                             const realHr = w.hr?.points?.length > 0 ? w.hr : null;
@@ -2089,7 +2105,7 @@ const CalendarTab = ({
                                                                 ? Math.round(setsWithHr.reduce((acc, s) => acc + Number(s.heartRate), 0) / setsWithHr.length) 
                                                                 : 0;
                                                             
-                                                            const age = calculateAge(userProfile?.biometrics?.birthDate || userProfile?.birthDate);
+                                                            const age = calculateAge(userProfile?.dob || userProfile?.biometrics?.birthDate || userProfile?.birthDate);
                                                             const zone = getHRZone(avgHr, age);
                                                             
                                                             textStr = `${totalDist > 0 ? formatNumber(totalDist, langId) + ' km | ' : ''}${totalDur} mnt`;

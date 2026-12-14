@@ -359,18 +359,29 @@ export const getAchievementContext = (history, userProfile, extraData = {}) => {
         workouts.forEach(w => {
           let sessionVol = 0;
           Object.values(w.log || {}).forEach(sets => {
-            sets.forEach(s => {
-              if (s.w && s.r) sessionVol += (parseFloat(s.w) * parseInt(s.r));
+            const setList = Array.isArray(sets) ? sets : Object.values(sets || {});
+            setList.forEach(s => {
+              if (s && s.done !== false && !s.skipped) {
+                const wVal = parseFloat(s.w);
+                const rVal = parseInt(s.r, 10);
+                if (Number.isFinite(wVal) && Number.isFinite(rVal) && wVal > 0 && rVal > 0) {
+                  sessionVol += wVal * rVal;
+                }
+              }
             });
           });
           maxVolume = Math.max(maxVolume, sessionVol);
           
-          if (w.endTime) {
-            if (!firstWorkoutTime) firstWorkoutTime = w.endTime;
-            const hour = new Date(w.endTime).getHours();
-            if (hour < 7) earlyBirdCount++;
-            else if (hour >= 21) nightOwlCount++;
-            if (hour >= 0 && hour < 4) midnightCount++;
+          const rawTime = w.endTime || w.timestamp || w.startedAt;
+          if (rawTime) {
+            const ms = typeof rawTime === 'number' ? rawTime : Date.parse(rawTime);
+            if (Number.isFinite(ms)) {
+              if (!firstWorkoutTime || ms < firstWorkoutTime) firstWorkoutTime = ms;
+              const hour = new Date(ms).getHours();
+              if (hour < 7) earlyBirdCount++;
+              else if (hour >= 21) nightOwlCount++;
+              if (hour >= 0 && hour < 4) midnightCount++;
+            }
           }
         });
         

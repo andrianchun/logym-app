@@ -435,9 +435,32 @@ export const buildBioDataWirePayload = (bioData, dateStr, deleteSentinel = null,
   const cutoff = getCutoffDateStr(maxLogAgeDays, referenceDate);
   const wire = compactDayBioData(bioData, dateStr, { maxLogAgeDays, referenceDate });
 
-  if (deleteSentinel && dateStr && dateStr < cutoff) {
-    for (let i = 0; i < INTRADAY_BIO_LOG_KEYS.length; i++) {
-      wire[INTRADAY_BIO_LOG_KEYS[i]] = deleteSentinel;
+  if (deleteSentinel) {
+    // Hapus eksplisit di Firestore untuk field yang memang bernilai null (dihapus/dikosongkan user)
+    for (const [k, v] of Object.entries(bioData)) {
+      if (k === '_manualFlags') continue;
+      if (v === null) wire[k] = deleteSentinel;
+    }
+    if (bioData._manualFlags === null) {
+      wire._manualFlags = deleteSentinel;
+    } else if (bioData._manualFlags && typeof bioData._manualFlags === 'object') {
+      const deletedFlagKeys = Object.entries(bioData._manualFlags)
+        .filter(([, fv]) => fv === null)
+        .map(([fk]) => fk);
+      if (deletedFlagKeys.length > 0) {
+        if (!wire._manualFlags || Object.keys(wire._manualFlags).length === 0) {
+          wire._manualFlags = deleteSentinel;
+        } else {
+          deletedFlagKeys.forEach((fk) => {
+            wire._manualFlags[fk] = deleteSentinel;
+          });
+        }
+      }
+    }
+    if (dateStr && dateStr < cutoff) {
+      for (let i = 0; i < INTRADAY_BIO_LOG_KEYS.length; i++) {
+        wire[INTRADAY_BIO_LOG_KEYS[i]] = deleteSentinel;
+      }
     }
   }
   return wire;

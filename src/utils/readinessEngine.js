@@ -12,6 +12,8 @@
  * kebiasaan sendiri itu penanda lelah/sakit yang lazim dipakai di pelacak kebugaran modern.
  */
 
+import { parseSleepHours } from './numberFormat.js';
+
 const MIN_BASELINE_DAYS = 3;
 const BASELINE_WINDOW = 14;
 const SLEEP_BUFFER_WINDOW = 3;
@@ -51,8 +53,8 @@ export const sleepHistoryBaseline = (history, ymd) => {
     const d = new Date(akhir);
     d.setDate(d.getDate() - i);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const s = parseFloat(history?.[key]?.bioData?.sleep);
-    if (Number.isFinite(s) && s > 0) nilai.push(s);
+    const s = parseSleepHours(history?.[key]?.bioData?.sleep);
+    if (s !== null && s > 0) nilai.push(s);
   }
   if (nilai.length < 2) return null;
   const avgSleep = nilai.reduce((a, b) => a + b, 0) / nilai.length;
@@ -67,7 +69,7 @@ export const sleepHistoryBaseline = (history, ymd) => {
  */
 export const calculateReadiness = (bio, baselineRhr = null) => {
   const b = bio || {};
-  const sleep = parseFloat(b.sleep) || 0;
+  const sleep = parseSleepHours(b.sleep) || 0;
   const rhr = Number(b.restingHeartRate) || 0;
   const deep = Number(b.sleepDeep) || 0;
   const rem = Number(b.sleepRem) || 0;
@@ -132,7 +134,7 @@ export const calculateReadiness = (bio, baselineRhr = null) => {
  */
 export const calculateSleepScore = (bio, targetSleepHours = 8) => {
   const b = bio || {};
-  const sleep = parseFloat(b.sleep) || 0;
+  const sleep = parseSleepHours(b.sleep) || 0;
   if (sleep <= 0) {
     return {
       score: 0,
@@ -453,7 +455,7 @@ export const generateIntradayEnergyCurve = ({
     };
   }
 
-  const sleep = parseFloat(bio?.sleep) || 0;
+  const sleep = parseSleepHours(bio?.sleep) || 0;
   const restorativePct = base.parts?.restorativePct ?? null;
 
   // 1. Penyesuaian Resiliensi Pagi (mirip Samsung Health Energy Score):
@@ -622,7 +624,7 @@ export const calculateDynamicReadiness = (bio, baselineRhr = null, options = {})
   const caffeineSource = isToday && activePoint ? activePoint.caffeineSource : null;
 
   const status = score >= 80 ? 'optimal' : (score >= 60 ? 'warning' : 'critical');
-  const sleep = parseFloat(bio?.sleep) || 0;
+  const sleep = parseSleepHours(bio?.sleep) || 0;
 
   let message = curve.baseReadiness.message;
   if (isToday) {

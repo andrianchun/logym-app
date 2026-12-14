@@ -182,10 +182,20 @@ export const enrichBioWithImpedance = (bio, userProfile = null, fallbackHeight =
     }
   }
 
+  const flags = bio._manualFlags || {};
+  const mergedComp = {};
+  for (const [k, v] of Object.entries(comp)) {
+    if (flags[k] !== undefined && flags[k] !== null && bio[k] !== undefined && bio[k] !== null && bio[k] !== '') {
+      mergedComp[k] = bio[k];
+    } else {
+      mergedComp[k] = v;
+    }
+  }
+
   return {
     ...bio,
-    ...comp,
-    bmiStatus,
-    bodyFatStatus
+    ...mergedComp,
+    bmiStatus: flags.bmiStatus !== undefined && bio.bmiStatus ? bio.bmiStatus : bmiStatus,
+    bodyFatStatus: flags.bodyFatStatus !== undefined && bio.bodyFatStatus ? bio.bodyFatStatus : bodyFatStatus
   };
 };

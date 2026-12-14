@@ -1027,7 +1027,7 @@ export const recomputeStrengthRecords = (history, logKeys, exLookup, gymProfiles
         const eqConf = exObj ? getEquipmentConfig(gymProfiles, activeGymId, exObj, userProfile) : null;
         
         Object.values(wk.log[k] || {}).forEach((s) => {
-          if (!s || s.skipped || !(Number(s.w) > 0 || Number(s.total_w) > 0) || !(Number(s.r) > 0)) return;
+          if (!s || s.skipped || s.done === false || s.type === 'warmup' || !(Number(s.w) > 0 || Number(s.total_w) > 0) || !(Number(s.r) > 0)) return;
           const actW = getSetActualWeight(s, eqConf);
           const c10RM = estimate10RM(actW, s.r);
           if (c10RM > rm10InSession) rm10InSession = c10RM;
@@ -1124,7 +1124,7 @@ const getOrBuildRm10Index = (history, exLookup, gymProfiles, activeGymId, userPr
         const setsArr = Array.isArray(setsObj) ? setsObj : Object.values(setsObj);
         for (let si = 0; si < setsArr.length; si++) {
           const s = setsArr[si];
-          if (!s || s.skipped || !(Number(s.w) > 0 || Number(s.total_w) > 0) || !(Number(s.r) > 0)) continue;
+          if (!s || s.skipped || s.done === false || s.type === 'warmup' || !(Number(s.w) > 0 || Number(s.total_w) > 0) || !(Number(s.r) > 0)) continue;
           const actW = getSetActualWeight(s, eqConf);
           const rawW = Number(s.input_w !== undefined ? s.input_w : s.w) || 0;
           const c = estimate10RM(actW, s.r);
@@ -1730,6 +1730,15 @@ export const calculatePersonalRecords = (history, exLookup = {}, gymProfiles = n
       const keys = Object.keys(log);
       if (keys.length === 0) return;
 
+      if (w.status !== 'completed') {
+        const hasAnyDone = keys.some((k) => {
+          const sObj = log[k];
+          const sList = Array.isArray(sObj) ? sObj : Object.values(sObj || {});
+          return sList.some((s) => s && !s.skipped && s.done === true);
+        });
+        if (!hasAnyDone) return;
+      }
+
       hasCompletedInDay = true;
       totalWorkouts++;
 
@@ -1743,7 +1752,7 @@ export const calculatePersonalRecords = (history, exLookup = {}, gymProfiles = n
         const setList = Array.isArray(sets) ? sets : Object.values(sets || {});
 
         setList.forEach((set) => {
-          if (!set || set.skipped) return;
+          if (!set || set.skipped || set.done === false || set.type === 'warmup') return;
           const wKg = getSetActualWeight(set, eqConf);
           const reps = Number(set.r) || 0;
 
@@ -1900,7 +1909,8 @@ export const calculateProgressiveOverloadTarget = ({
   isImperial = false,
 }) => {
   const uStr = isImperial ? 'lbs' : 'kg';
-  const effectiveStep = Math.round(Number(equipStep) * (Number(ratio) || 1) * 100) / 100 || (isImperial ? 5 : 2.5);
+  const toDisp = (kg) => (isImperial ? Math.round(Number(kg) * 2.20462 * 10) / 10 : Number(kg));
+  const effectiveStep = Math.round(Number(equipStep) * (Number(ratio) || 1) * 100) / 100 || 2.5;
 
   // Kenaikan persentase 2.5% dibulatkan ke kelipatan effectiveStep
   const pctStep = lastSessionWeight > 0 ? Math.round((lastSessionWeight * 0.025) / effectiveStep) * effectiveStep : 0;
@@ -1942,7 +1952,7 @@ export const calculateProgressiveOverloadTarget = ({
       mode: 'maintain',
       repsReadyThreshold,
       isWeightJump: false,
-      message: `Pertahankan beban ${lastSessionWeight} ${uStr} dan form solid untuk jaga massa otot.`
+      message: `Pertahankan beban ${toDisp(lastSessionWeight)} ${uStr} dan form solid untuk jaga massa otot.`
     };
   }
 
@@ -1955,7 +1965,7 @@ export const calculateProgressiveOverloadTarget = ({
         mode: 'weight_jump',
         repsReadyThreshold,
         isWeightJump: true,
-        message: `Target kekuatan tembus! Naik ke ${nextWeight} ${uStr} (+${step} ${uStr}), jaga stabilitas form.`
+        message: `Target kekuatan tembus! Naik ke ${toDisp(nextWeight)} ${uStr} (+${toDisp(step)} ${uStr}), jaga stabilitas form.`
       };
     } else {
       return {
@@ -1965,7 +1975,7 @@ export const calculateProgressiveOverloadTarget = ({
         mode: 'reps_first',
         repsReadyThreshold,
         isWeightJump: false,
-        message: `Adaptasi di ${lastSessionWeight} ${uStr}. Kejar ${targetReps} reps dengan form solid!`
+        message: `Adaptasi di ${toDisp(lastSessionWeight)} ${uStr}. Kejar ${targetReps} reps dengan form solid!`
       };
     }
   }
@@ -1979,7 +1989,7 @@ export const calculateProgressiveOverloadTarget = ({
       mode: 'weight_jump',
       repsReadyThreshold,
       isWeightJump: true,
-      message: `Sudah tembus ${lastSessionReps} reps! Sekarang naik beban (+${step} ${uStr}), ${targetReps} reps saja dulu.`
+      message: `Sudah tembus ${lastSessionReps} reps! Sekarang naik beban (+${toDisp(step)} ${uStr}), ${targetReps} reps saja dulu.`
     };
   }
 
@@ -1992,7 +2002,7 @@ export const calculateProgressiveOverloadTarget = ({
       mode: 'reps_first',
       repsReadyThreshold,
       isWeightJump: false,
-      message: `Sudah capai ${lastSessionReps} reps! Kejar ${nextTargetReps} reps dulu sebelum naik beban (+${step} ${uStr}).`
+      message: `Sudah capai ${lastSessionReps} reps! Kejar ${nextTargetReps} reps dulu sebelum naik beban (+${toDisp(step)} ${uStr}).`
     };
   }
 
@@ -2003,7 +2013,7 @@ export const calculateProgressiveOverloadTarget = ({
     mode: 'reps_first',
     repsReadyThreshold,
     isWeightJump: false,
-    message: `Pertahankan ${lastSessionWeight} ${uStr}. Kejar target ${targetReps} reps dengan form solid!`
+    message: `Pertahankan ${toDisp(lastSessionWeight)} ${uStr}. Kejar target ${targetReps} reps dengan form solid!`
   };
 };
 
@@ -2068,7 +2078,7 @@ export const resolveExerciseProgressiveTarget = ({
   }
 
   const eqConf = getEquipmentConfig(gymProfiles, activeGymId, ex, userProfile);
-  const step = Number(eqConf?.increment) || gymStepFor(gymProfiles, activeGymId, ex?.equipment, isImperial) || (isImperial ? 5 : 2.5);
+  const step = Number(eqConf?.increment) || gymStepFor(gymProfiles, activeGymId, ex?.equipment, false) || 2.5;
 
   let lookup = exLookup || getCachedDefaultLookup(history, exerciseLibrary, programs, extraExercises);
   const exKeyStr = ex?.id !== undefined && ex?.id !== null ? String(ex.id) : null;

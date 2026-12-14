@@ -166,8 +166,8 @@ video::-webkit-media-controls-overlay-play-button {
 }
 
 /* GLOBAL MODAL SCROLL LOCK */
-html:has(.fixed.inset-0:not(.pointer-events-none)),
-body:has(.fixed.inset-0:not(.pointer-events-none)) {
+html:has(.fixed.inset-0:not(.pointer-events-none):not([data-no-scroll-lock="true"])),
+body:has(.fixed.inset-0:not(.pointer-events-none):not([data-no-scroll-lock="true"])) {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }

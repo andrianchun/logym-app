@@ -2,7 +2,7 @@ import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import { centerOnClick } from '../utils/stripCenter';
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import { getLocalYMD } from '../data/constants';
-import { formatNumber, formatSleepDuration } from '../utils/numberFormat';
+import { formatNumber, formatSleepDuration, parseSleepHours } from '../utils/numberFormat';
 import { resolveBcp47Locale } from '../utils/i18n';
 import { calculateReadiness, calculateDynamicReadiness, restingHrBaseline } from '../utils/readinessEngine';
 import { dailyBurnCalories, dailyActiveMinutes, calcDynamicTarget } from '../utils/workoutCalc';
@@ -186,7 +186,7 @@ const ActivityChart = ({ t, theme, history, soundEnabled, playSoundEffect, onPoi
           const lightH = stageH(histBio?.sleepLight);
           const remH = stageH(histBio?.sleepRem);
           const awakeH = stageH(histBio?.sleepAwake);
-          const totalSleep = histBio?.sleep ? Number(histBio.sleep) : null;
+          const totalSleep = parseSleepHours(histBio?.sleep);
           const adaTahapan = deepH + lightH + remH + awakeH > 0;
 
           let topBurnKey = null;

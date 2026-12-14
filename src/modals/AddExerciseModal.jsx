@@ -4,6 +4,7 @@ import { X, Search, Filter } from 'lucide-react';
 import { formatTarget, normalizeMuscleKey, muscleOptions, equipmentOptions, levelOptions, exerciseAliasMap } from '../data/constants';
 import { fetchExercisesFromApi, getCachedExercises } from '../utils/exerciseDbApi';
 import { prepareSearchableExercise, scoreExerciseMatch, computeOwnExerciseUsage } from '../utils/exerciseSearch';
+import { buildExLookupByName } from '../utils/workoutCalc';
 import FilterChips from '../components/FilterChips';
 import UnifiedExerciseCard from '../components/UnifiedExerciseCard';
 
@@ -63,9 +64,10 @@ const AddExerciseModal = ({
     return [...deduplicatedLocal, ...onlineToAdd];
   }, [exerciseLibrary, onlineExercises]);
 
+  const exLookup = useMemo(() => buildExLookupByName(history, combinedLibrary), [history, combinedLibrary]);
   const ownScores = useMemo(() => {
-    return computeOwnExerciseUsage(history);
-  }, [history]);
+    return computeOwnExerciseUsage(history, exLookup);
+  }, [history, exLookup]);
 
   const indexedLibrary = useMemo(() => {
     return combinedLibrary.map(ex => prepareSearchableExercise(ex, lang?.id));
@@ -89,7 +91,7 @@ const AddExerciseModal = ({
 
     // Level filter
     if (levelFilter.length > 0) {
-      list = list.filter(ex => levelFilter.includes(ex.level));
+      list = list.filter(ex => levelFilter.includes(ex.level || 'beginner'));
     }
 
     const isSearching = Boolean(deferredSearch && deferredSearch.trim());
@@ -181,7 +183,7 @@ const AddExerciseModal = ({
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`shrink-0 p-3 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
-                    showFilters || muscleFilter.length > 0 || equipFilter.length > 0
+                    showFilters || muscleFilter.length > 0 || equipFilter.length > 0 || levelFilter.length > 0
                       ? `${t.bgAccent} text-white shadow-sm`
                       : `${t.inputBg} ${t.textMuted}`
                   }`}

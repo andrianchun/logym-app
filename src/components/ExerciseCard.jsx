@@ -208,10 +208,7 @@ const ExerciseCard = ({
          if (isTreadmillMode && spd > 0) {
             const newDist = (spd * (val / 60)).toFixed(2);
             onUpdateSet(ex.id, setIdx, 'distance', Number(newDist));
-         } else if (!isTreadmillMode && dist > 0) {
-            const newSpd = (dist / (val / 60)).toFixed(1);
-            onUpdateSet(ex.id, setIdx, 'speed', Number(newSpd));
-         } else if (dist > 0 && spd === 0) {
+         } else if (val > 0 && ((!isTreadmillMode && dist > 0) || (dist > 0 && spd === 0))) {
             const newSpd = (dist / (val / 60)).toFixed(1);
             onUpdateSet(ex.id, setIdx, 'speed', Number(newSpd));
          }

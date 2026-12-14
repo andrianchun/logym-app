@@ -10,7 +10,7 @@ import useDialog from '../hooks/useDialog';
 const DashboardModals = ({
   t, lang, theme,
   showManualModal, setShowManualModal, manualTab, setManualTab, 
-  modalDate, setModalDate, formBio, setFormBio, bioData, lomealToday, lomealOwnsNutrition, hasManualLock, handleUnlockManual,
+  modalDate, setModalDate, formBio, setFormBio, bioData, modalBioData, lomealToday, lomealOwnsNutrition, hasManualLock, handleUnlockManual,
   handleSaveManualData, handleDeleteBioData, soundEnabled, units, setConfirmModal,
   userApiKeys, setKeyStatuses, setShowSettings, keyStatuses, connectedApps, bleManager
 }) => {
@@ -25,16 +25,6 @@ const DashboardModals = ({
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState(false);
   const { dialog, showAlert } = useDialog(theme === 'dark');
-
-  React.useEffect(() => {
-    if (showManualModal) {
-      const orig = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = orig;
-      };
-    }
-  }, [showManualModal]);
 
   // Field yang MEMANG bisa diisi Health Connect. Sengaja daftar eksplisit, bukan "semua yang ada
   // di kartu ini": `activeMinutes` misalnya tidak pernah bisa datang dari HC (HC tidak punya
@@ -60,8 +50,9 @@ const DashboardModals = ({
    */
   const hcLocked = (field) => {
     if (!connectedApps?.healthConnect || !HC_OWNED.includes(field)) return false;
-    if (bioData?._manualFlags?.[field] !== undefined) return false;
-    const v = bioData?.[field];
+    const rawBio = modalBioData !== undefined ? modalBioData : bioData;
+    if (rawBio?._manualFlags?.[field] !== undefined && rawBio?._manualFlags?.[field] !== null) return false;
+    const v = rawBio?.[field];
     return v !== undefined && v !== null && v !== '';
   };
   // Kelas visual senada dengan status terkunci — satu tempat, biar tidak ada input yang
@@ -80,42 +71,43 @@ const DashboardModals = ({
   };
 
   React.useEffect(() => {
-    if (!bleManager || !bleManager.readings) return;
+    if (!showManualModal || !bleManager || !bleManager.readings) return;
     const latestReadings = Object.values(bleManager.readings);
     if (latestReadings.length === 0) return;
     
     let updated = false;
-    const newFormBio = { ...formBio };
     const now = new Date();
-    
-    for (const r of latestReadings) {
-      if (r.at && (now - r.at) < 15000) { // recently measured (last 15s)
-         if (r.type === 'weight') {
-             newFormBio.weight = r.weight.toString();
-             if (r.bodyFat) newFormBio.bodyFat = r.bodyFat.toString();
-             if (r.muscleMass) newFormBio.muscleMass = r.muscleMass.toString();
-             if (r.boneMass) newFormBio.boneMass = r.boneMass.toString();
-             if (r.musclePercent) newFormBio.musclePercent = r.musclePercent.toString();
-             if (r.visceralFat) newFormBio.visceralFat = r.visceralFat.toString();
-             if (r.waterPercent) newFormBio.waterPercent = r.waterPercent.toString();
-             if (r.proteinPercent) newFormBio.proteinPercent = r.proteinPercent.toString();
-             if (r.bmr) newFormBio.bmr = r.bmr.toString();
-             if (r.bodyAge) newFormBio.bodyAge = r.bodyAge.toString();
-             if (r.bodyScore) newFormBio.bodyScore = r.bodyScore.toString();
-             if (r.bmi) newFormBio.bmi = r.bmi.toString();
-             updated = true;
-         } else if (r.type === 'bloodPressure') {
-             newFormBio.bloodPressure = `${r.systolic}/${r.diastolic}`;
-             if (r.pulse > 0) newFormBio.heartRate = r.pulse.toString();
-             updated = true;
-         }
+    setFormBio(prev => {
+      const newFormBio = { ...prev };
+      for (const r of latestReadings) {
+        if (r.at && (now - r.at) < 15000) { // recently measured (last 15s)
+           if (r.type === 'weight') {
+               newFormBio.weight = r.weight.toString();
+               if (r.bodyFat) newFormBio.bodyFat = r.bodyFat.toString();
+               if (r.muscleMass) newFormBio.muscleMass = r.muscleMass.toString();
+               if (r.boneMass) newFormBio.boneMass = r.boneMass.toString();
+               if (r.musclePercent) newFormBio.musclePercent = r.musclePercent.toString();
+               if (r.visceralFat) newFormBio.visceralFat = r.visceralFat.toString();
+               if (r.waterPercent) newFormBio.waterPercent = r.waterPercent.toString();
+               if (r.proteinPercent) newFormBio.proteinPercent = r.proteinPercent.toString();
+               if (r.bmr) newFormBio.bmr = r.bmr.toString();
+               if (r.bodyAge) newFormBio.bodyAge = r.bodyAge.toString();
+               if (r.bodyScore) newFormBio.bodyScore = r.bodyScore.toString();
+               if (r.bmi) newFormBio.bmi = r.bmi.toString();
+               updated = true;
+           } else if (r.type === 'bloodPressure') {
+               newFormBio.bloodPressure = `${r.systolic}/${r.diastolic}`;
+               if (r.pulse > 0) newFormBio.heartRate = r.pulse.toString();
+               updated = true;
+           }
+        }
       }
-    }
+      return updated ? newFormBio : prev;
+    });
     if (updated) {
-       setFormBio(newFormBio);
        playSoundEffect('success', soundEnabled);
     }
-  }, [bleManager?.readings]);
+  }, [bleManager?.readings, showManualModal]);
 
   const handleAIScan = async (e) => {
       const file = e.target.files?.[0];
@@ -182,7 +174,7 @@ const DashboardModals = ({
                       if (aiData.bmr) newBio.bmr = aiData.bmr;
                       if (aiData.bodyAge) newBio.bodyAge = aiData.bodyAge;
                       if (aiData.bodyScore) newBio.bodyScore = aiData.bodyScore;
-                      if (aiData.bellyCircumference) newBio.bellyCircumference = aiData.bellyCircumference;
+                      if (aiData.bellyCircumference || aiData.waist) newBio.waist = aiData.bellyCircumference || aiData.waist;
 
                       // Kalkulasi cerdas Tinggi <-> BMI jika salah satu hilang
                       if (newBio.weight && newBio.weight > 0) {
@@ -210,7 +202,9 @@ const DashboardModals = ({
                   setScanSuccess(true);
                   setTimeout(() => setScanSuccess(false), 2500);
               } catch (err) {
-                  if (err.message === 'RATE_LIMIT_EXCEEDED' || err.message.includes('terlalu banyak permintaan') || err.message.includes('Server penuh') || err.message.includes('Semua jalur AI gagal') || err.message.includes('quota')) {
+                  const errMsg = String(err?.message || '').toLowerCase();
+                  const errCode = String(err?.code || '').toLowerCase();
+                  if (errCode.includes('resource-exhausted') || errMsg === 'rate_limit_exceeded' || errMsg.includes('terlalu banyak permintaan') || errMsg.includes('server penuh') || errMsg.includes('semua jalur ai gagal') || errMsg.includes('quota') || errMsg.includes('batas penggunaan') || errMsg.includes('limit')) {
                       await showAlert('Server AI sedang sibuk/penuh, dan API Key pribadi Anda juga telah mencapai limit. Silakan perbarui di menu Pengaturan.', { title: 'Batas Kuota AI', type: 'error' });
                       if (setShowSettings) setShowSettings('lanjutan');
                   } else {
@@ -221,6 +215,7 @@ const DashboardModals = ({
               }
           };
           img.onerror = () => {
+              URL.revokeObjectURL(objectUrl);
               setScanError('Gagal memuat gambar');
               setIsScanning(false);
           };
@@ -246,8 +241,12 @@ const DashboardModals = ({
       return { h: 0, m: 0 };
   };
   const { h: sleepH, m: sleepM } = parseSleep(formBio.sleep);
-  const handleSleepH = (v) => setFormBio({ ...formBio, sleep: `${v}h ${sleepM}m` });
-  const handleSleepM = (v) => setFormBio({ ...formBio, sleep: `${sleepH}h ${v}m` });
+  const toSleepDecimal = (hrs, mins) => {
+    const total = Number(hrs || 0) + (Number(mins || 0) / 60);
+    return total > 0 ? Number(total.toFixed(2)) : '';
+  };
+  const handleSleepH = (v) => setFormBio(prev => ({ ...prev, sleep: toSleepDecimal(v, sleepM) }));
+  const handleSleepM = (v) => setFormBio(prev => ({ ...prev, sleep: toSleepDecimal(sleepH, v) }));
 
   const parseBP = (str) => {
       const parts = (str || '').split('/');

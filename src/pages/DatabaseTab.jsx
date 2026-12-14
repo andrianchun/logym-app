@@ -380,7 +380,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
   // ── Online API State ─────────────────────────────────────────────
   const initialCached = getCachedExercises();
   const [onlineExercises, setOnlineExercises] = useState(initialCached);
-  const [onlineLoading, setOnlineLoading] = useState(initialCached.length === 0);
+  const [onlineLoading, setOnlineLoading] = useState(false);
   const [onlineError, setOnlineError] = useState(null);
   const [onlineFetched, setOnlineFetched] = useState(initialCached.length > 0);
 
@@ -399,7 +399,7 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
     setOnlineLoading(true);
     setOnlineError(null);
     try {
-      const data = await fetchExercisesFromApi(force);
+      const data = await fetchExercisesFromApi(force, { throwOnError: true });
       setOnlineExercises(data || []);
       setOnlineFetched(true);
     } catch (err) {
@@ -677,13 +677,21 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
   // ── Handlers ─────────────────────────────────────────────────────
   const handleToggleFavorite = (ex) => {
     playSoundEffect('click', soundEnabled);
-    
-    const existsInLocal = exerciseLibrary.some(e => e.name.toLowerCase() === ex.name.toLowerCase());
+    const canonicalTarget = canonicalizeExercise(ex);
+    const targetNameLower = (canonicalTarget?.name || ex.name || '').trim().toLowerCase();
+    const isMatch = (e) => {
+      if (!e) return false;
+      if (e.id === ex.id || (ex.exerciseId && e.exerciseId === ex.exerciseId)) return true;
+      const aliasTarget = exerciseAliasMap?.[String(e.id)];
+      if (aliasTarget && (String(ex.id) === aliasTarget || (ex.exerciseId && `edb-${ex.exerciseId}` === aliasTarget))) return true;
+      return (e.name || '').trim().toLowerCase() === targetNameLower;
+    };
+    const existsInLocal = exerciseLibrary.some(isMatch);
     
     if (existsInLocal) {
       // Toggle favorite di local
       setExerciseLibrary(prev => prev.map(e => 
-        e.name.toLowerCase() === ex.name.toLowerCase() 
+        isMatch(e) 
           ? { ...e, isFavorite: !e.isFavorite } 
           : e
       ));
@@ -710,7 +718,10 @@ const DatabaseTab = ({ isActive = true, t, lang, exerciseLibrary, setExerciseLib
       // Normalisasi target menjadi key (misal 'Dada Tengah' jadi 'chest_mid')
       const normalizedTargets = (ex.target || []).map(m => {
         const key = normalizeMuscleKey(m);
-        return key === 'full_body' ? m : key; // Fallback jika tidak dikenali
+        if (key === 'full_body' && String(m || '').trim().toLowerCase() !== 'full body' && String(m || '').trim().toLowerCase() !== 'full_body') {
+          return m;
+        }
+        return key;
       });
       const finalInstructions = Array.isArray(ex.instructions) && ex.instructions.length > 0 ? ex.instructions : ['1. '];
       const newData = { ...ex, target: normalizedTargets, instructions: finalInstructions };

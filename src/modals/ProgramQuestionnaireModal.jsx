@@ -11,7 +11,7 @@ import { calcBMR, ACTIVITY_MULTIPLIERS } from '../utils/bmr';
 import { rapikanNamaProgram, rapikanNamaSesi } from '../utils/programNaming';
 import { useWakeLock } from '../hooks/useWakeLock';
 
-const ProgramQuestionnaireModal = ({ isOpen, onClose, onComplete, t, lang, soundEnabled, gymProfiles, setGymProfiles, activeGymId, setActiveGymId, exerciseLibrary, units, user, userProfile, userApiKeys, keyStatuses, setKeyStatuses, setShowSettings }) => {
+const ProgramQuestionnaireModal = ({ isOpen, onClose, onComplete, t, lang, soundEnabled, gymProfiles, setGymProfiles, activeGymId, setActiveGymId, exerciseLibrary, units, user, userProfile, userApiKeys, keyStatuses, setKeyStatuses, setShowSettings, setConfirmModal }) => {
   const [step, setStep] = useState(0);
   const [connectedHealthApps, setConnectedHealthApps] = useState([]);
   const aiStatus = checkOverallAIStatus(userApiKeys, keyStatuses);
@@ -94,7 +94,7 @@ const ProgramQuestionnaireModal = ({ isOpen, onClose, onComplete, t, lang, sound
     if (key === 'connect') return true; // opsional
     if (key === 'identity') return answers.gender && isValidAge(answers.dob) && answers.name?.trim().length > 0;
     if (key === 'biometrics') {
-      const isHeightValid = isImpHeight ? (answers.heightFt && answers.heightIn) : answers.height;
+      const isHeightValid = isImpHeight ? (Number(answers.heightFt) > 0 && Number(answers.heightIn) >= 0) : Number(answers.height) > 0;
       return isHeightValid && answers.weight && answers.targetWeight;
     }
     if (key === 'injuries') return true; // opsional
@@ -145,15 +145,26 @@ const ProgramQuestionnaireModal = ({ isOpen, onClose, onComplete, t, lang, sound
     if (isOpen) {
       setStep(0);
       setConnectedHealthApps([]);
+      const initHeightCm = Number(userProfile?.height) || 170;
+      const totalInches = Math.round(initHeightCm / 2.54);
+      const initFt = Math.floor(totalInches / 12) || 5;
+      const initIn = totalInches % 12;
+      const initWeightVal = userProfile?.weight
+        ? (isImp ? Math.round(Number(userProfile.weight) * 2.20462) : Number(userProfile.weight))
+        : (isImp ? 150 : 70);
+      const initTargetWeightVal = userProfile?.targetWeight
+        ? (isImp ? Math.round(Number(userProfile.targetWeight) * 2.20462) : Number(userProfile.targetWeight))
+        : (isImp ? 140 : 65);
       setAnswers({ 
           name: userProfile?.name || user?.name?.split(' ')[0] || '', 
           gender: userProfile?.gender || null, 
           dob: userProfile?.dob || '', 
-          height: userProfile?.height || 170, 
-          heightFt: 5, 
-          heightIn: 7, 
-          weight: userProfile?.weight || (isImp ? 150 : 70), 
-          targetWeight: userProfile?.targetWeight || (isImp ? 140 : 65), 
+          height: initHeightCm, 
+          heightFt: initFt, 
+          heightIn: initIn, 
+          weight: initWeightVal, 
+          targetWeight: initTargetWeightVal, 
+          injuries: userProfile?.injuries || [],
           goal: userProfile?.goal || null, 
           experience: userProfile?.experience || null, 
           activityLevel: userProfile?.activityLevel || null, 
@@ -246,13 +257,16 @@ const ProgramQuestionnaireModal = ({ isOpen, onClose, onComplete, t, lang, sound
 
       const systemPrompt = buildSystemPrompt(finalAnswers, exLibStr);
       
+      const equipDesc = Array.isArray(targetGym?.equipment)
+        ? (targetGym.equipment.length > 0 ? targetGym.equipment.join(', ') : 'Hanya beban tubuh')
+        : (targetGym?.equipment === 'all' ? 'Lengkap (Semua alat ada)' : targetGym?.equipment === 'bodyweight' ? 'Hanya beban tubuh' : targetGym?.equipment === 'dumbbells' ? 'Dumbbells saja' : 'Campuran');
       const userPrompt = `Buatkan saya program latihan yang optimal. 
 Tujuan saya: ${finalAnswers.goal}. 
 Pengalaman saya: ${finalAnswers.experience}.
 Level aktivitas harian: ${finalAnswers.activityLevel}.
 Hari yang saya bisa latihan: ${finalAnswers.days.length} hari per minggu (${finalAnswers.days.join(', ')}).
 Durasi per sesi yang saya inginkan: ${finalAnswers.duration}.
-Peralatan yang tersedia (dari Gym Profile): ${targetGym.equipment === 'all' ? 'Lengkap (Semua alat ada)' : targetGym.equipment === 'bodyweight' ? 'Hanya beban tubuh' : targetGym.equipment === 'dumbbells' ? 'Dumbbells saja' : 'Campuran'}.
+Peralatan yang tersedia (dari Gym Profile): ${equipDesc}.
 Berat badan: ${finalAnswers.weight}kg, Tinggi: ${finalAnswers.height}cm.
 Riwayat Cedera: ${finalAnswers.injuries?.length > 0 ? finalAnswers.injuries.join(', ') : 'Tidak ada'}. SANGAT PENTING: JANGAN BERIKAN latihan yang membahayakan kondisi cedera ini!
 ${favPromptStr} SANGAT PENTING: Utamakan gerakan staple / Golden Standard (contoh: Bench Press, Incline Dumbbell Press, Lat Pulldown, Cable/Barbell Row, Overhead Press, Squat, Leg Press, Romanian Deadlift, Lateral Raise, Bicep Curl, Tricep Pushdown). JANGAN gunakan variasi aneh, canggung, atau antimainstream yang jarang dilakukan gym-goers.
@@ -364,10 +378,13 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
       setStep(10);
     } catch (e) {
       console.error(e);
-      if (e.message.includes('quota') || e.message.includes('RATE_LIMIT') || e.message.includes('Semua jalur AI gagal') || e.message.includes('terlalu banyak permintaan')) {
+      const errMsg = String(e?.message || '').toLowerCase();
+      const errCode = String(e?.code || '').toLowerCase();
+      const shouldFallback = errCode.includes('resource-exhausted') || errCode.includes('unauthenticated') || errCode.includes('unavailable') || errMsg.includes('quota') || errMsg.includes('rate_limit') || errMsg.includes('limit') || errMsg.includes('batas penggunaan') || errMsg.includes('semua jalur ai gagal') || errMsg.includes('terlalu banyak permintaan') || errMsg.includes('waktu tunggu habis') || errMsg.includes('harus login') || errMsg.includes('format json');
+      if (shouldFallback) {
           const deterministicPlan = generateDeterministicProgram(finalAnswers, userProfile, exerciseLibrary, PROGRAM_PLANS, targetGym);
           if (deterministicPlan) {
-              await showConfirm('Server AI penuh/limit. Kami telah membuatkan program menggunakan algoritma standar sebagai gantinya.', { title: 'AI Sibuk', hideCancel: true });
+              await showConfirm('Server AI sedang sibuk/terbatas. Kami telah membuatkan program menggunakan algoritma standar sebagai gantinya.', { title: 'Program Standar Siap', hideCancel: true });
               setRecommendedPlan({
                  ...deterministicPlan,
                  name: deterministicPlan.name,
@@ -406,6 +423,11 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
 
     onComplete({ 
         ...recommendedPlan, 
+        id: recommendedPlan?.planId || `plan_ai_quest_${Date.now()}`,
+        userGoal: answers.goal,
+        userExperience: answers.experience,
+        injuries: answers.injuries || [],
+        source: recommendedPlan?.generatedBy === 'deterministic' ? 'template' : 'ai',
         gymProfileId: answers.equipment,
         biometrics: {
             name: answers.name,
@@ -609,10 +631,10 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
             </button>
           )}
 
-          {step <= 10 && canProceed() && (
+          {step <= 8 && canProceed() && (
             <button 
               onClick={() => {
-                if (step === 10) generateProgram(answers);
+                if (step === 8) generateProgram(answers);
                 else {
                   if (step === 1) playSoundEffect('click', soundEnabled);
                   setStep(step + 1);
@@ -620,7 +642,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
               }} 
               className={`absolute right-4 sm:right-6 bottom-4 sm:bottom-6 z-[150] p-3 rounded-full shadow-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 ${t.bgCard} ${isDark ? 'border-white/10' : 'border-black/10'} hover:opacity-80`}
             >
-              {step === 10 ? <Check size={24} className={t.textMain} /> : <ChevronRight size={24} className={t.textMain} />}
+              {step === 8 ? <Check size={24} className={t.textMain} /> : <ChevronRight size={24} className={t.textMain} />}
             </button>
           )}
             {step <= 8 && [0, 1, 2, 3, 4, 5, 6, 7, 8].map((idx) => {
@@ -1003,6 +1025,7 @@ Tolong buatkan program dengan format JSON sesuai aturan <program_proposal>.`;
           onClose={() => setShowGymManager(false)} 
           t={t} 
           soundEnabled={soundEnabled} 
+          setConfirmModal={setConfirmModal}
         />
       )}
       

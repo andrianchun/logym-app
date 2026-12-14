@@ -115,11 +115,25 @@ const AlternativeExerciseModal = ({
   }, []);
   
   React.useEffect(() => {
+    if (!isOpen) return;
+    setSearchTerm('');
+    setDebouncedSearch('');
+    setShowFilters(false);
+    setMuscleFilter([]);
+    setEquipFilter([]);
+    setShowFavoritesOnly(false);
+    setSortOrder('recommendation');
+    setVisibleCount(30);
+  }, [isOpen, originalEx?.id]);
+
+  React.useEffect(() => {
+    if (!isOpen && onlineExercises.length > 0) return;
+    if (onlineExercises.length > 0) return;
     let mounted = true;
     // fetch async: data bisa belum ter-cache saat modal pertama kali dibuka
-    fetchExercisesFromApi().then(data => { if (mounted) setOnlineExercises(data || []); });
+    fetchExercisesFromApi().then(data => { if (mounted && Array.isArray(data) && data.length > 0) setOnlineExercises(data); }).catch(() => {});
     return () => { mounted = false; };
-  }, []);
+  }, [isOpen, onlineExercises.length]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -250,8 +264,9 @@ const AlternativeExerciseModal = ({
       // Smart recommendation scoring saat tidak sedang mencari:
       const nameLower = ex.name.toLowerCase();
 
-      // 1. Exact target match bonus
-      const hasSameTarget = ex.target?.some(t => originalEx.target?.includes(t));
+      // 1. Exact target match bonus (dinormalisasi agar key custom dan label lokal/EN tetap cocok)
+      const origTargetKeys = (originalEx.target || []).map(t => normalizeMuscleKey(t));
+      const hasSameTarget = ex.target?.some(t => origTargetKeys.includes(normalizeMuscleKey(t)));
       if (hasSameTarget) score += 50;
 
       // 2. Same body part bonus

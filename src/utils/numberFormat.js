@@ -31,9 +31,29 @@ export const formatNumber = (value, language = 'ID', maximumFractionDigits = 2) 
  * @param {number|string} hours
  * @returns {{jam:number, menit:number}|null} null kalau tidak ada data
  */
+/**
+ * Urai durasi tidur dari berbagai format (angka jam desimal atau string "7h 30m" / "7j 30m")
+ * menjadi jam desimal. Mengembalikan null jika kosong atau tidak valid.
+ */
+export const parseSleepHours = (val) => {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? val : null;
+  const s = String(val).trim();
+  if (!s) return null;
+  const hmMatch = s.match(/(\d+)\s*[hj]\s*(\d+)?\s*m?/i);
+  if (hmMatch) {
+    const h = parseInt(hmMatch[1], 10) || 0;
+    const m = parseInt(hmMatch[2], 10) || 0;
+    const total = h + m / 60;
+    return total > 0 ? Number(total.toFixed(2)) : null;
+  }
+  const num = parseFloat(s.replace(',', '.'));
+  return Number.isFinite(num) && num > 0 ? num : null;
+};
+
 export const sleepHoursToParts = (hours) => {
-  const h = typeof hours === 'string' ? parseFloat(hours) : Number(hours);
-  if (!Number.isFinite(h) || h <= 0) return null;
+  const h = parseSleepHours(hours);
+  if (!h || !Number.isFinite(h) || h <= 0) return null;
   const total = Math.round(h * 60);
   return { jam: Math.floor(total / 60), menit: total % 60 };
 };

@@ -10,9 +10,8 @@ import AlternativeExerciseModal from '../components/AlternativeExerciseModal';
 import CreatePostModal from '../components/CreatePostModal';
 import useDialog from '../hooks/useDialog';
 import { getPlanBgConfig } from '../utils/planBg';
-import { defaultSetWeight, gymStepFor, getEquipmentConfig } from '../utils/workoutCalc';
+import { defaultSetWeight, gymStepFor, getEquipmentConfig, resolveExerciseKind } from '../utils/workoutCalc';
 import UserProfileModal from '../components/UserProfileModal';
-import GymAIChat from '../components/GymAIChat';
 
 const PlanNameInput = ({ initialValue, onSave, className, placeholder }) => {
   const [val, setVal] = useState(initialValue);
@@ -51,7 +50,8 @@ const SortableExerciseItem = ({
     position: 'relative',
   };
 
-  const isTime = ex.type === 'time';
+  const exKind = resolveExerciseKind(ex);
+  const isTime = exKind === 'time' || exKind === 'cardio';
   const isSuperset = !!ex.supersetId;
   const isNewSupersetGroup = isSuperset && prevEx && prevEx.supersetId && prevEx.supersetId !== ex.supersetId;
   const lanjutanSuperset = isSuperset && prevEx?.supersetId === ex.supersetId;
@@ -344,6 +344,9 @@ const ProgramTab = ({
       if (replaceIdx === -1) return p;
 
       const oldEx = curExercises[replaceIdx];
+      const oldKind = resolveExerciseKind(oldEx);
+      const newKind = resolveExerciseKind(cleanEx);
+      const kindChanged = oldKind !== newKind;
       const newId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
         ? crypto.randomUUID()
         : `ex-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
@@ -352,8 +355,8 @@ const ProgramTab = ({
         ...cleanEx,
         id: newId,
         sets: oldEx.sets ?? cleanEx.sets ?? 3,
-        reps: oldEx.reps ?? cleanEx.reps ?? 10,
-        duration: oldEx.duration ?? cleanEx.duration ?? 0,
+        reps: kindChanged ? (cleanEx.reps ?? 10) : (oldEx.reps ?? cleanEx.reps ?? 10),
+        duration: kindChanged ? (cleanEx.duration ?? 0) : (oldEx.duration ?? cleanEx.duration ?? 0),
         defaultWeight: oldEx.defaultWeight ?? cleanEx.defaultWeight ?? 0,
         supersetId: oldEx.supersetId ?? null
       };
@@ -397,8 +400,16 @@ const ProgramTab = ({
       title: 'Hapus Rutinitas',
       message: `Yakin ingin menghapus rutinitas "${routineName}"? Daftar latihannya akan hilang, tapi riwayat sesi yang sudah pernah kamu selesaikan tetap aman tersimpan di Kalender.`,
       onConfirm: () => {
-        setPrograms(prevPrograms => prevPrograms.filter(p => p.id !== routineId));
+        const nextPrograms = (programs || []).filter(p => p.id !== routineId);
+        setPrograms(nextPrograms);
         if (expandedRoutineId === routineId) setExpandedRoutineId(null);
+        if (editingPlanId && !nextPrograms.some(p => (p.planId || 'custom') === editingPlanId)) {
+          setEditingPlanId(null);
+          setProgramsSnapshot(null);
+          if (setActivePlanIds && activePlanIds.includes(editingPlanId)) {
+            setActivePlanIds(activePlanIds.filter(id => id !== editingPlanId));
+          }
+        }
       }
     });
   };
@@ -543,96 +554,92 @@ const ProgramTab = ({
     
     if (over && active.id !== over.id) {
       playSoundEffect('swipe', soundEnabled);
-      setPrograms(prev => {
-        const updated = prev.map(p => {
-          if (p.id !== routineId) return p;
-          const oldIndex = p.exercises.findIndex(ex => ex.id === active.id);
-          const newIndex = p.exercises.findIndex(ex => ex.id === over.id);
-          return {
-            ...p,
-            exercises: arrayMove(p.exercises, oldIndex, newIndex)
-          };
-        });
-        saveStateToHistory(updated);
-        return updated;
+      const updated = (programs || []).map(p => {
+        if (p.id !== routineId) return p;
+        const oldIndex = p.exercises.findIndex(ex => ex.id === active.id);
+        const newIndex = p.exercises.findIndex(ex => ex.id === over.id);
+        return {
+          ...p,
+          exercises: arrayMove(p.exercises, oldIndex, newIndex)
+        };
       });
+      saveStateToHistory(updated);
+      setPrograms(updated);
     }
   };
 
   const handleToggleSupersetInline = (routineId, exIndex) => {
     playSoundEffect('click', soundEnabled);
-    setPrograms(prev => {
-      const updated = prev.map(p => {
-        if (p.id !== routineId) return p;
-        if (exIndex === 0) return p;
+    const updated = (programs || []).map(p => {
+      if (p.id !== routineId) return p;
+      if (exIndex === 0) return p;
+      
+      let newExercises = [...p.exercises];
+      const currentEx = newExercises[exIndex];
+      const prevEx = newExercises[exIndex - 1];
+      
+      if (currentEx.supersetId && currentEx.supersetId === prevEx.supersetId) {
+        const targetId = currentEx.supersetId;
         
-        let newExercises = [...p.exercises];
-        const currentEx = newExercises[exIndex];
-        const prevEx = newExercises[exIndex - 1];
+        let groupItemsToSplit = [];
+        for (let i = exIndex; i < newExercises.length; i++) {
+           if (newExercises[i].supersetId === targetId) {
+               groupItemsToSplit.push(i);
+           } else {
+               break;
+           }
+        }
         
-        if (currentEx.supersetId && currentEx.supersetId === prevEx.supersetId) {
-          const targetId = currentEx.supersetId;
-          
-          let groupItemsToSplit = [];
-          for (let i = exIndex; i < newExercises.length; i++) {
-             if (newExercises[i].supersetId === targetId) {
-                 groupItemsToSplit.push(i);
-             } else {
+        if (groupItemsToSplit.length > 1) {
+          const existingIds = p.exercises.map(ex => ex.supersetId).filter(Boolean);
+          let newId = 'A';
+          for (let i = 0; i < 26; i++) {
+             const char = String.fromCharCode(65 + i);
+             if (!existingIds.includes(char)) {
+                 newId = char;
                  break;
              }
           }
-          
-          if (groupItemsToSplit.length > 1) {
-            const existingIds = p.exercises.map(ex => ex.supersetId).filter(Boolean);
-            let newId = 'A';
-            for (let i = 0; i < 26; i++) {
-               const char = String.fromCharCode(65 + i);
-               if (!existingIds.includes(char)) {
-                   newId = char;
-                   break;
-               }
-            }
-            groupItemsToSplit.forEach(i => {
-                newExercises[i] = { ...newExercises[i], supersetId: newId };
-            });
-          } else {
-            groupItemsToSplit.forEach(i => {
-                newExercises[i] = { ...newExercises[i], supersetId: null };
-            });
-          }
-          
-          const countRemaining = newExercises.filter(ex => ex.supersetId === targetId).length;
-          if (countRemaining === 1) {
-             newExercises = newExercises.map(ex => ex.supersetId === targetId ? { ...ex, supersetId: null } : ex);
-          }
+          groupItemsToSplit.forEach(i => {
+              newExercises[i] = { ...newExercises[i], supersetId: newId };
+          });
         } else {
-          let targetId = prevEx.supersetId;
-          if (!targetId) {
-            const existingIds = p.exercises.map(ex => ex.supersetId).filter(Boolean);
-            targetId = 'A';
-            for (let i = 0; i < 26; i++) {
-               const char = String.fromCharCode(65 + i);
-               if (!existingIds.includes(char)) {
-                   targetId = char;
-                   break;
-               }
-            }
-            newExercises[exIndex - 1] = { ...prevEx, supersetId: targetId };
-          }
-          
-          const currentId = currentEx.supersetId;
-          if (currentId) {
-             newExercises = newExercises.map(ex => ex.supersetId === currentId ? { ...ex, supersetId: targetId, sets: prevEx.sets } : ex);
-          } else {
-             newExercises[exIndex] = { ...currentEx, supersetId: targetId, sets: prevEx.sets };
-          }
+          groupItemsToSplit.forEach(i => {
+              newExercises[i] = { ...newExercises[i], supersetId: null };
+          });
         }
         
-        return { ...p, exercises: newExercises };
-      });
-      saveStateToHistory(updated);
-      return updated;
+        const countRemaining = newExercises.filter(ex => ex.supersetId === targetId).length;
+        if (countRemaining === 1) {
+           newExercises = newExercises.map(ex => ex.supersetId === targetId ? { ...ex, supersetId: null } : ex);
+        }
+      } else {
+        let targetId = prevEx.supersetId;
+        if (!targetId) {
+          const existingIds = p.exercises.map(ex => ex.supersetId).filter(Boolean);
+          targetId = 'A';
+          for (let i = 0; i < 26; i++) {
+             const char = String.fromCharCode(65 + i);
+             if (!existingIds.includes(char)) {
+                 targetId = char;
+                 break;
+             }
+          }
+          newExercises[exIndex - 1] = { ...prevEx, supersetId: targetId };
+        }
+        
+        const currentId = currentEx.supersetId;
+        if (currentId) {
+           newExercises = newExercises.map(ex => ex.supersetId === currentId ? { ...ex, supersetId: targetId, sets: prevEx.sets } : ex);
+        } else {
+           newExercises[exIndex] = { ...currentEx, supersetId: targetId, sets: prevEx.sets };
+        }
+      }
+      
+      return { ...p, exercises: newExercises };
     });
+    saveStateToHistory(updated);
+    setPrograms(updated);
   };
 
   const handleAddExercise = (routineId) => {
@@ -1063,7 +1070,12 @@ const ProgramTab = ({
                                                  {ex.name}
                                                </span>
                                                <span className="text-xs text-slate-400 font-bold text-left">
-                                                 {ex.sets || 3} &times; {ex.reps || (ex.duration ? (Number(ex.duration) > 5 && Number(ex.duration) % 60 !== 0 ? `${ex.duration}s` : `${Number(ex.duration) > 5 ? Number(ex.duration) / 60 : ex.duration}m`) : '1m')}
+                                                 {(() => {
+  const kind = resolveExerciseKind(resolvedEx);
+  const isDur = kind === 'time' || kind === 'cardio';
+  const durStr = ex.duration ? (Number(ex.duration) > 5 && Number(ex.duration) % 60 !== 0 ? `${ex.duration}s` : `${Number(ex.duration) > 5 ? Number(ex.duration) / 60 : ex.duration}m`) : '1m';
+  return `${ex.sets || 3} × ${isDur ? durStr : (ex.reps || durStr)}`;
+})()}
                                                </span>
                                              </div>
                                            </div>
@@ -1245,11 +1257,16 @@ const ProgramTab = ({
                         onClick={() => {
                           playSoundEffect('click', soundEnabled);
                           // Restore snapshot to discard all changes
+                          const cancelledPlanId = editingPlanId;
                           if (programsSnapshot) {
+                            const hadPlanInSnapshot = programsSnapshot.some(p => (p.planId || 'custom') === cancelledPlanId);
                             setPrograms(programsSnapshot);
                             setProgramsSnapshot(null);
+                            if (!hadPlanInSnapshot && setActivePlanIds && activePlanIds.includes(cancelledPlanId)) {
+                              setActivePlanIds(activePlanIds.filter(id => id !== cancelledPlanId));
+                            }
                           }
-                          closeEditAndScrollToPlan(editingPlanId);
+                          closeEditAndScrollToPlan(cancelledPlanId);
                         }}
                         className="flex-1 py-3.5 rounded-2xl font-bold bg-slate-800 hover:bg-slate-700 text-white transition-colors"
                     >
@@ -1269,8 +1286,16 @@ const ProgramTab = ({
                                     message: `Rutinitas "${emptyRoutine.name}" belum memiliki latihan sama sekali. Mau dihapus saja atau batal simpan?`,
                                     confirmText: 'Ya, Hapus Saja',
                                     onConfirm: () => {
-                                        setPrograms(prevPrograms => prevPrograms.filter(p => p.id !== emptyRoutine.id));
+                                        const nextPrograms = (programs || []).filter(p => p.id !== emptyRoutine.id);
+                                        setPrograms(nextPrograms);
                                         if (expandedRoutineId === emptyRoutine.id) setExpandedRoutineId(null);
+                                        if (editingPlanId && !nextPrograms.some(p => (p.planId || 'custom') === editingPlanId)) {
+                                          setEditingPlanId(null);
+                                          setProgramsSnapshot(null);
+                                          if (setActivePlanIds && activePlanIds.includes(editingPlanId)) {
+                                            setActivePlanIds(activePlanIds.filter(id => id !== editingPlanId));
+                                          }
+                                        }
                                     }
                                 });
                             } else {

@@ -130,7 +130,8 @@ const FloatingTimer = ({
     // sekali karena tidak ada latihan di sana. Didahulukan karena setActiveTab milik App bisa
     // menyela dengan dialog "Bersihkan Sesi Kosong?" dan menunda perpindahan tabnya.
     if (activeWorkoutDate && setSelectedDate) setSelectedDate(activeWorkoutDate);
-    setActiveTab('workout');
+    const switched = setActiveTab('workout');
+    if (switched === false) return;
     // Fallback ke focusWorkoutId jika sessionToRun belum sempat di-set oleh titik masuk tertentu
     // (mis. resume dari Kalender) — supaya klik selalu masuk immersive selama ada workout aktif.
     const targetId = sessionToRun || focusWorkoutId;

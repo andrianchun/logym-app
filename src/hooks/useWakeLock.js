@@ -1,31 +1,36 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 
 export const useWakeLock = () => {
-  const [isSupported] = useState('wakeLock' in navigator);
+  const [isSupported] = useState(() => typeof navigator !== 'undefined' && 'wakeLock' in navigator);
   const wakeLockRef = useRef(null);
-  const isLockedRef = useRef(false);
+  const wantedLockRef = useRef(false);
 
   const requestWakeLock = useCallback(async () => {
     if (!isSupported) return false;
+    wantedLockRef.current = true;
     try {
       if (wakeLockRef.current !== null) return true;
-      wakeLockRef.current = await navigator.wakeLock.request('screen');
-      isLockedRef.current = true;
-      
-      wakeLockRef.current.addEventListener('release', () => {
-        wakeLockRef.current = null;
-        isLockedRef.current = false;
+      const sentinel = await navigator.wakeLock.request('screen');
+      if (!wantedLockRef.current) {
+        sentinel.release().catch(() => {});
+        return false;
+      }
+      wakeLockRef.current = sentinel;
+      sentinel.addEventListener('release', () => {
+        if (wakeLockRef.current === sentinel) {
+          wakeLockRef.current = null;
+        }
       });
       return true;
     } catch (err) {
       console.warn(`Wake Lock error: ${err.name}, ${err.message}`);
       wakeLockRef.current = null;
-      isLockedRef.current = false;
       return false;
     }
   }, [isSupported]);
 
   const releaseWakeLock = useCallback(async () => {
+    wantedLockRef.current = false;
     if (!isSupported || !wakeLockRef.current) return;
     try {
       await wakeLockRef.current.release();
@@ -33,14 +38,13 @@ export const useWakeLock = () => {
       console.warn(`Wake Lock release error: ${err.name}, ${err.message}`);
     } finally {
       wakeLockRef.current = null;
-      isLockedRef.current = false;
     }
   }, [isSupported]);
 
   // Handle visibility changes (browser releases lock when hidden)
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && isLockedRef.current && !wakeLockRef.current) {
+      if (document.visibilityState === 'visible' && wantedLockRef.current && !wakeLockRef.current) {
         // Re-request the lock if we wanted it locked but it was dropped (e.g. user minimized app and came back)
         requestWakeLock();
       }

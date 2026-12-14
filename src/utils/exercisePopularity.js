@@ -34,7 +34,9 @@ export { exerciseSlug };
  */
 export const bumpExercisePopularity = async (exerciseNames, dedupeKey) => {
   const memo = dedupeKey ? `lyfit_pop_bumped_${dedupeKey}` : null;
-  if (memo && localStorage.getItem(memo)) return 0;
+  try {
+    if (memo && localStorage.getItem(memo)) return 0;
+  } catch { /* ignore storage restrictions */ }
 
   // Satu nama dihitung sekali per sesi walau muncul di beberapa baris log.
   const unique = [...new Set((exerciseNames || []).map(exerciseSlug).filter(Boolean))];

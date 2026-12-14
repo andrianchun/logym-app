@@ -13,7 +13,7 @@ const EmptyWorkoutState = ({
   activePlanIds,
 }) => {
   return (
-    <div className="fixed inset-0 z-[5] flex flex-col justify-end overflow-hidden bg-black touch-none overscroll-contain">
+    <div data-not-modal="true" data-no-scroll-lock="true" className="fixed inset-0 z-[5] flex flex-col justify-end overflow-hidden bg-black touch-none overscroll-contain">
       {/* --- Background Image Layer --- */}
       <div 
         className="absolute inset-0 z-0 pointer-events-none"

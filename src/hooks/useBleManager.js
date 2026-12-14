@@ -33,15 +33,21 @@ export function useBleManager({ setHistory, userProfile }) {
   // Queue untuk memastikan data BLE yang masuk bersamaan (seperti dari RACP memori lama)
   // diproses berurutan, tidak menimpa satu sama lain atau menyebabkan crash di Health Connect
   const queueRef = useRef(Promise.resolve());
+  const mountedRef = useRef(true);
+  const listenSeqRef = useRef({});
 
   const listen = useCallback(async (dev) => {
     const id = dev.deviceId;
+    const seq = (listenSeqRef.current[id] || 0) + 1;
+    listenSeqRef.current[id] = seq;
     patch(setErrors, id, ''); setWarn('');
     patch(setStatus, id, 'connecting');
     try {
       await stops.current[id]?.(); // jangan menumpuk langganan kalau ditekan dua kali
-      stops.current[id] = await connectAndListen(id, (r) => {
+      const stopFn = await connectAndListen(id, (r) => {
+        if (!mountedRef.current || listenSeqRef.current[id] !== seq) return;
         queueRef.current = queueRef.current.then(async () => {
+          if (!mountedRef.current || listenSeqRef.current[id] !== seq) return;
           if (r.type === 'disconnected') { patch(setStatus, id, undefined); return; }
           try {
             // Gunakan deps terbaru agar kita tidak perlu re-subscribe BLE saat profil berubah
@@ -67,8 +73,14 @@ export function useBleManager({ setHistory, userProfile }) {
           }
         }).catch(err => console.error('[BLE] Queue error', err));
       });
+      if (!mountedRef.current || listenSeqRef.current[id] !== seq) {
+        await stopFn?.();
+        return;
+      }
+      stops.current[id] = stopFn;
       patch(setStatus, id, 'listening');
     } catch (e) {
+      if (!mountedRef.current || listenSeqRef.current[id] !== seq) return;
       if (e.message?.includes('already pending')) {
         // Abaikan
       } else {
@@ -80,11 +92,13 @@ export function useBleManager({ setHistory, userProfile }) {
 
   // Auto-connect saat app mount (Background Listener)
   useEffect(() => {
+    mountedRef.current = true;
     if (available) {
       devices.forEach(dev => listen(dev));
     }
     // Cleanup pada unmount App
     return () => {
+      mountedRef.current = false;
       Object.values(stops.current).forEach((s) => s?.());
     };
     // Hanya run sekali saat available true. Perubahan devices di-handle via manual add/forget.
@@ -102,6 +116,7 @@ export function useBleManager({ setHistory, userProfile }) {
   }, [listen]);
 
   const forgetDevice = useCallback(async (id) => {
+    listenSeqRef.current[id] = (listenSeqRef.current[id] || 0) + 1;
     await stops.current[id]?.();
     delete stops.current[id];
     patch(setStatus, id, undefined);
@@ -112,10 +127,9 @@ export function useBleManager({ setHistory, userProfile }) {
     });
   }, []);
 
-  // Indikator boolean jika ADA alat yang sedang connecting atau listening
-  // (ataupun sekadar untuk memunculkan ikon muter-muter)
+  // Indikator boolean hanya saat sedang proses menyambung (bukan 'listening' pasif)
   const isBleBusy = useMemo(() => {
-    return Object.values(status).some(s => s === 'connecting' || s === 'listening');
+    return Object.values(status).some(s => s === 'connecting');
   }, [status]);
 
   return useMemo(() => ({

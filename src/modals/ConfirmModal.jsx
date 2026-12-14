@@ -14,7 +14,7 @@ const ConfirmModal = ({ confirmModal, setConfirmModal, t, lang, soundEnabled, pl
     };
   }, [confirmModal?.isOpen]);
 
-  if (!confirmModal.isOpen) return null;
+  if (!confirmModal?.isOpen) return null;
 
   const isDelete = confirmModal.isDestructive || confirmModal.title?.toLowerCase().includes('hapus') || confirmModal.message?.toLowerCase().includes('hapus') || confirmModal.message?.toLowerCase().includes('remove') || confirmModal.title?.toLowerCase().includes('batal');
 

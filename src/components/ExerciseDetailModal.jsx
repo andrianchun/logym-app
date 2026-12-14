@@ -52,14 +52,6 @@ const ExerciseDetailModal = ({
   userProfile = null,
   soundEnabled = true
 }) => {
-  useEffect(() => {
-    const orig = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = orig;
-    };
-  }, []);
-
   const isImp = units?.weight === 'lbs';
   const initialExType = resolveExerciseKind(initialEx);
   const historyData = useMemo(() => {
@@ -152,10 +144,18 @@ const ExerciseDetailModal = ({
   const best10RM = stored10RM || historyMax10RM;
 
   const [activeTab, setActiveTab] = useState('info'); // info, history, calc
-  const [calcWeight, setCalcWeight] = useState(best10RM || storedLastWeight || 50);
+  const toDispWeight = (kg) => (isImp ? Math.round(Number(kg || 0) * 2.20462 * 10) / 10 : Number(kg || 0));
+  const [calcWeight, setCalcWeight] = useState(() => toDispWeight(best10RM || storedLastWeight || 50));
   const [calcReps, setCalcReps] = useState(10);
   const [showRmInfo, setShowRmInfo] = useState(false);
   const [isRmSaved, setIsRmSaved] = useState(false);
+
+  React.useEffect(() => {
+    setCalcWeight(toDispWeight(best10RM || storedLastWeight || 50));
+    setCalcReps(10);
+    setActiveMediaIndex(0);
+    setIsRmSaved(false);
+  }, [initialEx?.id, isImp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
@@ -186,10 +186,13 @@ const ExerciseDetailModal = ({
     return data;
   }, [historyData, initialExType, isImp, formatDate]);
 
-  // Rumus yang SAMA dengan jalur riwayat. Versi lama di sini membulatkan 1RM ke bilangan bulat
-  // dulu, sehingga 100 kg x 10 memberi 99,8 di kalkulator tapi 100,0 dari riwayat.
+  // Rumus yang SAMA dengan jalur riwayat. Simpan ke exerciseLibrary selalu dalam KG.
   const oneRM = Math.round(estimate1RM(calcWeight, calcReps) * 10) / 10;
   const calculated10RM = estimate10RM(calcWeight, calcReps);
+  const calculated10RMKg = isImp ? Math.round((calculated10RM / 2.20462) * 10) / 10 : calculated10RM;
+  const dispBest10RM = toDispWeight(best10RM);
+  const dispStored10RM = toDispWeight(stored10RM);
+  const dispHistoryMax10RM = toDispWeight(historyMax10RM);
 
   const handleSave10RM = () => {
     if (!setExerciseLibrary) return;
@@ -198,7 +201,7 @@ const ExerciseDetailModal = ({
       // perhitungan ulang dari riwayat akan menaikkan angkanya lagi di sesi berikutnya dan
       // tombol simpan ini jadi tidak ada artinya — padahal justru dipakai untuk MENURUNKAN acuan
       // setelah jeda panjang. Rekor dari sesi SESUDAH tanggal ini tetap boleh menang.
-      const manual = { rm10: calculated10RM, rm10ManualAt: Date.now() };
+      const manual = { rm10: calculated10RMKg, rm10ManualAt: Date.now() };
       const idx = lib.findIndex(e => e.name?.toLowerCase() === initialEx.name?.toLowerCase() || e.id === initialEx.id);
       if (idx >= 0) {
         const newLib = [...lib];
@@ -826,7 +829,16 @@ const ExerciseDetailModal = ({
                         </button>
                       )}
 
-                      {!ex.ytVideo && (
+                      {ex.ytVideo ? (
+                        <a 
+                          href={ex.ytVideo.startsWith('http') ? ex.ytVideo : `https://www.youtube.com/watch?v=${ex.ytVideo}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-2xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md shadow-rose-500/20"
+                        >
+                          <Video size={16} /> {lang?.tr ? lang.tr('watchVideo', 'Tonton Video') : 'Tonton Video'}
+                        </a>
+                      ) : (
                         <a 
                           href={`https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' shorts tutorial @DeltaBolic @fitnessonlineapp @officialdemic')}`}
                           target="_blank"
@@ -999,7 +1011,7 @@ const ExerciseDetailModal = ({
                           {showRmInfo && (
                              <div className={`p-3.5 rounded-xl ${t.bgCard} border ${t.border} text-left text-xs ${t.textMuted} space-y-2 shadow-lg mb-4`}>
                                 <p>Kalkulator RM (Repetition Maximum) digunakan untuk mengestimasi beban maksimal yang bisa kamu angkat berdasarkan set terbaikmu.</p>
-                                <p>Acuan 10RM kamu diambil dari <b>sesi terakhir</b> latihan ini (<b>{best10RM} {isImp ? 'lbs' : 'kg'}</b>){historyMax10RM > best10RM ? <> — rekor tertingginya <b>{historyMax10RM} {isImp ? 'lbs' : 'kg'}</b></> : null}. Jadi angkanya ikut turun kalau kamu deload, dan salah input bisa terkoreksi sendiri di sesi berikutnya. Mau menetapkan acuan sendiri? Sesuaikan angkanya lalu <b>Simpan</b>.</p>
+                                <p>Acuan 10RM kamu diambil dari <b>sesi terakhir</b> latihan ini (<b>{dispBest10RM} {isImp ? 'lbs' : 'kg'}</b>){dispHistoryMax10RM > dispBest10RM ? <> — rekor tertingginya <b>{dispHistoryMax10RM} {isImp ? 'lbs' : 'kg'}</b></> : null}. Jadi angkanya ikut turun kalau kamu deload, dan salah input bisa terkoreksi sendiri di sesi berikutnya. Mau menetapkan acuan sendiri? Sesuaikan angkanya lalu <b>Simpan</b>.</p>
                                 <p className="text-sky-400/90 font-medium"><b>Catatan beban:</b> Angka RM menggunakan <b>total beban aktual</b> (termasuk stik barbel/sled), sehingga standar kekuatan konsisten di semua alat.</p>
                              </div>
                           )}
@@ -1043,10 +1055,10 @@ const ExerciseDetailModal = ({
                             
                             <button 
                               onClick={handleSave10RM}
-                              disabled={isRmSaved || calculated10RM === stored10RM || calculated10RM === best10RM}
-                              className={`w-full py-2.5 font-black body-lg rounded-xl shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isRmSaved ? t.bgAccent : (calculated10RM === stored10RM || calculated10RM === best10RM ? 'bg-white/20 text-white/50 cursor-not-allowed' : 'bg-white text-black hover:bg-slate-100 active:scale-95')}`}
+                              disabled={isRmSaved || Math.abs(calculated10RM - dispStored10RM) < 0.05 || Math.abs(calculated10RM - dispBest10RM) < 0.05}
+                              className={`w-full py-2.5 font-black body-lg rounded-xl shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] ${isRmSaved ? t.bgAccent : (Math.abs(calculated10RM - dispStored10RM) < 0.05 || Math.abs(calculated10RM - dispBest10RM) < 0.05 ? 'bg-white/20 text-white/50 cursor-not-allowed' : 'bg-white text-black hover:bg-slate-100 active:scale-95')}`}
                             >
-                              {isRmSaved ? 'Tersimpan' : (calculated10RM === best10RM ? 'Otomatis Tersimpan' : 'Simpan Acuan Baru')}
+                              {isRmSaved ? 'Tersimpan' : (Math.abs(calculated10RM - dispBest10RM) < 0.05 ? 'Otomatis Tersimpan' : 'Simpan Acuan Baru')}
                             </button>
                           </div>
                        </div>

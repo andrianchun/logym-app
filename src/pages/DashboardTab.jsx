@@ -11,7 +11,7 @@ import VitalsChart, { VITALS_METRICS } from '../components/VitalsChart';
 import ProgressTab from './ProgressTab';
 import { MuscleProgress } from '../components/MuscleProgress';
 import SwipeInput from '../components/SwipeInput';
-import { formatNumber, sleepHoursToParts } from '../utils/numberFormat';
+import { formatNumber, sleepHoursToParts, parseSleepHours } from '../utils/numberFormat';
 import { dailyBurnCalories, dailyActiveMinutes, deduplicateWorkouts, calcDynamicTarget } from '../utils/workoutCalc';
 import { dayBmr } from '../utils/bmr';
 import { calculateBodyComposition, enrichBioWithImpedance } from '../utils/xiaomiScaleCalc';
@@ -423,33 +423,33 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
          ...latestBodyData,
          height: (latestBodyData && latestBodyData.height) || fallbackHeight || userProfile?.height || emptyBio.height,
          waist: fallbackWaist || (latestBodyData && latestBodyData.waist) || emptyBio.waist,
-         steps: todayDailyData.steps !== undefined ? todayDailyData.steps : (emptyBio.steps || 0),
-         stepMinutes: todayDailyData.stepMinutes !== undefined ? todayDailyData.stepMinutes : (emptyBio.stepMinutes || 0),
-         distance: todayDailyData.distance !== undefined ? todayDailyData.distance : (emptyBio.distance || 0),
-         bmr: todayDailyData.bmr !== undefined ? todayDailyData.bmr : (emptyBio.bmr || null),
-         activeMinutes: todayDailyData.activeMinutes !== undefined ? todayDailyData.activeMinutes : (emptyBio.activeMinutes || 0),
-         activityCalories: todayDailyData.activityCalories !== undefined ? todayDailyData.activityCalories : (emptyBio.activityCalories || 0),
-         nutritionCalories: todayDailyData.nutritionCalories !== undefined ? todayDailyData.nutritionCalories : (emptyBio.nutritionCalories || 0),
-         sleep: todayDailyData.sleep !== undefined ? todayDailyData.sleep : (emptyBio.sleep || 0),
-         sleepAwake: todayDailyData.sleepAwake !== undefined ? todayDailyData.sleepAwake : (emptyBio.sleepAwake || ''),
-         sleepRem: todayDailyData.sleepRem !== undefined ? todayDailyData.sleepRem : (emptyBio.sleepRem || ''),
-         sleepLight: todayDailyData.sleepLight !== undefined ? todayDailyData.sleepLight : (emptyBio.sleepLight || ''),
-         sleepDeep: todayDailyData.sleepDeep !== undefined ? todayDailyData.sleepDeep : (emptyBio.sleepDeep || ''),
-         hrv: todayDailyData.hrv !== undefined ? todayDailyData.hrv : (emptyBio.hrv || null),
-         sleepLog: todayDailyData.sleepLog !== undefined ? todayDailyData.sleepLog : (emptyBio.sleepLog || []),
-         energyScore: todayDailyData.energyScore !== undefined ? todayDailyData.energyScore : (emptyBio.energyScore || null),
-         heartRate: todayDailyData.heartRate !== undefined ? todayDailyData.heartRate : (emptyBio.heartRate || null),
-         minHeartRate: todayDailyData.minHeartRate !== undefined ? todayDailyData.minHeartRate : (emptyBio.minHeartRate || null),
-         maxHeartRate: todayDailyData.maxHeartRate !== undefined ? todayDailyData.maxHeartRate : (emptyBio.maxHeartRate || null),
-         bloodPressure: todayDailyData.bloodPressure !== undefined ? todayDailyData.bloodPressure : (emptyBio.bloodPressure || ''),
-         oxygenSaturation: todayDailyData.oxygenSaturation !== undefined ? todayDailyData.oxygenSaturation : (emptyBio.oxygenSaturation || null),
-         waterIntake: todayDailyData.waterIntake !== undefined ? todayDailyData.waterIntake : (emptyBio.waterIntake || 0),
-         weeklyDuration: todayDailyData.weeklyDuration !== undefined ? todayDailyData.weeklyDuration : (emptyBio.weeklyDuration || 0),
-         weeklySessions: todayDailyData.weeklySessions !== undefined ? todayDailyData.weeklySessions : (emptyBio.weeklySessions || 0),
-         weeklyCalories: todayDailyData.weeklyCalories !== undefined ? todayDailyData.weeklyCalories : (emptyBio.weeklyCalories || 0),
+         steps: todayDailyData.steps != null ? todayDailyData.steps : (emptyBio.steps || 0),
+         stepMinutes: todayDailyData.stepMinutes != null ? todayDailyData.stepMinutes : (emptyBio.stepMinutes || 0),
+         distance: todayDailyData.distance != null ? todayDailyData.distance : (emptyBio.distance || 0),
+         bmr: todayDailyData.bmr != null ? todayDailyData.bmr : (emptyBio.bmr || null),
+         activeMinutes: todayDailyData.activeMinutes != null ? todayDailyData.activeMinutes : (emptyBio.activeMinutes || 0),
+         activityCalories: todayDailyData.activityCalories != null ? todayDailyData.activityCalories : (emptyBio.activityCalories || 0),
+         nutritionCalories: todayDailyData.nutritionCalories != null ? todayDailyData.nutritionCalories : (emptyBio.nutritionCalories || 0),
+         sleep: todayDailyData.sleep != null ? todayDailyData.sleep : (emptyBio.sleep || 0),
+         sleepAwake: todayDailyData.sleepAwake != null ? todayDailyData.sleepAwake : (emptyBio.sleepAwake || ''),
+         sleepRem: todayDailyData.sleepRem != null ? todayDailyData.sleepRem : (emptyBio.sleepRem || ''),
+         sleepLight: todayDailyData.sleepLight != null ? todayDailyData.sleepLight : (emptyBio.sleepLight || ''),
+         sleepDeep: todayDailyData.sleepDeep != null ? todayDailyData.sleepDeep : (emptyBio.sleepDeep || ''),
+         hrv: todayDailyData.hrv != null ? todayDailyData.hrv : (emptyBio.hrv || null),
+         sleepLog: todayDailyData.sleepLog != null ? todayDailyData.sleepLog : (emptyBio.sleepLog || []),
+         energyScore: todayDailyData.energyScore != null ? todayDailyData.energyScore : (emptyBio.energyScore || null),
+         heartRate: todayDailyData.heartRate != null ? todayDailyData.heartRate : (emptyBio.heartRate || null),
+         minHeartRate: todayDailyData.minHeartRate != null ? todayDailyData.minHeartRate : (emptyBio.minHeartRate || null),
+         maxHeartRate: todayDailyData.maxHeartRate != null ? todayDailyData.maxHeartRate : (emptyBio.maxHeartRate || null),
+         bloodPressure: todayDailyData.bloodPressure != null ? todayDailyData.bloodPressure : (emptyBio.bloodPressure || ''),
+         oxygenSaturation: todayDailyData.oxygenSaturation != null ? todayDailyData.oxygenSaturation : (emptyBio.oxygenSaturation || null),
+         waterIntake: todayDailyData.waterIntake != null ? todayDailyData.waterIntake : (emptyBio.waterIntake || 0),
+         weeklyDuration: todayDailyData.weeklyDuration != null ? todayDailyData.weeklyDuration : (emptyBio.weeklyDuration || 0),
+         weeklySessions: todayDailyData.weeklySessions != null ? todayDailyData.weeklySessions : (emptyBio.weeklySessions || 0),
+         weeklyCalories: todayDailyData.weeklyCalories != null ? todayDailyData.weeklyCalories : (emptyBio.weeklyCalories || 0),
          // _manualFlags composition (weight/bodyFat/dst) gak pernah dibaca logic apa pun — cuma
          // dipakai buat gate activityCalories/nutritionCalories, dan itu selalu dari hari ini.
-         _manualFlags: { ...(todayDailyData?._manualFlags || {}) }
+         _manualFlags: { ...(todayDailyData?._manualFlags && typeof todayDailyData._manualFlags === 'object' ? todayDailyData._manualFlags : {}) }
      };
      
      // Auto-calculate BMI for dashboard display if weight and height exist
@@ -484,7 +484,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
          bioData: mergedData,
          bioDataDate: bodyDataDate
      };
-  }, [history, activeDate, todayStr]);
+  }, [history, activeDate, todayStr, userProfile, biometricStandard]);
 
   // Turunan navigasi kartu tidur — harus SESUDAH bioData di atas.
   const sleepDate = useMemo(() => {
@@ -735,12 +735,12 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      const val = evaluatedData[k];
                      const kosong = val === null || val === undefined || val === '';
                      if (kosong) {
-                         delete manualFlags[k]; // dikosongkan = kembalikan ke otomatis
+                         if (k in manualFlags) manualFlags[k] = null; // tandai dihapus agar server hapus via deleteField()
                          return;
                      }
                      // Tidak berubah dari nilai prefill → bukan input user, biarkan tetap otomatis.
                      if (sama(val, prefillBioRef.current?.[k])) {
-                         delete manualFlags[k];
+                         if (k in manualFlags) manualFlags[k] = null;
                          return;
                      }
                      // Simpan nilainya sendiri (hanya tipe skalar / boolean)
@@ -757,6 +757,8 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                          const val = evaluatedData[k];
                          if (val !== undefined && val !== null && val !== '') {
                              nextBio[k] = val;
+                         } else if (k in existingBio && existingBio[k] !== undefined && existingBio[k] !== null) {
+                             nextBio[k] = null;
                          } else {
                              delete nextBio[k];
                          }
@@ -766,21 +768,26 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                          const val = evaluatedData[k];
                          if (val !== undefined && val !== null && val !== '') {
                              nextBio[k] = val;
+                         } else if (k in existingBio && existingBio[k] !== undefined && existingBio[k] !== null) {
+                             nextBio[k] = null;
                          } else {
                              delete nextBio[k];
                          }
                      });
                      // Bersihkan field komposisi yang terlanjur terinjeksi tanpa sengaja akibat bug tensi terdahulu
                      if (!existingBio._manualFlags?.waist && !existingBio.weight && !existingBio.bodyFat && !existingBio.muscleMass) {
-                         delete nextBio.waist;
+                         if ('waist' in existingBio) nextBio.waist = null; else delete nextBio.waist;
                      }
                      if (!existingBio._manualFlags?.height && !existingBio.weight && !existingBio.bodyFat && !existingBio.muscleMass) {
-                         delete nextBio.height;
+                         if ('height' in existingBio) nextBio.height = null; else delete nextBio.height;
                      }
                  }
 
-                 if (Object.keys(manualFlags).length > 0) {
+                 const hasAnyManualFlag = Object.values(manualFlags).some(v => v !== null && v !== undefined);
+                 if (Object.keys(manualFlags).length > 0 && hasAnyManualFlag) {
                      nextBio._manualFlags = manualFlags;
+                 } else if (existingBio._manualFlags) {
+                     nextBio._manualFlags = null;
                  } else {
                      delete nextBio._manualFlags;
                  }
@@ -809,8 +816,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
      setHistory(prev => {
         const bio = prev[modalDate]?.bioData;
         if (!bio?._manualFlags) return prev;
-        const { _manualFlags, ...rest } = bio;
-        return { ...prev, [modalDate]: { ...prev[modalDate], bioData: rest } };
+        return { ...prev, [modalDate]: { ...prev[modalDate], bioData: { ...bio, _manualFlags: null } } };
      });
   };
 
@@ -821,25 +827,31 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
          if (newHistory[modalDate] && newHistory[modalDate].bioData) {
              const currentBio = newHistory[modalDate].bioData;
              const newBio = { ...currentBio };
+             if (newBio._manualFlags && typeof newBio._manualFlags === 'object') {
+                 newBio._manualFlags = { ...newBio._manualFlags };
+             }
              
              if (manualTab === 'komposisi') {
                  ['weight', 'height', 'waist', 'bmi', 'bmiStatus', 'bodyFat', 'bodyFatStatus', 'bmr', 'muscleMass', 'musclePercent', 'boneMass', 'visceralFat', 'waterPercent', 'proteinPercent', 'bodyAge', 'bodyScore'].forEach(k => { 
                      newBio[k] = null;
-                     if (newBio._manualFlags) delete newBio._manualFlags[k];
+                     if (newBio._manualFlags && k in newBio._manualFlags) newBio._manualFlags[k] = null;
                  });
              } else {
-                 // `stepMinutes`, `distance`, dan `bmr` dulu tidak ikut disebut di sini — ketiganya
-                 // ditambahkan belakangan dan daftar ini tidak ikut diperbarui. Akibatnya setelah
-                 // "hapus data hari ini" ketiganya tertinggal dengan nilai lama sementara yang lain
-                 // kosong, dan tampilannya jadi campur aduk (Langkah "–" tapi Durasi Aktif tetap
-                 // menampilkan menit dari langkah).
                  ['steps', 'stepMinutes', 'distance', 'activeMinutes', 'activityCalories', 'activityCaloriesFloor', 'nutritionCalories', 'sleep', 'sleepLog', 'heartRate', 'minHeartRate', 'maxHeartRate', 'restingHeartRate', 'bloodPressure', 'oxygenSaturation', 'heartRateLog', 'bloodPressureLog', 'oxygenSaturationLog', 'waterIntake', 'weeklyDuration', 'weeklySessions', 'weeklyCalories', 'sleepAwake', 'sleepRem', 'sleepLight', 'sleepDeep', 'hrv', 'energyScore'].forEach(k => {
                      newBio[k] = null;
-                     if (newBio._manualFlags) delete newBio._manualFlags[k];
+                     if (newBio._manualFlags && k in newBio._manualFlags) newBio._manualFlags[k] = null;
                  });
              }
+
+             if (newBio._manualFlags && Object.values(newBio._manualFlags).every(fv => fv == null)) {
+                 newBio._manualFlags = null;
+             }
              
-             const isCompletelyEmpty = Object.values(newBio).every(v => v === null || v === undefined || v === '');
+             const isCompletelyEmpty = Object.entries(newBio).every(([k, v]) => (
+                 k === '_manualFlags'
+                   ? (!v || Object.values(v).every(fv => fv == null))
+                   : (v === null || v === undefined || v === '')
+             ));
              
              if (isCompletelyEmpty) {
                  // deletedProjected wajib ikut dicek: itu satu-satunya jejak "sesi terjadwal ini
@@ -1911,7 +1923,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      const targetSleepH = Math.floor(targetSleepHours);
                      const targetSleepM = Math.round((targetSleepHours % 1) * 60);
                      const targetSleepLabel = targetSleepM > 0 ? `${targetSleepH}j ${targetSleepM}m` : `${targetSleepH} jam`;
-                     const sleepHrs = parseFloat(sleepBio.sleep) || 0;
+                     const sleepHrs = parseSleepHours(sleepBio.sleep) || 0;
                      const { jam, menit } = sleepHoursToParts(sleepBio.sleep) || { jam: 0, menit: 0 };
                      const durasiRingkas = sleepHrs > 0 ? `${jam}j ${menit}m` : '-';
 
@@ -2423,7 +2435,7 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
       <DashboardModals 
         t={t} lang={lang} theme={theme}
         showManualModal={showManualModal} setShowManualModal={setShowManualModal} manualTab={manualTab} setManualTab={setManualTab}
-        modalDate={modalDate} setModalDate={setModalDate} formBio={formBio} setFormBio={setFormBio} bioData={bioData} lomealToday={lomealToday}
+        modalDate={modalDate} setModalDate={setModalDate} formBio={formBio} setFormBio={setFormBio} bioData={bioData} modalBioData={history[modalDate]?.bioData} lomealToday={lomealToday}
         // Dihitung dari bioData TANGGAL YANG DIEDIT, bukan tanggal aktif — modal ini bisa membuka
         // hari lain, dan kepemilikan Lomeal ditentukan per hari.
         lomealOwnsNutrition={isLomealOwned(history[modalDate]?.bioData, 'nutritionCalories')}
@@ -2694,8 +2706,8 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                                              t: isImp ? (userProfile?.gender === 'female' ? [31.5] : [35.4]) : (userProfile?.gender === 'female' ? [80] : [90]), 
                                              c: ['bg-emerald-500', 'bg-rose-500'], 
                                              labels: isID ? ['Standar', 'Berlebih'] : ['Standard', 'Over'], 
-                                             status: effectiveWaistCm <= 0 ? (isID ? 'BELUM DIISI' : 'NOT SET') : effectiveWaistCm < (userProfile?.gender === 'female' ? (isImp ? 31.5 : 80) : (isImp ? 35.4 : 90)) ? (isID ? 'Standar' : 'Standard') : (isID ? 'Berlebih' : 'Over'), 
-                                             sColor: effectiveWaistCm <= 0 ? 'text-slate-400' : effectiveWaistCm < (userProfile?.gender === 'female' ? (isImp ? 31.5 : 80) : (isImp ? 35.4 : 90)) ? 'text-emerald-500' : 'text-rose-500' 
+                                             status: effectiveWaistCm <= 0 ? (isID ? 'BELUM DIISI' : 'NOT SET') : (isImp ? (effectiveWaistCm / 2.54) : effectiveWaistCm) < (userProfile?.gender === 'female' ? (isImp ? 31.5 : 80) : (isImp ? 35.4 : 90)) ? (isID ? 'Standar' : 'Standard') : (isID ? 'Berlebih' : 'Over'), 
+                                             sColor: effectiveWaistCm <= 0 ? 'text-slate-400' : (isImp ? (effectiveWaistCm / 2.54) : effectiveWaistCm) < (userProfile?.gender === 'female' ? (isImp ? 31.5 : 80) : (isImp ? 35.4 : 90)) ? 'text-emerald-500' : 'text-rose-500' 
                                          },
                                           { 
                                              id: 'wthr',

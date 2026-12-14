@@ -3,7 +3,7 @@
 Kontrak resmi koleksi Firestore pada project **`hexa-life`** (dideklarasikan di [`E:\CODING\hexa-life\firestore.rules`](file:///e:/CODING/hexa-life/firestore.rules)).
 
 ## Koleksi Utama & Profil
-- `hexa_profiles/{uid}` & `hexa_usernames/{username}` — Identitas lintas-aplikasi
+- `hexa_profiles/{uid}` & `hexa_usernames/{username}` — Identitas & preferensi lintas-aplikasi (`prefs: { theme, themeUpdatedAt, lang, langUpdatedAt }`)
 - `logym_users/{uid}` — Profil latihan, `programs`, `exerciseLibrary`, `settings`, `username` (permanen), flag ban
   - `/history_years/{year}` — Riwayat latihan dikelompokkan per tahun (`fieldOverrides` no-index di `history_years/*`)
   - `/history_backups/{backupId}` — Cadangan harian otomatis

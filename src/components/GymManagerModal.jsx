@@ -162,10 +162,13 @@ const GymManagerModal = ({ gymProfiles, setGymProfiles, activeGymId, setActiveGy
   };
 
   const updateConfig = (eqName, key, val) => {
+    const isBarbellBased = eqName.includes('Barbell') || eqName.includes('Smith') || eqName.includes('Leverage') || eqName.includes('Sled');
+    const defaultBase = isBarbellBased ? (eqName.includes('Sled') ? 45 : (eqName.includes('Smith') ? 15 : 20)) : 0;
+    const defaultInc = isBarbellBased ? 2.5 : 5;
     setEditingGym(prev => {
       if (!prev) return prev;
       const config = { ...(prev.config || {}) };
-      if (!config[eqName]) config[eqName] = { barWeight: 0, increment: 0 };
+      if (!config[eqName]) config[eqName] = { baseWeight: defaultBase, barWeight: defaultBase, increment: defaultInc };
       config[eqName] = { ...config[eqName], [key]: val };
       return { ...prev, config };
     });

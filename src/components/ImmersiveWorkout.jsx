@@ -583,15 +583,24 @@ const ImmersiveWorkout = ({
 
   const [activeTimer, setActiveTimer] = React.useState(() => {
      if (window.logymActiveTimer && window.logymActiveTimer.exId === ex?.id) {
-         return window.logymActiveTimer.timer;
+         return { ...window.logymActiveTimer.timer, exId: ex?.id };
      }
-     return { idx: null, targetTime: null, startTime: null, mode: 'down' };
+     return { idx: null, targetTime: null, startTime: null, mode: 'down', exId: ex?.id ?? null };
   });
+
+  React.useEffect(() => {
+    if (window.logymActiveTimer && window.logymActiveTimer.exId === ex?.id) {
+      setActiveTimer({ ...window.logymActiveTimer.timer, exId: ex?.id });
+    } else {
+      setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down', exId: ex?.id ?? null });
+    }
+  }, [ex?.id]);
 
   const handleTimerEnd = React.useCallback(() => {
      const completedIdx = activeTimer.idx !== null ? activeTimer.idx : activeSetIdx;
-     setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down' });
-     if (ex && onToggleSet) {
+     const timerExId = activeTimer.exId;
+     setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down', exId: ex?.id ?? null });
+     if (ex && onToggleSet && (!timerExId || timerExId === ex.id)) {
         let siblingIds = null;
         if (ex.supersetId) {
            siblingIds = validExercises.filter(e => e.supersetId === ex.supersetId).map(e => e.id);
@@ -599,13 +608,13 @@ const ImmersiveWorkout = ({
         lastUserSetCheckAtRef.current = Date.now();
         onToggleSet(ex.id, completedIdx, siblingIds, ex);
      }
-  }, [activeTimer.idx, activeSetIdx, ex, onToggleSet, validExercises]);
+  }, [activeTimer.idx, activeTimer.exId, activeSetIdx, ex, onToggleSet, validExercises]);
 
   React.useEffect(() => {
-    if (activeTimer.idx !== null) {
-       window.logymActiveTimer = { exId: ex?.id, timer: activeTimer };
+    if (activeTimer.idx !== null && activeTimer.exId === ex?.id) {
+       window.logymActiveTimer = { exId: ex?.id, timer: { ...activeTimer, exId: ex?.id } };
        window.dispatchEvent(new CustomEvent('logym_active_timer_change'));
-    } else if (window.logymActiveTimer?.exId === ex?.id) {
+    } else if (window.logymActiveTimer?.exId === ex?.id && activeTimer.idx === null) {
        window.logymActiveTimer = null;
        window.dispatchEvent(new CustomEvent('logym_active_timer_change'));
     }
@@ -614,9 +623,9 @@ const ImmersiveWorkout = ({
   React.useEffect(() => {
     const handleTimerChange = () => {
       if (window.logymActiveTimer && window.logymActiveTimer.exId === ex?.id) {
-        setActiveTimer(window.logymActiveTimer.timer);
+        setActiveTimer({ ...window.logymActiveTimer.timer, exId: ex?.id });
       } else if (!window.logymActiveTimer && activeTimer.idx !== null) {
-        setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down' });
+        setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down', exId: ex?.id ?? null });
       }
     };
     window.addEventListener('logym_active_timer_change', handleTimerChange);
@@ -635,14 +644,14 @@ const ImmersiveWorkout = ({
                 onSetChange(ex.id, setIdx, 'd', elapsed);
             }
         }
-        setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down' });
+        setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down', exId: ex?.id ?? null });
     } else {
         const d = Number(duration || 0);
         if (d > 0) {
            const timeInSeconds = isCardio ? Math.round(d * 60) : Math.round(d);
-           setActiveTimer({ idx: setIdx, targetTime: Date.now() + timeInSeconds * 1000, mode: 'down' }); 
+           setActiveTimer({ idx: setIdx, targetTime: Date.now() + timeInSeconds * 1000, mode: 'down', exId: ex?.id ?? null }); 
         } else {
-           setActiveTimer({ idx: setIdx, startTime: Date.now(), mode: 'up' }); 
+           setActiveTimer({ idx: setIdx, startTime: Date.now(), mode: 'up', exId: ex?.id ?? null }); 
         }
     }
   };
@@ -1038,10 +1047,7 @@ const ImmersiveWorkout = ({
          if (isTreadmillMode && spd > 0) {
             const newDist = (spd * (val / 60)).toFixed(2);
             onSetChange(ex.id, activeSetIdx, 'distance', Number(newDist));
-         } else if (!isTreadmillMode && dist > 0) {
-            const newSpd = (dist / (val / 60)).toFixed(1);
-            onSetChange(ex.id, activeSetIdx, 'speed', Number(newSpd));
-         } else if (dist > 0 && spd === 0) {
+         } else if (val > 0 && ((!isTreadmillMode && dist > 0) || (dist > 0 && spd === 0))) {
             const newSpd = (dist / (val / 60)).toFixed(1);
             onSetChange(ex.id, activeSetIdx, 'speed', Number(newSpd));
          }
@@ -1069,7 +1075,7 @@ const ImmersiveWorkout = ({
           onSetChange(ex.id, activeSetIdx, 'd', elapsed);
         }
       }
-      setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down' });
+      setActiveTimer({ idx: null, targetTime: null, startTime: null, mode: 'down', exId: ex?.id ?? null });
     }
     // 2. Jika kardio, durasi set masih kosong/0, dan sesi sedang aktif:
     else if (!curSet.done && exType === 'cardio' && !(Number(curSet.duration) > 0) && workoutStartTime) {

@@ -39,7 +39,7 @@ export default function ProgramCard({ post, isDark = true, t = {}, onRemove = nu
   let badgeType = 'custom';
   let badgeLabel = 'Custom';
 
-  if (isAiPlan || rawAuthor.toLowerCase().includes('coach logy') || rawAuthor.toLowerCase().includes('ai')) {
+  if (isAiPlan || /\b(coach logy|ai)\b/i.test(rawAuthor)) {
     badgeType = 'ai';
     badgeLabel = 'Coach Logy';
   } else if (rawAuthor) {

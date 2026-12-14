@@ -19,13 +19,16 @@ export const calculateAge = (birthDateString) => {
 
 // Calculate HR Zone based on age and average HR
 export const getHRZone = (avgHr, age) => {
-    if (!avgHr || avgHr <= 0) return null;
+    const bpm = Number(avgHr);
+    const numAge = Number(age);
+    if (!Number.isFinite(bpm) || bpm <= 0) return null;
     
-    // If age is not provided, we cannot accurately calculate zones
-    if (!age || age <= 0) return { error: 'MISSING_AGE' };
+    // If age is not provided or invalid, we cannot accurately calculate zones
+    if (!Number.isFinite(numAge) || numAge <= 0 || numAge >= 220) return { error: 'MISSING_AGE' };
 
-    const maxHr = 220 - age;
-    const percent = (avgHr / maxHr) * 100;
+    const maxHr = 220 - numAge;
+    if (maxHr <= 0) return { error: 'MISSING_AGE' };
+    const percent = (bpm / maxHr) * 100;
 
     if (percent < 50) return { zone: 0, label: '< Z1', color: 'text-slate-500' };
     if (percent < 60) return { zone: 1, label: 'Z1 (Warm Up)', color: 'text-sky-500' };

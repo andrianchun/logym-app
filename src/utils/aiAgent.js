@@ -1017,28 +1017,39 @@ export const generateDeterministicProgram = (answers, userProfile, exerciseLibra
         const goal       = (answers.goal      || '').toLowerCase();
         const experience = (answers.experience|| '').toLowerCase();
         const equipmentType = targetGym?.equipment || 'all';
-        const equipCheck = EQUIPMENT_ALLOWS[equipmentType] || EQUIPMENT_ALLOWS.all;
+        const equipCheck = Array.isArray(equipmentType)
+            ? ((exName, exEquip) => {
+                const eq = String(exEquip || '').toLowerCase();
+                if (!eq || eq === 'bodyweight' || eq === 'body weight') return true;
+                return equipmentType.some(e => eq.includes(String(e).toLowerCase()) || String(e).toLowerCase().includes(eq));
+              })
+            : (EQUIPMENT_ALLOWS[equipmentType] || EQUIPMENT_ALLOWS.all);
 
         // Filter exercise library to safe exercises for this user
         const safeExercises = exerciseLibrary.filter(ex => {
             if (isInjured(ex.name, injuries)) return false;
-            if (!equipCheck(ex.name)) return false;
+            if (!equipCheck(ex.name, ex.equipment)) return false;
             return true;
         });
+
+        const hasPlanGoal = (plan, targets) => {
+            const pg = Array.isArray(plan.goal) ? plan.goal : [plan.goal];
+            return pg.some(g => targets.includes(String(g || '').toLowerCase()));
+        };
 
         // Pick a template plan matching the user's goal + day count
         const matchingPlans = programPlans.filter(plan => {
             if (plan.daysPerWeek !== daysCount) return false;
-            if (goal.includes('kurus') || goal.includes('turun') || goal.includes('fat loss')) {
-                return plan.goal === 'fat_loss' || plan.goal === 'general_fitness';
+            if (goal.includes('kurus') || goal.includes('turun') || goal.includes('fat loss') || goal.includes('fat_loss')) {
+                return hasPlanGoal(plan, ['fat_loss', 'general_fitness']);
             }
             if (goal.includes('otot') || goal.includes('massa') || goal.includes('gede') || goal.includes('muscle')) {
-                return plan.goal === 'muscle_gain' || plan.goal === 'hypertrophy';
+                return hasPlanGoal(plan, ['muscle_gain', 'hypertrophy']);
             }
             if (goal.includes('kuat') || goal.includes('strength')) {
-                return plan.goal === 'strength';
+                return hasPlanGoal(plan, ['strength']);
             }
-            return plan.goal === 'general_fitness';
+            return hasPlanGoal(plan, ['general_fitness', 'muscle_gain']);
         });
 
         const basePlan = matchingPlans[0] || programPlans.find(p => p.daysPerWeek === daysCount) || programPlans[0];
@@ -1077,12 +1088,18 @@ export const generateDeterministicProgram = (answers, userProfile, exerciseLibra
                 : (selectedDays[idx] ? [selectedDays[idx]] : []);
 
             const exercises = (routine.exercises || []).map(ex => {
-                if (!isInjured(ex.name, injuries) && equipCheck(ex.name)) return ex;
+                if (!isInjured(ex.name, injuries) && equipCheck(ex.name, ex.equipment)) return ex;
+                const exTargets = Array.isArray(ex.target) ? ex.target : (ex.muscle ? [ex.muscle] : []);
                 // Find a safe substitute from the library in the same muscle group
-                const sub = safeExercises.find(s =>
-                    s.muscle === ex.muscle && !routine.exercises.some(e => e.name === s.name)
-                );
-                return sub ? { ...ex, name: sub.name, id: sub.id } : null;
+                const sub = safeExercises.find(s => {
+                    if (routine.exercises.some(e => e.name === s.name)) return false;
+                    const sTargets = Array.isArray(s.target) ? s.target : (s.muscle ? [s.muscle] : []);
+                    if (exTargets.length > 0 && sTargets.length > 0) {
+                      return sTargets.some(t => exTargets.includes(t));
+                    }
+                    return false;
+                });
+                return sub ? { ...ex, name: sub.name, id: sub.id, target: sub.target || ex.target, equipment: sub.equipment || ex.equipment } : null;
             }).filter(Boolean);
 
             return {

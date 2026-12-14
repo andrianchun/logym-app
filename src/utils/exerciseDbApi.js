@@ -246,6 +246,8 @@ export const mapToLyFitFormat = (apiEx) => {
     instructions_id: instId,
     instructions_en: instEn,
     aliases: Array.isArray(apiEx.aliases) ? apiEx.aliases : [],
+    level: apiEx.level || 'beginner',
+    bodyParts: Array.isArray(apiEx.bodyParts) ? apiEx.bodyParts : [],
     source: apiEx.source || 'exercisedb',
   };
 };
@@ -272,10 +274,10 @@ export const getCachedExercises = () => {
   return cachedMappedExercises;
 };
 
-export const fetchExercisesFromApi = async () => {
-  if (cachedMappedExercises) return cachedMappedExercises;
+export const fetchExercisesFromApi = async (force = false, { throwOnError = false } = {}) => {
+  if (!force && cachedMappedExercises) return cachedMappedExercises;
 
-  if (!loadPromise) {
+  if (!loadPromise || force) {
     loadPromise = fetch(LOCAL_DB_URL)
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -288,6 +290,7 @@ export const fetchExercisesFromApi = async () => {
       .catch(error => {
         console.error('Gagal meload ExerciseDB lokal:', error);
         loadPromise = null; // izinkan retry pada panggilan berikutnya
+        if (throwOnError) throw error;
         return [];
       });
   }
@@ -295,7 +298,8 @@ export const fetchExercisesFromApi = async () => {
 };
 
 export const clearExerciseDbCache = () => {
-  // Tidak perlu melakukan apa-apa karena menggunakan database lokal
+  cachedMappedExercises = null;
+  loadPromise = null;
 };
 
 const STOP_WORDS = new Set([

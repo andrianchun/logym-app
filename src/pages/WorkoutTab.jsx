@@ -33,7 +33,7 @@ const WorkoutTab = ({
   
   // --- PROPS DARI APP.JSX ---
   exerciseLibrary, setExerciseLibrary,
-  exerciseLogs, skippedExercises, extraExercises,
+  exerciseLogs, skippedExercises, extraExercises, setExtraExercises,
   onSetChange, onToggleSet, onSkipSet, onAddSet, onAddWarmupSets, onRemoveSet,
   onToggleSkip, onRemoveExtra, onRemoveProgramExercise,
   isCurrentlyCompleted, onSaveWorkout, onCancelWorkout,
@@ -70,6 +70,86 @@ const WorkoutTab = ({
   const isDark = theme === 'dark' || (t?.bgApp?.includes('dark') ?? true);
   const { dialog, showAlert } = useDialog(isDark);
   const isSwitchingSessionRef = React.useRef(false);
+  const isSavingCelebrationRef = React.useRef(false);
+  const celebrationTimerRef = React.useRef(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    };
+  }, []);
+
+  const triggerSaveWithCelebration = (saveId, { fromImmersive = false } = {}) => {
+    if (isSavingCelebrationRef.current || !onSaveWorkout || !saveId) return;
+    isSavingCelebrationRef.current = true;
+    if (fromImmersive) setIsImmersiveMode(false);
+    if (soundEnabled) playSoundEffect('cheer', true);
+    onSaveWorkout(saveId, { stayOnWorkoutTab: true, workoutId: saveId });
+    setCelebrationSession(saveId);
+    setShowCelebration(true);
+    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    celebrationTimerRef.current = setTimeout(() => {
+      setShowCelebration(false);
+      isSavingCelebrationRef.current = false;
+      localStorage.setItem('Logym_calendar_mode', 'weekly');
+      localStorage.setItem('logym_calendar_mode', 'weekly');
+      localStorage.setItem('logym_show_monthly_stats', 'true');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('logym_set_calendar_mode', { detail: 'weekly' }));
+      }
+      setActiveTab?.('calendar');
+    }, 2000);
+  };
+
+  const handleUpdateWorkoutExercise = (updatedEx) => {
+    if (!updatedEx) return;
+    const targetId = String(updatedEx.id ?? '');
+    const targetOrigId = String(updatedEx.originalId ?? '');
+    const wId = updatedEx.workoutId;
+    const patchList = (list) => (list || []).map((item) => {
+      if (!item) return item;
+      const eid = String(item.id ?? '');
+      if (eid === targetId || (targetOrigId && eid === targetOrigId) || (wId && `${eid}-${wId}` === targetId)) {
+        return { ...item, isTreadmillMode: updatedEx.isTreadmillMode };
+      }
+      return item;
+    });
+    if (setExtraExercises) {
+      setExtraExercises(prev => patchList(prev));
+    }
+    setHistory(prev => {
+      const dayData = prev?.[selectedDate];
+      if (!dayData || !Array.isArray(dayData.workouts)) return prev;
+      let changed = false;
+      const nextWorkouts = dayData.workouts.map((w) => {
+        if (!w || (wId && w.id !== wId)) return w;
+        if (w.programId === 'adhoc' && Array.isArray(w.exercises)) {
+          const nextExs = patchList(w.exercises);
+          if (nextExs.some((x, i) => x !== w.exercises[i])) {
+            changed = true;
+            return { ...w, exercises: nextExs };
+          }
+        } else if (Array.isArray(w.overriddenExercises)) {
+          const nextExs = patchList(w.overriddenExercises);
+          if (nextExs.some((x, i) => x !== w.overriddenExercises[i])) {
+            changed = true;
+            return { ...w, overriddenExercises: nextExs };
+          }
+        } else {
+          const prog = programs.find(p => p.id === w.programId || p.id === resolveProjectedProgramId(w.programId));
+          const baseList = prog?.exercises || w.exercises || [];
+          const nextExs = patchList(baseList);
+          if (nextExs.some((x, i) => x !== baseList[i])) {
+            changed = true;
+            return { ...w, overriddenExercises: nextExs };
+          }
+        }
+        return w;
+      });
+      if (!changed) return prev;
+      return { ...prev, [selectedDate]: { ...dayData, workouts: nextWorkouts } };
+    });
+  };
 
   const getLocalYMD = (d) => {
     const offset = d.getTimezoneOffset();
@@ -639,6 +719,30 @@ const WorkoutTab = ({
           newWorkouts[wIdx] = newW;
           return { ...prev, [selectedDate]: { ...dayData, workouts: newWorkouts } };
        });
+     } else {
+       const {
+         _nameNorm, _nameColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
+         instructions, instructions_id, instructions_en, rm10, rm10Best, lastWeight,
+         ...cleanEx
+       } = newEx;
+       const replacement = {
+         ...cleanEx,
+         sets: detailExercise.sets || 3,
+         reps: detailExercise.reps || 10,
+         duration: resolveDefaultExerciseDuration(detailExercise),
+         defaultWeight: detailExercise.defaultWeight ?? cleanEx.defaultWeight,
+         id: cleanEx.id || `ex-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+         ...(detailExercise.supersetId ? { supersetId: detailExercise.supersetId } : {})
+       };
+       if (setExtraExercises) {
+         setExtraExercises(prev => (prev || []).map(e => {
+           if (!e) return e;
+           if (String(e.id) === String(detailExercise.id) || (originalExId && String(e.id) === String(originalExId))) {
+             return replacement;
+           }
+           return e;
+         }));
+       }
      }
      
      setShowAlternativeModal(false);
@@ -867,6 +971,11 @@ const WorkoutTab = ({
 
     const isImp = units?.weight === 'lbs';
     const uStr = isImp ? 'lbs' : 'kg';
+    const toDispW = (kgVal) => {
+      const num = Number(kgVal);
+      if (!Number.isFinite(num) || num <= 0) return 0;
+      return isImp ? Number((num * 2.20462).toFixed(1)) : Number(num);
+    };
 
     const hasWeightDiff = Boolean(eqConfNow && eqConfNow.baseWeight > 0);
 
@@ -879,30 +988,30 @@ const WorkoutTab = ({
     const formatHeroTarget = (actWeight, reps) => {
       if (!actWeight || actWeight <= 0) return null;
       if (hasWeightDiff) {
-        const inputW = calculateInputWeight(actWeight, eqConfNow);
+        const inputW = toDispW(calculateInputWeight(actWeight, eqConfNow));
         return `${inputLabel} ${inputW} ${uStr} × ${reps} reps`;
       }
-      return `${actWeight} ${uStr} × ${reps} reps`;
+      return `${toDispW(actWeight)} ${uStr} × ${reps} reps`;
     };
 
     const formatSubTotal = (actWeight) => {
       if (!hasWeightDiff || !actWeight || actWeight <= 0) return null;
-      const formatted = String(actWeight).replace('.', ',');
+      const formatted = String(toDispW(actWeight)).replace('.', ',');
       return `Aktual: ${formatted} ${uStr}`;
     };
 
     const formatRefWeight = (actWeight, reps = null, inputWParam = null) => {
       if (!actWeight || actWeight <= 0) return null;
       const wVal = hasWeightDiff
-        ? (inputWParam !== null && inputWParam !== undefined ? inputWParam : calculateInputWeight(actWeight, eqConfNow))
-        : actWeight;
+        ? toDispW(inputWParam !== null && inputWParam !== undefined ? inputWParam : calculateInputWeight(actWeight, eqConfNow))
+        : toDispW(actWeight);
       const formatted = String(wVal).replace('.', ',');
       return reps ? `${formatted} ${uStr} × ${reps} reps` : `${formatted} ${uStr}`;
     };
 
     const format10RMStr = (val) => {
       if (!val || val <= 0) return null;
-      const formatted = String(val).replace('.', ',');
+      const formatted = String(toDispW(val)).replace('.', ',');
       return `${formatted} ${uStr}`;
     };
 
@@ -914,7 +1023,7 @@ const WorkoutTab = ({
     if (isNewRecord) {
       return saveHint({
         title: "Rekor Baru!",
-        targetWeightNumber: hasWeightDiff ? calculateInputWeight(currentMaxWeight, eqConfNow) : currentMaxWeight,
+        targetWeightNumber: toDispW(hasWeightDiff ? calculateInputWeight(currentMaxWeight, eqConfNow) : currentMaxWeight),
         targetRepsNumber: currentMaxReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -930,7 +1039,7 @@ const WorkoutTab = ({
         isNewRecord: true,
         benchmark: formatHeroTarget(currentMaxWeight, currentMaxReps),
         benchmarkDetail: formatSubTotal(currentMaxWeight),
-        text: `Rekor 10RM baru: ${currentMax10RM} ${uStr} (${currentMaxWeight} ${uStr} × ${currentMaxReps} reps)! Pertahankan!`
+        text: `Rekor 10RM baru: ${toDispW(currentMax10RM)} ${uStr} (${toDispW(currentMaxWeight)} ${uStr} × ${currentMaxReps} reps)! Pertahankan!`
       });
     }
 
@@ -943,7 +1052,7 @@ const WorkoutTab = ({
 
       return saveHint({
         title: "Target Terlampaui!",
-        targetWeightNumber: hasWeightDiff ? calculateInputWeight(heroWeight, eqConfNow) : heroWeight,
+        targetWeightNumber: toDispW(hasWeightDiff ? calculateInputWeight(heroWeight, eqConfNow) : heroWeight),
         targetRepsNumber: heroReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -972,7 +1081,7 @@ const WorkoutTab = ({
 
       return saveHint({
         title: targetPlan.isDeload ? "Target Deload Tuntas!" : "Target Tercapai!",
-        targetWeightNumber: hasWeightDiff ? calculateInputWeight(heroWeight, eqConfNow) : heroWeight,
+        targetWeightNumber: toDispW(hasWeightDiff ? calculateInputWeight(heroWeight, eqConfNow) : heroWeight),
         targetRepsNumber: heroReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1002,7 +1111,7 @@ const WorkoutTab = ({
 
       return saveHint({
         title: titleText,
-        targetWeightNumber: hasWeightDiff ? calculateInputWeight(currentMaxWeight, eqConfNow) : currentMaxWeight,
+        targetWeightNumber: toDispW(hasWeightDiff ? calculateInputWeight(currentMaxWeight, eqConfNow) : currentMaxWeight),
         targetRepsNumber: currentMaxReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1019,15 +1128,15 @@ const WorkoutTab = ({
         benchmark: formatHeroTarget(currentMaxWeight, currentMaxReps),
         benchmarkDetail: formatSubTotal(currentMaxWeight),
         text: isProgressRecord
-          ? `Rekor 10RM baru: ${currentMax10RM} ${uStr} (${currentMaxWeight} ${uStr} × ${currentMaxReps} reps)! Pertahankan!`
-          : `10RM acuan pertama tercatat: ${currentMax10RM} ${uStr}. Otomatis jadi acuan sesi berikutnya!`
+          ? `Rekor 10RM baru: ${toDispW(currentMax10RM)} ${uStr} (${toDispW(currentMaxWeight)} ${uStr} × ${currentMaxReps} reps)! Pertahankan!`
+          : `10RM acuan pertama tercatat: ${toDispW(currentMax10RM)} ${uStr}. Otomatis jadi acuan sesi berikutnya!`
       });
     }
 
     if (targetPlan.isDeload && targetPlan.hasHistory) {
       return saveHint({
         title: "Mode Deload",
-        targetWeightNumber: targetInputWeight,
+        targetWeightNumber: toDispW(targetInputWeight),
         targetRepsNumber: displayTargetReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1042,14 +1151,14 @@ const WorkoutTab = ({
         isDeload: true,
         benchmark: formatHeroTarget(targetActualWeight, displayTargetReps),
         benchmarkDetail: formatSubTotal(targetActualWeight),
-        text: `Target beban dipangkas ~17.5% untuk pemulihan (${targetActualWeight} ${uStr} × ${displayTargetReps} reps). Fokus kontrol gerakan.`
+        text: `Target beban dipangkas ~17.5% untuk pemulihan (${toDispW(targetActualWeight)} ${uStr} × ${displayTargetReps} reps). Fokus kontrol gerakan.`
       });
     }
 
     if (targetPlan.isDoms && targetPlan.hasHistory) {
       return saveHint({
         title: "Mode Pegal / Fokus Form",
-        targetWeightNumber: targetInputWeight,
+        targetWeightNumber: toDispW(targetInputWeight),
         targetRepsNumber: displayTargetReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1063,14 +1172,14 @@ const WorkoutTab = ({
         mode: 'push',
         benchmark: formatHeroTarget(targetActualWeight, displayTargetReps),
         benchmarkDetail: formatSubTotal(targetActualWeight),
-        text: `Beban dipertahankan (${targetActualWeight} ${uStr} × ${displayTargetReps} reps). Otot sedang pegal, prioritaskan kontrol form!`
+        text: `Beban dipertahankan (${toDispW(targetActualWeight)} ${uStr} × ${displayTargetReps} reps). Otot sedang pegal, prioritaskan kontrol form!`
       });
     }
 
     if (targetPlan.hasHistory) {
       return saveHint({
         title: targetPlan.title || "Target Hari Ini",
-        targetWeightNumber: targetInputWeight,
+        targetWeightNumber: toDispW(targetInputWeight),
         targetRepsNumber: displayTargetReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1089,7 +1198,7 @@ const WorkoutTab = ({
     } else if (currentMax10RM > 0) {
       return saveHint({
         title: "Target Hari Ini",
-        targetWeightNumber: hasWeightDiff ? calculateInputWeight(currentMaxWeight, eqConfNow) : currentMaxWeight,
+        targetWeightNumber: toDispW(hasWeightDiff ? calculateInputWeight(currentMaxWeight, eqConfNow) : currentMaxWeight),
         targetRepsNumber: currentMaxReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1103,12 +1212,12 @@ const WorkoutTab = ({
         mode: 'push',
         benchmark: formatHeroTarget(currentMaxWeight, currentMaxReps),
         benchmarkDetail: formatSubTotal(currentMaxWeight),
-        text: `Beban terbaik sesi ini: ${currentMaxWeight} ${uStr} × ${currentMaxReps} reps (10RM: ${currentMax10RM} ${uStr}).`
+        text: `Beban terbaik sesi ini: ${toDispW(currentMaxWeight)} ${uStr} × ${currentMaxReps} reps (10RM: ${toDispW(currentMax10RM)} ${uStr}).`
       });
     } else {
       return saveHint({
         title: "Target Hari Ini",
-        targetWeightNumber: targetInputWeight,
+        targetWeightNumber: toDispW(targetInputWeight),
         targetRepsNumber: displayTargetReps,
         weightUnit: uStr,
         weightLabel: hasWeightDiff ? inputLabel : null,
@@ -1122,7 +1231,7 @@ const WorkoutTab = ({
         mode: 'push',
         benchmark: formatHeroTarget(targetActualWeight, displayTargetReps),
         benchmarkDetail: formatSubTotal(targetActualWeight),
-        text: `Target: ${targetActualWeight} ${uStr} x ${displayTargetReps} Reps\n\n${targetPlan.message}`
+        text: `Target: ${toDispW(targetActualWeight)} ${uStr} x ${displayTargetReps} Reps\n\n${targetPlan.message}`
       });
     }
   };
@@ -1230,7 +1339,7 @@ const WorkoutTab = ({
           onConfirm: async () => {
             if (isSwitchingSessionRef.current) return;
             isSwitchingSessionRef.current = true;
-            setConfirmModal(null);
+            setConfirmModal({ isOpen: false, title: '', message: '', onConfirm: null });
             playSoundEffect('click', soundEnabled);
             try {
               if (sessionToRun && onSaveWorkout) {
@@ -1251,11 +1360,11 @@ const WorkoutTab = ({
           onDiscard: () => {
             if (isSwitchingSessionRef.current) return;
             isSwitchingSessionRef.current = true;
-            setConfirmModal(null);
+            setConfirmModal({ isOpen: false, title: '', message: '', onConfirm: null });
             playSoundEffect('click', soundEnabled);
             try {
               if (sessionToRun && onCancelWorkout) {
-                onCancelWorkout(sessionToRun);
+                onCancelWorkout(sessionToRun, { skipConfirm: true });
               }
               setIsImmersiveMode(false);
               setIsWorkoutActive(false);
@@ -1444,17 +1553,9 @@ const WorkoutTab = ({
             }, 300);
           }}
           onSaveWorkout={() => {
-            setIsImmersiveMode(false);
-            if (soundEnabled) {
-              playSoundEffect('cheer', true);
-            }
-            setCelebrationSession(sessionToRun);
-            setShowCelebration(true);
-            setTimeout(() => {
-              setShowCelebration(false);
-              onSaveWorkout(sessionToRun);
-            }, 2000);
+            triggerSaveWithCelebration(sessionToRun, { fromImmersive: true });
           }}
+          onUpdateExercise={handleUpdateWorkoutExercise}
           onCancelWorkout={() => {
             onCancelWorkout(sessionToRun);
           }}
@@ -1497,18 +1598,20 @@ const WorkoutTab = ({
         style={{ paddingBottom: showsFloatingStartButton ? 'calc(9.5rem + env(safe-area-inset-bottom, 20px))' : '2rem' }}
       >
         {isCompletelyEmpty ? (
-          <EmptyWorkoutState 
-            t={t}
-            showProgramSelect={showProgramSelect}
-            setShowProgramSelect={setShowProgramSelect}
-            playSoundEffect={playSoundEffect}
-            soundEnabled={soundEnabled}
-            setActiveTab={setActiveTab}
-            handleAddAdhocSession={handleAddAdhocSession}
-            programs={programs}
-            handleAddProgramToToday={handleAddProgramToToday}
-            activePlanIds={activePlanIds}
-          />
+          isActive ? (
+            <EmptyWorkoutState 
+              t={t}
+              showProgramSelect={showProgramSelect}
+              setShowProgramSelect={setShowProgramSelect}
+              playSoundEffect={playSoundEffect}
+              soundEnabled={soundEnabled}
+              setActiveTab={setActiveTab}
+              handleAddAdhocSession={handleAddAdhocSession}
+              programs={programs}
+              handleAddProgramToToday={handleAddProgramToToday}
+              activePlanIds={activePlanIds}
+            />
+          ) : null
         ) : (
           <>
             <WorkoutHeader
@@ -1985,19 +2088,7 @@ const WorkoutTab = ({
             return (
               <div className="fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom,20px))] left-0 right-0 px-4 z-40 pointer-events-none flex justify-center animate-in fade-in duration-200">
                 <button 
-                  onClick={() => {
-                    if (onSaveWorkout && targetSaveId) {
-                      if (soundEnabled) {
-                        playSoundEffect('cheer', true);
-                      }
-                      setCelebrationSession(targetSaveId);
-                      setShowCelebration(true);
-                      setTimeout(() => {
-                        setShowCelebration(false);
-                        onSaveWorkout(targetSaveId);
-                      }, 2000);
-                    }
-                  }}
+                  onClick={() => triggerSaveWithCelebration(targetSaveId)}
                   className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_8px_30px_rgb(0,0,0,0.25)]`}
                 >
                   <CheckCircle size={24} /> SIMPAN SESI
@@ -2030,19 +2121,7 @@ const WorkoutTab = ({
           return (
             <div className="fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom,20px))] left-0 right-0 px-4 z-40 pointer-events-none flex justify-center animate-in fade-in duration-200">
               <button 
-                onClick={() => {
-                  if (onSaveWorkout && saveTargetId) {
-                    if (soundEnabled) {
-                      playSoundEffect('cheer', true);
-                    }
-                    setCelebrationSession(saveTargetId);
-                    setShowCelebration(true);
-                    setTimeout(() => {
-                      setShowCelebration(false);
-                      onSaveWorkout(saveTargetId);
-                    }, 2000);
-                  }
-                }}
+                onClick={() => triggerSaveWithCelebration(saveTargetId)}
                 className={`pointer-events-auto w-full max-w-2xl mx-auto py-5 rounded-full text-xl font-black flex items-center justify-center gap-3 transition-transform active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_8px_30px_rgb(0,0,0,0.25)]`}
               >
                 <CheckCircle size={24} /> SIMPAN SESI

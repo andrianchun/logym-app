@@ -1,10 +1,13 @@
 # LOGYM — Progress Log (`PROGRESS.md`)
 
-- **Versi Berjalan (Live):** `1.2.27` (dirilis 13 Desember 2026)
-- **Status Lokal:** Bersih, sudah dirilis (rules `hexa-life`, Functions `logym`, Hosting `logym`, `git push`)
+- **Versi Berjalan (Live):** `1.2.28` (dirilis 14 Desember 2026)
+- **Status Lokal:** Sinkronisasi preferensi tema/bahasa lintas-app (`hexaPrefs`), `SCHEMA.md`, dan `docs/`
 
 ## Active Context
 - **Repo:** `e:\CODING\logym.app` (branch `main`, target Firebase `logym` / `logymassets` / Functions `codebase: "logym"`). Master Firestore & Storage rules berada eksklusif di `E:\CODING\hexa-life\`.
+
+## Rilis v1.2.28 (14 Desember 2026)
+- Menambahkan sinkronisasi preferensi tema & bahasa lintas-app (`src/utils/hexaPrefs.js` + integrasi `App.jsx`), pembaruan kontrak `SCHEMA.md`, serta `docs/`.
 
 ## Rilis v1.2.27 (13 Desember 2026)
 1. **Keamanan & Blaze:** rules ketat (`logymNotBanned()`, blokir self-unban/counter komunitas), `SERVER_DOMAIN_GUARD` + batas payload AI di `functions/index.js`, security headers + Anti-IDM di `firebase.json`, `limit()` pada seluruh query list, `cleanFirestoreData` di semua tulis cloud, kompresi WebP sebelum upload.

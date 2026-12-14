@@ -89,7 +89,9 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
       }
       
       // Tambahkan progress aktif (sementara) yang sedang berjalan hari ini / terpilih
-      if (dateStr >= startStr && data?._activeSession?.exerciseLogs && Object.keys(data._activeSession.exerciseLogs).length > 0) {
+      // hanya jika belum ada sesi completed di tanggal tersebut yang memakai fallback _activeSession
+      const hasCompletedEmptyLog = (data?.workouts || []).some(w => w?.status === 'completed' && (!w.log || Object.keys(w.log).length === 0));
+      if (dateStr >= startStr && !hasCompletedEmptyLog && data?._activeSession?.exerciseLogs && Object.keys(data._activeSession.exerciseLogs).length > 0) {
         filteredHistory.push({ dateStr, dayData: { log: data._activeSession.exerciseLogs }, fullDay: data });
       }
     });
@@ -247,7 +249,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
         return (itemFreq[b] || 0) - (itemFreq[a] || 0);
     });
     return { data: finalDataPoints, items: sortedItems, recentItems: Array.from(recentItems) };
-  }, [chartType, language, history, programs, exerciseLibrary, selectedDate, units]);
+  }, [chartType, language, history, programs, exerciseLibrary, selectedDate, units, gymProfiles, activeGymId, userProfile]);
 
   const effectiveActiveLines = useMemo(() => {
     const custom = customLinesByType[chartType];
@@ -709,6 +711,7 @@ const ProgressTab = ({ t, lang, language, theme, history, programs, exerciseLibr
     playSoundEffect('click', soundEnabled);
     const currentActive = effectiveActiveLines.filter(it => chartDataObj.items.includes(it));
     if (currentActive.includes(item)) {
+      if (currentActive.length <= 1) return;
       const next = currentActive.filter(i => i !== item);
       setCustomLinesByType(prev => ({ ...prev, [chartType]: next }));
     } else {

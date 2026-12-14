@@ -245,7 +245,7 @@ export const connectAndListen = async (deviceId, onReading) => {
   }
 
   // Request History for Blood Pressure using RACP
-  if (racpData && targets.some(t => t[1] === BP_MEASUREMENT)) {
+  if (racpData && targets.some(t => String(t[1] || '').toLowerCase() === BP_MEASUREMENT)) {
     try {
       const [rSu, rCu] = racpData;
       await BleClient.startNotifications(deviceId, rSu, rCu, (view) => {
@@ -415,5 +415,5 @@ export const saveMeasurement = async (reading, { setHistory, userProfile } = {})
     };
   });
 
-  return { ymd, patch, hcOk };
+  return { ymd, patch, hcOk, nativeApp: Capacitor.isNativePlatform() };
 };

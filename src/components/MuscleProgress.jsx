@@ -201,10 +201,10 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
                         
                         let totalVolume = 0;
                         Object.values(sets).forEach(s => {
-                            if (s && s.done) {
-                                if (exType === 'weight') totalVolume += Number(s.w) * Number(s.r);
-                                else if (exType === 'bodyweight') totalVolume += Number(s.r);
-                                else if (exType === 'time') totalVolume += Number(s.d);
+                            if (s && s.done && !s.skipped) {
+                                if (exType === 'weight') totalVolume += (Number(s.w) || 0) * (Number(s.r) || 0);
+                                else if (exType === 'reps' || exType === 'bodyweight') totalVolume += (Number(s.r) || 0);
+                                else if (exType === 'time') totalVolume += (Number(s.d) || 0);
                             }
                         });
 
@@ -370,11 +370,15 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
                                         type="anterior"
                                         onClick={handleMuscleTap}
                                         onMouseOver={(data, e) => {
+                                            if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches) return;
                                             const rect = e.currentTarget.getBoundingClientRect();
                                             setTooltipPos({ left: rect.left + rect.width / 2, top: rect.top });
                                             setSelectedMuscle(data);
                                         }}
-                                        onMouseOut={() => setSelectedMuscle(null)}
+                                        onMouseOut={() => {
+                                            if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches) return;
+                                            setSelectedMuscle(null);
+                                        }}
                                     />
                                 </div>
                             </div>
@@ -391,11 +395,15 @@ const MuscleProgressComponent = ({ history, programs, exerciseLibrary, t, lang, 
                                         type="posterior"
                                         onClick={handleMuscleTap}
                                         onMouseOver={(data, e) => {
+                                            if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches) return;
                                             const rect = e.currentTarget.getBoundingClientRect();
                                             setTooltipPos({ left: rect.left + rect.width / 2, top: rect.top });
                                             setSelectedMuscle(data);
                                         }}
-                                        onMouseOut={() => setSelectedMuscle(null)}
+                                        onMouseOut={() => {
+                                            if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches) return;
+                                            setSelectedMuscle(null);
+                                        }}
                                     />
                                 </div>
                             </div>
