@@ -65,7 +65,12 @@ export const loadProtectedVideoBlobUrl = async (rawUrl) => {
   }
 
   const safeUrl = toProtectedMediaUrl(rawUrl);
-  if (protectedBlobCache.has(safeUrl)) return protectedBlobCache.get(safeUrl);
+  if (protectedBlobCache.has(safeUrl)) {
+    const cachedUrl = protectedBlobCache.get(safeUrl);
+    protectedBlobCache.delete(safeUrl);
+    protectedBlobCache.set(safeUrl, cachedUrl);
+    return cachedUrl;
+  }
   if (protectedBlobInflight.has(safeUrl)) return protectedBlobInflight.get(safeUrl);
 
   const task = (async () => {

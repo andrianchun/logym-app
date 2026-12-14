@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { doc, setDoc, deleteDoc, getDocs, collection, addDoc, query, limit, serverTimestamp } from 'firebase/firestore';
-import { Send, X, Check, Loader2, Dumbbell, Menu, Plus, MessageSquare, Trash2, Bookmark, ChevronDown, ChevronRight } from 'lucide-react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { doc, setDoc, deleteDoc, getDocs, collection, addDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { Send, Square, X, Check, Loader2, Dumbbell, Menu, Plus, MessageSquare, Trash2, Bookmark, ChevronDown, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { buildSystemPrompt, summarizeWorkoutLogs, summarizeHealthAndRecovery, summarizeBiometrics, summarizeActivePrograms, summarizeFavoriteProgram, needsPersonalContext, needsAppHelpContext, APP_HELP_REFERENCE, chatWithAI, AI_MODELS, getAvailableModels, getProviderStatus, checkOverallAIStatus, generateOfflineAiReply } from '../utils/aiAgent';
@@ -114,6 +114,8 @@ export default function GymAIChat({
     const [thinkingPhaseIdx, setThinkingPhaseIdx] = useState(0);
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
+    const isSendingRef = useRef(false);
+    const abortControllerRef = useRef(null);
 
     // Refs mirror isOpen/activeSessionId so the async handleSend closure always reads
     // the CURRENT value (not what it was when the request started) — needed to detect
@@ -178,6 +180,10 @@ export default function GymAIChat({
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const activeSessionIdRef = useRef(activeSessionId);
     useEffect(() => { activeSessionIdRef.current = activeSessionId; }, [activeSessionId]);
+    const sessionsRef = useRef(sessions);
+    sessionsRef.current = sessions;
+    const uidRef = useRef(user?.uid);
+    uidRef.current = user?.uid;
 
     // Baseline serialization per session id — what's currently believed to be saved in
     // Firestore. Only sessions whose JSON differs from this get written, so editing one
@@ -210,7 +216,7 @@ export default function GymAIChat({
         (async () => {
             let loadedSessions = [];
             try {
-                const snap = await getDocs(query(collection(db, 'logym_users', uid, 'ai_sessions'), limit(50)));
+                const snap = await getDocs(query(collection(db, 'logym_users', uid, 'ai_sessions'), orderBy('updatedAt', 'desc'), limit(50)));
                 loadedSessions = snap.docs.map(d => d.data());
             } catch (err) {
                 console.warn('Gagal memuat sesi chat dari cloud, pakai cache lokal:', err);
@@ -245,20 +251,72 @@ export default function GymAIChat({
             loadedSessions.forEach(s => { baseline[s.id] = JSON.stringify(s); });
             lastSavedSessionsRef.current = baseline;
 
-            setSessions(loadedSessions);
-            if (loadedSessions.length > 0) localStorage.setItem(sessionsKey, JSON.stringify(loadedSessions));
-            let preferredId = null;
-            try { preferredId = localStorage.getItem(lastChatSessionKey(uid)); } catch { /* diabaikan */ }
-            const pickedId = pickInitialSessionId(loadedSessions, activeSessionIdRef.current || preferredId);
-            const picked = loadedSessions.find((s) => s.id === pickedId) || null;
-            setActiveSessionId(picked ? picked.id : null);
-            setMessages(picked ? picked.messages || [] : []);
+            const currentLocal = sessionsRef.current || [];
+            const mergedMap = new Map();
+            loadedSessions.forEach(s => mergedMap.set(s.id, s));
+            currentLocal.forEach(localS => {
+                const remoteS = mergedMap.get(localS.id);
+                if (!remoteS || (localS.updatedAt || 0) > (remoteS.updatedAt || 0) || (localS.messages?.length || 0) > (remoteS.messages?.length || 0)) {
+                    mergedMap.set(localS.id, localS);
+                }
+            });
+            const mergedSessions = Array.from(mergedMap.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            setSessions(mergedSessions);
+            if (mergedSessions.length > 0) {
+                let preferredId = null;
+                try { preferredId = localStorage.getItem(lastChatSessionKey(uid)); } catch { /* diabaikan */ }
+                const pickedId = pickInitialSessionId(mergedSessions, activeSessionIdRef.current || preferredId);
+                const picked = mergedSessions.find((s) => s.id === pickedId) || null;
+                setActiveSessionId(picked ? picked.id : null);
+                setMessages(picked ? picked.messages || [] : []);
+                try {
+                    localStorage.setItem(sessionsKey, JSON.stringify(pickSessionsForLocalCache(mergedSessions, picked?.id, 3)));
+                } catch (err) {
+                    console.warn('[GymAIChat] Gagal menyimpan cache awal sesi ke localStorage:', err);
+                }
+            } else {
+                setActiveSessionId(null);
+                setMessages([]);
+            }
         })();
 
         return () => { cancelled = true; };
     }, [user?.uid]);
 
     const isInitialMount = useRef(true);
+
+    const flushSessionsToCloud = useCallback((targetUid, sessionList) => {
+        if (!targetUid || !Array.isArray(sessionList)) return;
+        const baseline = lastSavedSessionsRef.current || {};
+        const newBaseline = {};
+        const currentIds = new Set();
+
+        sessionList.forEach(s => {
+            currentIds.add(s.id);
+            const json = JSON.stringify(s);
+            newBaseline[s.id] = json;
+            if (baseline[s.id] === json) return; // tidak berubah sejak save terakhir
+            setDoc(doc(db, 'logym_users', targetUid, 'ai_sessions', s.id), cleanFirestoreData(s)).catch(err => console.error('Sync sesi chat gagal:', err));
+        });
+
+        Object.keys(baseline).forEach(id => {
+            if (!currentIds.has(id)) {
+                deleteDoc(doc(db, 'logym_users', targetUid, 'ai_sessions', id)).catch(err => console.error('Hapus sesi chat cloud gagal:', err));
+            }
+        });
+
+        lastSavedSessionsRef.current = newBaseline;
+    }, []);
+
+    useEffect(() => {
+        const handleFlush = () => flushSessionsToCloud(uidRef.current, sessionsRef.current);
+        window.addEventListener('pagehide', handleFlush);
+        return () => {
+            window.removeEventListener('pagehide', handleFlush);
+            handleFlush();
+        };
+    }, [flushSessionsToCloud]);
 
     useEffect(() => {
         if (isInitialMount.current) {
@@ -287,29 +345,11 @@ export default function GymAIChat({
         // streaming token (sessions[] is only touched at message-send/message-complete, not
         // per-chunk — see handleSend).
         const timer = setTimeout(() => {
-            const baseline = lastSavedSessionsRef.current || {};
-            const newBaseline = {};
-            const currentIds = new Set();
-
-            sessions.forEach(s => {
-                currentIds.add(s.id);
-                const json = JSON.stringify(s);
-                newBaseline[s.id] = json;
-                if (baseline[s.id] === json) return; // tidak berubah sejak save terakhir
-                setDoc(doc(db, 'logym_users', user.uid, 'ai_sessions', s.id), cleanFirestoreData(s)).catch(err => console.error('Sync sesi chat gagal:', err));
-            });
-
-            Object.keys(baseline).forEach(id => {
-                if (!currentIds.has(id)) {
-                    deleteDoc(doc(db, 'logym_users', user.uid, 'ai_sessions', id)).catch(err => console.error('Hapus sesi chat cloud gagal:', err));
-                }
-            });
-
-            lastSavedSessionsRef.current = newBaseline;
+            flushSessionsToCloud(user.uid, sessions);
         }, 2000);
 
         return () => clearTimeout(timer);
-    }, [sessions, activeSessionId, user?.uid]);
+    }, [sessions, activeSessionId, user?.uid, flushSessionsToCloud]);
 
     // Ingat sesi terakhir yang dibuka (jangan ditimpa null saat "Chat Baru" kosong).
     useEffect(() => {
@@ -338,14 +378,20 @@ export default function GymAIChat({
         const text = `Bro, **${top.name}** lu udah flat **${top.weeks} minggu** (top: ${top.maxWeight}kg). Kayaknya waktunya deload atau ganti variasi, gue bisa bantu!`;
         const aiMsg = { role: 'model', content: text, timestamp: Date.now() };
 
+        const existingSession = (sessionsRef.current || []).find(s => s.origin === 'logy');
+        if (existingSession && isOpenRef.current && activeSessionIdRef.current === existingSession.id) {
+            setMessages(m => [...m, aiMsg]);
+        }
+
         setSessions(prev => {
             const existing = prev.find(s => s.origin === 'logy');
             if (existing) {
-                const updated = { ...existing, messages: [...existing.messages, aiMsg], unread: true, updatedAt: Date.now() };
-                if (isOpenRef.current && activeSessionIdRef.current === existing.id) {
-                    setMessages(m => [...m, aiMsg]);
-                    updated.unread = false;
-                }
+                const updated = {
+                    ...existing,
+                    messages: [...existing.messages, aiMsg],
+                    unread: !(isOpenRef.current && activeSessionIdRef.current === existing.id),
+                    updatedAt: Date.now(),
+                };
                 return prev.map(s => s.id === existing.id ? updated : s);
             }
             const newSession = { id: 'logy_' + Date.now(), title: 'Coach Logy', origin: 'logy', unread: true, messages: [aiMsg], updatedAt: Date.now() };
@@ -385,6 +431,7 @@ export default function GymAIChat({
     };
 
     const handleFaqClick = (faq) => {
+        if (isLoading || isSendingRef.current) return;
         let sid = activeSessionId;
         const userMsg = { role: 'user', content: faq.q, timestamp: Date.now() };
         const aiMsg = { role: 'model', content: faq.a, timestamp: Date.now() + 10 };
@@ -418,6 +465,9 @@ export default function GymAIChat({
     };
 
     const doDeleteChat = (id) => {
+        if ((isLoading || isSendingRef.current) && activeSessionId === id) {
+            abortControllerRef.current?.abort();
+        }
         const deletingSession = sessions.find(s => s.id === id);
         if (deletingSession?.origin === 'logy') lastDeliveredInsightKeyRef.current = null;
         const updated = sessions.filter(s => s.id !== id);
@@ -474,7 +524,10 @@ export default function GymAIChat({
     }, [messages, isLoading, activeSessionId]);
 
     const handleSend = async () => {
-        if (!input.trim() || isLoading) return;
+        if (!input.trim() || isLoading || isSendingRef.current) return;
+        isSendingRef.current = true;
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
 
         // Preemptive check dihapus agar selalu mencoba backend proxy
 
@@ -578,11 +631,15 @@ export default function GymAIChat({
                 if (isStillViewing()) {
                     setMessages(prev => prev.map(m => m.id === tempId ? { ...m, content: streamedText } : m));
                 }
-            });
+            }, keyStatuses, controller.signal);
+
+            if (!reply || !reply.trim()) {
+                throw new Error('EMPTY_REPLY');
+            }
 
             const aiMsg = { role: 'model', content: reply, timestamp: Date.now() };
             const stillViewing = isStillViewing() && (typeof document !== 'undefined' ? !document.hidden : true);
-            if (stillViewing) {
+            if (isStillViewing()) {
                 setMessages(prev => prev.map(m => m.id === tempId ? aiMsg : m));
             }
             setSessions(prev => prev.map(s => s.id === currentSessionId ? { ...s, messages: [...s.messages, aiMsg], updatedAt: Date.now(), unread: !stillViewing } : s));
@@ -593,20 +650,42 @@ export default function GymAIChat({
                 sendBackgroundNotification('Coach Logy', plainSnippet || 'Jawaban program latihanmu sudah selesai disusun!');
             }
         } catch (err) {
-            console.error(err);
-            if (isOpenRef.current && activeSessionIdRef.current === currentSessionId) {
-                // Drop the empty thinking placeholder and provide offline rule-based guidance
-                const isOfflineError = (typeof navigator !== 'undefined' && !navigator.onLine) || err.message?.includes('Failed to fetch') || err.message?.includes('Semua jalur AI gagal') || err.message?.includes('network');
-                const offlineFallbackText = generateOfflineAiReply(userMsg.content, { history, programs, userProfile, readiness, plateauInsights });
-                
-                let fallbackMsg = offlineFallbackText;
-                if (!isOfflineError && (err.message?.includes('quota') || err.message?.includes('RATE_LIMIT'))) {
-                    fallbackMsg = `Server AI sedang sibuk/penuh limit kuota. Berikut panduan cepat:\n\n${offlineFallbackText}`;
+            if (err?.name === 'AbortError' || controller.signal.aborted) {
+                const partial = streamedText.trim();
+                if (partial) {
+                    const partialMsg = { role: 'model', content: partial, timestamp: Date.now() };
+                    if (isOpenRef.current && activeSessionIdRef.current === currentSessionId) {
+                        setMessages(prev => prev.map(m => m.id === tempId ? partialMsg : m));
+                    }
+                    setSessions(prev => prev.map(s => s.id === currentSessionId ? { ...s, messages: [...s.messages, partialMsg], updatedAt: Date.now() } : s));
+                } else if (isOpenRef.current && activeSessionIdRef.current === currentSessionId) {
+                    setMessages(prev => prev.filter(m => m.id !== tempId));
                 }
-                
-                setMessages(prev => [...prev.filter(m => m.id !== tempId), { role: 'model', content: fallbackMsg, timestamp: Date.now(), isOfflineFallback: true }]);
+                return;
             }
+            console.error(err);
+            const msgLower = (err?.message || '').toLowerCase();
+            const errCode = err?.code || '';
+            const isAuthError = errCode === 'unauthenticated' || errCode === 'functions/unauthenticated' || msgLower.includes('harus login') || msgLower.includes('unauthenticated');
+            const isQuotaError = errCode === 'resource-exhausted' || errCode === 'functions/resource-exhausted' || msgLower.includes('quota') || msgLower.includes('rate_limit') || msgLower.includes('batas penggunaan') || (msgLower.includes('limit') && !msgLower.includes('failed to fetch'));
+            const offlineFallbackText = generateOfflineAiReply(userMsg.content, { history, programs, userProfile, readiness, plateauInsights });
+
+            let fallbackMsg = offlineFallbackText;
+            if (isAuthError) {
+                fallbackMsg = `Silakan masuk terlebih dahulu untuk memakai jalur AI server.\n\n${offlineFallbackText}`;
+            } else if (isQuotaError) {
+                fallbackMsg = `Server AI sedang sibuk/penuh limit kuota. Berikut panduan cepat:\n\n${offlineFallbackText}`;
+            }
+
+            const fallbackAiMsg = { role: 'model', content: fallbackMsg, timestamp: Date.now(), isOfflineFallback: true };
+            const stillViewing = isOpenRef.current && activeSessionIdRef.current === currentSessionId;
+            if (stillViewing) {
+                setMessages(prev => [...prev.filter(m => m.id !== tempId), fallbackAiMsg]);
+            }
+            setSessions(prev => prev.map(s => s.id === currentSessionId ? { ...s, messages: [...s.messages, fallbackAiMsg], updatedAt: Date.now(), unread: !stillViewing } : s));
         } finally {
+            if (abortControllerRef.current === controller) abortControllerRef.current = null;
+            isSendingRef.current = false;
             setIsLoading(false);
         }
     };
@@ -765,13 +844,25 @@ export default function GymAIChat({
                             })}
                         </div>
                         <button
-                            onClick={() => {
-                                onAcceptProgram(jsonPart);
-                                onClose();
+                            disabled={Boolean(msg.accepted)}
+                            onClick={async () => {
+                                if (msg.accepted) return;
+                                const ok = await Promise.resolve(onAcceptProgram(jsonPart));
+                                if (ok !== false) {
+                                    setMessages(prev => prev.map((m, idx) => idx === msgIdx ? { ...m, accepted: true } : m));
+                                    setSessions(prev => prev.map(s => s.id === activeSessionId
+                                        ? {
+                                            ...s,
+                                            messages: (s.messages || []).map((m, idx) => idx === msgIdx ? { ...m, accepted: true } : m),
+                                            updatedAt: Date.now(),
+                                        }
+                                        : s));
+                                    onClose();
+                                }
                             }}
-                            className="w-full mt-2 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+                            className={`w-full mt-2 font-bold py-2 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 ${msg.accepted ? 'bg-emerald-600/80 text-white cursor-default opacity-80' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}
                         >
-                            <Check size={16} /> Simpan
+                            <Check size={16} /> {msg.accepted ? 'Tersimpan' : 'Simpan'}
                         </button>
                     </div>
                 )}
@@ -844,7 +935,7 @@ export default function GymAIChat({
                                 <span className="truncate text-sm font-medium">{session.title}</span>
                                 {session.unread && <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />}
                             </div>
-                            <button onClick={(e) => { e.stopPropagation(); handleDeleteChat(e, session.id); }} className="text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Hapus">
+                            <button onClick={(e) => { e.stopPropagation(); handleDeleteChat(e, session.id); }} className="text-slate-500 hover:text-red-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0" title="Hapus">
                                 <Trash2 size={16} />
                             </button>
                         </div>
@@ -971,13 +1062,24 @@ export default function GymAIChat({
                             rows={1}
                             style={{ minHeight: '44px' }}
                         />
-                        <button 
-                            onClick={handleSend}
-                            disabled={!input.trim() || isLoading}
-                            className="p-3 bg-blue-500/80 hover:bg-blue-600 backdrop-blur-md border border-blue-400/30 disabled:opacity-50 disabled:hover:bg-blue-500 text-white rounded-xl transition-colors shrink-0 flex items-center justify-center"
-                        >
-                            <Send size={20} />
-                        </button>
+                        {isLoading ? (
+                            <button
+                                onClick={() => abortControllerRef.current?.abort()}
+                                aria-label="Hentikan"
+                                title="Hentikan"
+                                className="p-3 bg-rose-500/80 hover:bg-rose-600 backdrop-blur-md border border-rose-400/30 text-white rounded-xl transition-colors shrink-0 flex items-center justify-center"
+                            >
+                                <Square size={20} fill="currentColor" />
+                            </button>
+                        ) : (
+                            <button 
+                                onClick={handleSend}
+                                disabled={!input.trim()}
+                                className="p-3 bg-blue-500/80 hover:bg-blue-600 backdrop-blur-md border border-blue-400/30 disabled:opacity-50 disabled:hover:bg-blue-500 text-white rounded-xl transition-colors shrink-0 flex items-center justify-center"
+                            >
+                                <Send size={20} />
+                            </button>
+                        )}
                     </div>
                 </div>
 

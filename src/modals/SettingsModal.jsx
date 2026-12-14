@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { X, Moon, Sun, Globe, Volume2, VolumeX, Timer, DownloadCloud, CalendarDays, Bell, BellOff, Clock, Activity, Scale, Ruler, Thermometer, Database, Trash2, Plus, MessageCircle, Brain, HelpCircle, ChevronDown, ChevronRight, Check, Search, ShieldAlert, AlertTriangle, RefreshCw, Share2, Upload } from 'lucide-react';
 import SwipeInput from '../components/SwipeInput';
 import { AI_MODELS, PERSONA_PRESETS } from '../utils/aiAgent';
@@ -257,7 +259,17 @@ export default function SettingsModal({
                 <div className={`relative flex w-32 p-1 rounded-full ${t.btnBg} shrink-0`}>
                     <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${t.bgAccent} shadow-sm`} style={{ transform: reminderEnabled ? 'translateX(100%)' : 'translateX(0)', left: '4px' }}></div>
                     <button onClick={() => setReminderEnabled(false)} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${!reminderEnabled ? 'text-white' : t.textMuted}`}><BellOff size={16} /></button>
-                    <button onClick={() => setReminderEnabled(true)} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${reminderEnabled ? 'text-white' : t.textMuted}`}><Bell size={16} /></button>
+                    <button onClick={async () => {
+                        if (Capacitor.isNativePlatform()) {
+                            try {
+                                const perm = await LocalNotifications.checkPermissions();
+                                if (perm.display !== 'granted') {
+                                    await LocalNotifications.requestPermissions();
+                                }
+                            } catch { /* diabaikan */ }
+                        }
+                        setReminderEnabled(true);
+                    }} className={`flex flex-1 justify-center items-center py-1.5 rounded-full relative z-10 transition-colors duration-300 ${reminderEnabled ? 'text-white' : t.textMuted}`}><Bell size={16} /></button>
                 </div>
                 </div>
             </div>
@@ -363,7 +375,15 @@ export default function SettingsModal({
                     ))}
                 </div>
                 
-                <div className={`mt-6 pt-4 border-t ${t.border}`}>
+                <div className={`mt-6 pt-4 border-t ${t.border} space-y-2.5`}>
+                    {setShowHelp && (
+                        <button
+                            onClick={() => { setShowSettings(false); setShowHelp(true); }}
+                            className={`w-full flex items-center justify-center gap-2 py-3 ${t.bgAccentSoft} ${t.textAccent} rounded-xl font-bold text-sm transition-colors`}
+                        >
+                            <HelpCircle size={16} /> Panduan & Bantuan
+                        </button>
+                    )}
                     <button 
                         onClick={() => setShowBugReport(true)}
                         className={`w-full flex items-center justify-center gap-2 py-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 rounded-xl font-bold text-sm transition-colors`}

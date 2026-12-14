@@ -127,12 +127,12 @@ exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, 
     const totalChars = messages.reduce((n, m) => n + measureContentChars(m?.content), 0);
     if (totalChars > 200000) throw new HttpsError('invalid-argument', 'Pesan terlalu panjang.');
 
-    await checkRateLimit(req.auth.uid);
-
     const keys = getSharedKeys().filter(k => detectKeyProvider(k) === provider);
     if (keys.length === 0) {
         throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}. Pakai API key pribadi di Pengaturan.`);
     }
+
+    await checkRateLimit(req.auth.uid);
 
     const clientSystemPrompt = messages.find(m => m.role === 'system')?.content || '';
     const systemPrompt = clientSystemPrompt
@@ -156,10 +156,13 @@ exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, 
                 return { text: await callGoogle(key, model, systemPrompt, contents) };
             }
             if (provider === 'openai') {
-                const oaMessages = messages.map(m => ({
-                    role: m.role === 'system' ? 'system' : m.role === 'user' ? 'user' : 'assistant',
-                    content: m.content
-                }));
+                const oaMessages = [
+                    { role: 'system', content: systemPrompt },
+                    ...nonSystem.map(m => ({
+                        role: m.role === 'user' ? 'user' : 'assistant',
+                        content: m.content
+                    }))
+                ];
                 return { text: await callOpenAI(key, model, oaMessages) };
             }
             if (provider === 'anthropic') {
@@ -196,12 +199,12 @@ exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 120
     }
     if (imageBase64.length > 8 * 1024 * 1024) throw new HttpsError('invalid-argument', 'Gambar terlalu besar (maks ~6MB).');
 
-    await checkRateLimit(req.auth.uid);
-
     const keys = getSharedKeys().filter(k => detectKeyProvider(k) === provider);
     if (keys.length === 0) {
         throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}.`);
     }
+
+    await checkRateLimit(req.auth.uid);
 
     let lastError = null;
     for (const key of keys) {

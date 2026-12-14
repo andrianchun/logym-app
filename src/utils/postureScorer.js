@@ -252,7 +252,9 @@ export const updateRepCounter = (
   const next = { ...state, tempoFast: false };
 
   if (state.stage === 'top') {
-    if (depthRatio >= 0.25 && !state.descentStartMs) {
+    if (depthRatio < 0.15) {
+      next.descentStartMs = null;
+    } else if (depthRatio >= 0.25 && !state.descentStartMs) {
       next.descentStartMs = nowMs;
     }
     if (depthRatio >= 0.65) {

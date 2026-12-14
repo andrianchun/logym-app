@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   needsPersonalContext,
   summarizeHealthAndRecovery,
-  buildSystemPrompt
+  buildSystemPrompt,
+  detectPlateaus
 } from './aiAgent.js';
 import {
   pickRelevantExercises
@@ -139,4 +140,56 @@ test('buildSystemPrompt includes health and exercise database guidance', () => {
   assert.ok(prompt.includes('[Daily Health Context]'));
   assert.ok(prompt.includes('Ab Crunch Machine'));
   assert.ok(prompt.includes('Exercise Database Guidance'));
+});
+
+test('summarizeHealthAndRecovery reads same-day lomealToday.kcal and text sleep duration', () => {
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const summary = summarizeHealthAndRecovery(
+    { [todayStr]: { bioData: { sleep: '7h 30m', weight: 70, bmr: 1600, activityCalories: 300 } } },
+    { weight: 70, height: 175 },
+    { ymd: todayStr, kcal: 1950, protein: 120, carbs: 180, fat: 55 }
+  );
+  assert.ok(summary.includes('Last night: 7.5h'));
+  assert.ok(summary.includes('Eaten: 1950 kcal'));
+
+  // Stale lomealToday from yesterday must not override today
+  const staleSummary = summarizeHealthAndRecovery(
+    { [todayStr]: { bioData: { sleep: '6h 15m', nutritionCalories: 1400 } } },
+    { weight: 70, height: 175 },
+    { ymd: '2020-01-01', kcal: 9999 }
+  );
+  assert.ok(staleSummary.includes('Last night: 6.25h'));
+  assert.ok(staleSummary.includes('Eaten: 1400 kcal'));
+});
+
+test('detectPlateaus detects chronological stagnant streak only when active recently', () => {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const iso = (daysAgo) => new Date(Date.now() - daysAgo * dayMs).toLocaleDateString('en-CA');
+  const mockHist = {
+    [iso(15)]: { workouts: [{ id: 'w3', status: 'completed', log: { e1: [{ w: 80, r: 8, exerciseName: 'Bench Press' }] } }] },
+    [iso(8)]:  { workouts: [{ id: 'w2', status: 'completed', log: { e1: [{ w: 80, r: 8, exerciseName: 'Bench Press' }] } }] },
+    [iso(1)]:  { workouts: [{ id: 'w1', status: 'completed', log: { e1: [{ w: 80, r: 8, exerciseName: 'Bench Press' }] } }] },
+    // Progressing lift should NOT be flagged
+    [iso(15) + ' ']: null,
+  };
+  delete mockHist[iso(15) + ' '];
+  mockHist[iso(14)] = {
+    workouts: [{ id: 'w4', status: 'completed', log: { e2: [{ w: 100, r: 8, exerciseName: 'Barbell Squat' }] } }]
+  };
+  mockHist[iso(7)] = {
+    workouts: [{ id: 'w5', status: 'completed', log: { e2: [{ w: 105, r: 8, exerciseName: 'Barbell Squat' }] } }]
+  };
+  mockHist[iso(0)] = {
+    workouts: [{ id: 'w6', status: 'completed', log: { e2: [{ w: 110, r: 8, exerciseName: 'Barbell Squat' }] } }]
+  };
+  // Old stale plateau (>1 week ago) should NOT be flagged
+  mockHist[iso(50)] = { workouts: [{ id: 'w7', status: 'completed', log: { e3: [{ w: 40, r: 10, exerciseName: 'Old Curl' }] } }] };
+  mockHist[iso(43)] = { workouts: [{ id: 'w8', status: 'completed', log: { e3: [{ w: 40, r: 10, exerciseName: 'Old Curl' }] } }] };
+  mockHist[iso(36)] = { workouts: [{ id: 'w9', status: 'completed', log: { e3: [{ w: 40, r: 10, exerciseName: 'Old Curl' }] } }] };
+
+  const res = detectPlateaus(mockHist, 3, 5);
+  assert.equal(res.length, 1);
+  assert.equal(res[0].name, 'Bench Press');
+  assert.equal(res[0].weeks, 3);
+  assert.equal(res[0].maxWeight, 80);
 });

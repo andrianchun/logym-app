@@ -340,6 +340,7 @@ export default function ProfileModal({
     if (!showProfileModal) return null;
 
     return (<>
+        <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
         <div 
             className={`fixed inset-0 z-[100] flex flex-col bg-black/80 backdrop-blur-md animate-in fade-in no-swipe overscroll-contain touch-pan-y`}
             onTouchStart={handleLocalTouchStart}
@@ -469,6 +470,9 @@ export default function ProfileModal({
                             isUploading={isUploading}
                             onEditNameClick={() => setIsEditingName(true)}
                             onEditPersonalClick={openEditPersonal}
+                            onFollowersClick={() => setFollowListType('followers')}
+                            onFollowingClick={() => setFollowListType('following')}
+                            onOpenModPanel={user?.email === 'untheryan@gmail.com' ? () => setShowModPanel(true) : undefined}
                             userProfileData={userProfile}
                             history={history}
                             setHistory={setHistory}
@@ -598,7 +602,6 @@ export default function ProfileModal({
                                         src={user.photoURL}
                                         alt="Profile"
                                         referrerPolicy="no-referrer"
-                                        crossOrigin="anonymous"
                                         decoding="async"
                                         loading="lazy"
                                         className="w-full h-full object-cover group-hover:opacity-75 transition-opacity"
@@ -747,13 +750,15 @@ export default function ProfileModal({
                                             );
                                             
                                             const userRef = doc(db, 'logym_users', user.uid);
-                                            const updatedProfile = { ...(userProfile || {}), gender: editGender, dob: editDob, name: safeName, username: newUsername };
+                                            const safeMedicalCondition = editMedicalCondition.trim();
+                                            const updatedProfile = { ...(userProfile || {}), gender: editGender, dob: editDob, name: safeName, username: newUsername, medicalCondition: safeMedicalCondition };
                                             
                                             const updatePayload = {
                                                 gender: editGender, 
                                                 dob: editDob, 
                                                 name: safeName,
                                                 username: newUsername,
+                                                medicalCondition: safeMedicalCondition,
                                                 "settings.userProfile": updatedProfile
                                             };
                                             
@@ -825,6 +830,10 @@ export default function ProfileModal({
                                     setIsSharingBadge(true);
                                     try {
                                         const postId = await shareAchievementToFeed(user.uid, user.name || user.email?.split('@')[0], user.photoURL, selectedAchievement);
+                                        if (!postId) {
+                                            await showAlert('Gagal membagikan pencapaian ke feed komunitas.', { type: 'error' });
+                                            return;
+                                        }
                                         setSelectedAchievement(null);
                                         // Switch to community feed and highlight the post
                                         setActiveTab('beranda');

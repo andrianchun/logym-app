@@ -40,9 +40,29 @@ const fetchAndParseGlb = async (url) => {
   });
 };
 
+const markSharedCacheResources = (root) => {
+  if (!root) return;
+  root.traverse((obj) => {
+    if (obj.geometry) obj.geometry.userData = { ...(obj.geometry.userData || {}), _sharedCacheResource: true };
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        m.userData = { ...(m.userData || {}), _sharedCacheResource: true };
+        ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach((k) => {
+          if (m[k]) m[k].userData = { ...(m[k].userData || {}), _sharedCacheResource: true };
+        });
+      });
+    }
+  });
+};
+
 const loadBaseGltfOnce = async (url) => {
   if (!baseGltfCache.has(url)) {
-    const p = fetchAndParseGlb(url).catch((err) => {
+    const p = fetchAndParseGlb(url).then((gltf) => {
+      markSharedCacheResources(gltf?.scene);
+      return gltf;
+    }).catch((err) => {
       baseGltfCache.delete(url);
       throw err;
     });
@@ -169,7 +189,7 @@ const applyGhostMaterial = (root) => {
   });
   root.traverse((obj) => {
     if (obj.isMesh) {
-      if (obj.material && obj.material !== ghostMat && typeof obj.material.dispose === 'function') {
+      if (obj.material && obj.material !== ghostMat && !obj.material.userData?._sharedCacheResource && typeof obj.material.dispose === 'function') {
         obj.material.dispose();
       }
       obj.material = ghostMat;
@@ -494,9 +514,9 @@ const disposeObjectTree = (root) => {
     }
   });
 
-  geometries.forEach((g) => g.dispose());
-  textures.forEach((t) => t.dispose());
-  materials.forEach((m) => m.dispose());
+  geometries.forEach((g) => { if (!g.userData?._sharedCacheResource) g.dispose(); });
+  textures.forEach((t) => { if (!t.userData?._sharedCacheResource) t.dispose(); });
+  materials.forEach((m) => { if (!m.userData?._sharedCacheResource) m.dispose(); });
 };
 
 const compute3DJointAngleDeg = (a, b, c) => {
@@ -638,6 +658,7 @@ export class Exercise3DEngine {
   }
 
   async load(config) {
+    const myLoadSeq = (this._loadSeq = (this._loadSeq || 0) + 1);
     this.config = config || this.config;
     if (this.config?.defaultTempo && !this._customTempoSet) {
       this.tempo = this.config.defaultTempo;
@@ -662,7 +683,7 @@ export class Exercise3DEngine {
         loadAnimGltfOnce(animUrl),
       ]);
 
-      if (this.disposed) return;
+      if (this.disposed || this._loadSeq !== myLoadSeq) return;
 
       const cloned = cloneSkinnedScene(baseGltf.scene);
       const rootGroup = new THREE.Group();
@@ -730,7 +751,7 @@ export class Exercise3DEngine {
       this._applyGhostTransform();
       this._emitStatus({ loading: false, usingFallback: false, error: null });
     } catch (err) {
-      if (this.disposed) return;
+      if (this.disposed || this._loadSeq !== myLoadSeq) return;
       this._mountProceduralFallback();
     }
 

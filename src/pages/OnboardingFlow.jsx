@@ -87,8 +87,8 @@ const OnboardingFlow = ({ t, theme, onComplete }) => {
       return c.tos && c.data && c.ai;
     }
     if (s.key === 'connect') return true;
-    if (s.key === 'identity') return answers.name?.trim().length > 0 && answers.gender;
-    if (s.key === 'biometrics') return isValidAge(answers.dob) && answers.height > 0 && answers.weight > 0;
+    if (s.key === 'identity') return answers.name?.trim().length > 0 && answers.gender && isValidAge(answers.dob);
+    if (s.key === 'biometrics') return answers.height > 0 && answers.weight > 0;
 
     return true;
   };
@@ -106,12 +106,14 @@ const OnboardingFlow = ({ t, theme, onComplete }) => {
           dob: answers.dob,
           weight: Number(answers.weight),
           height: Number(answers.height),
+          targetWeight: answers.targetWeight ? Number(answers.targetWeight) : undefined,
           activityLevel: docSnap.exists() && docSnap.data().activityLevel ? docSnap.data().activityLevel : 'moderate',
           physical: {
             dob: answers.dob,
             gender: answers.gender,
             height: Number(answers.height),
             weight: Number(answers.weight),
+            targetWeight: answers.targetWeight ? Number(answers.targetWeight) : undefined,
             fromLomeal
           },
           consents: { 

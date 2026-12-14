@@ -195,19 +195,13 @@ export const toggleLike = async (postId, userId, postOwnerId, fromUserName = nul
   const snap = await getDoc(postRef);
   if (!snap.exists()) return;
   const liked = (snap.data().likedBy || []).includes(userId);
-  const postOwnerName = snap.data().userName;
-  const postOwnerPhoto = snap.data().userPhoto;
 
   if (liked) {
     await updateDoc(postRef, { likes: increment(-1), likedBy: arrayRemove(userId) });
-    if (postOwnerId && postOwnerId !== userId) {
-      await updateLeaderboardScore(postOwnerId, postOwnerName, postOwnerPhoto, -1);
-    }
   } else {
     await updateDoc(postRef, { likes: increment(1), likedBy: arrayUnion(userId) });
     if (postOwnerId && postOwnerId !== userId) {
       await sendNotification(postOwnerId, { type: 'like', fromUserId: userId, fromUserName, fromUserPhoto, postId });
-      await updateLeaderboardScore(postOwnerId, postOwnerName, postOwnerPhoto, 1);
     }
   }
   return !liked;
@@ -508,17 +502,18 @@ export const updateUserProfileInFeed = async (userId, newName, newPhoto, newUser
     }
 
     // 2. Update all posts in community_posts — WriteBatch maksimal 500 operasi, pecah per 450
-    const postsQuery = query(collection(db, 'logym_community_posts'), where('userId', '==', userId), limit(450));
-    const snap = await getDocs(postsQuery);
-
     const postUpdate = {};
     if (newName !== undefined) postUpdate.userName = newName;
     if (newPhoto !== undefined) postUpdate.userPhoto = newPhoto;
 
-    for (let i = 0; i < snap.docs.length; i += 450) {
-      const batch = writeBatch(db);
-      snap.docs.slice(i, i + 450).forEach((d) => batch.update(d.ref, postUpdate));
-      await batch.commit();
+    if (Object.keys(postUpdate).length > 0) {
+      const postsQuery = query(collection(db, 'logym_community_posts'), where('userId', '==', userId), limit(450));
+      const snap = await getDocs(postsQuery);
+      for (let i = 0; i < snap.docs.length; i += 450) {
+        const batch = writeBatch(db);
+        snap.docs.slice(i, i + 450).forEach((d) => batch.update(d.ref, postUpdate));
+        await batch.commit();
+      }
     }
   } catch (err) {
     console.error('Gagal update user profile in feed:', err);
@@ -539,7 +534,14 @@ export const searchUsers = async (searchQuery) => {
     const snap1 = await getDocs(usernameQ);
     snap1.forEach(doc => {
       const data = doc.data();
-      resultsMap.set(doc.id, { id: doc.id, name: data.name || 'Pengguna', photoUrl: data.photoUrl || data.photoURL || null, username: data.username || null });
+      resultsMap.set(doc.id, {
+        id: doc.id,
+        name: data.name || 'Pengguna',
+        photoUrl: data.photoUrl || data.photoURL || null,
+        username: data.username || null,
+        totalWorkouts: data.totalWorkouts ?? 0,
+        level: data.level ?? null,
+      });
     });
 
     // 2. Search by name (Capitalized First Letter)
@@ -549,7 +551,14 @@ export const searchUsers = async (searchQuery) => {
     snap2.forEach(doc => {
       if (!resultsMap.has(doc.id)) {
         const data = doc.data();
-        resultsMap.set(doc.id, { id: doc.id, name: data.name || 'Pengguna', photoUrl: data.photoUrl || data.photoURL || null, username: data.username || null });
+        resultsMap.set(doc.id, {
+          id: doc.id,
+          name: data.name || 'Pengguna',
+          photoUrl: data.photoUrl || data.photoURL || null,
+          username: data.username || null,
+          totalWorkouts: data.totalWorkouts ?? 0,
+          level: data.level ?? null,
+        });
       }
     });
 

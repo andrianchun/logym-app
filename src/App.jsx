@@ -29,7 +29,6 @@ import AuthPage from './pages/AuthPage';
 import OnboardingFlow from './pages/OnboardingFlow';
 import DashboardTab from './pages/DashboardTab';
 import WorkoutTab from './pages/WorkoutTab';
-import EditModeTab from './pages/EditModeTab';
 import CalendarTab from './pages/CalendarTab';
 import ProgressTab from './pages/ProgressTab';
 import DatabaseTab from './pages/DatabaseTab';
@@ -59,13 +58,14 @@ import { hcAvailable, hcRequestPermissions, hcReadRange, hcBackfillHistory, hcRe
 import { bumpExercisePopularity } from './utils/exercisePopularity';
 import { rapikanNamaProgram, rapikanNamaSesi, pertahankanNamaSesi } from './utils/programNaming';
 import useDialog from './hooks/useDialog';
-import { useI18n, useDomPhraseTranslator } from './utils/i18n';
+import { WORLD_LANGUAGES, useI18n, useDomPhraseTranslator } from './utils/i18n';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import UpdaterAlert from './components/UpdaterAlert';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import { getLocalYMD, resolveProjectedProgramId, isLomealOwned, resolveLoggedExercise, splitSessionLogs, buildLogymSyncPayload, defaultMasterExercises, defaultPrograms, defaultWarmupVideos, defaultCooldownVideos, getDayWorkouts, countMissedScheduledDays, canonicalizeExercise, findMatchingMasterExercise } from './data/constants';
-import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory, compactExerciseSnapshot, compactWorkout, buildBioDataWirePayload, buildServerCompactionPatch, buildEmergencyYearCompactPatch, estimateFirestoreBytes, isDocSizeLimitError, formatCloudErrorToast, sessionContentFingerprint, isSessionAlreadyCompleted, shouldRestoreRemoteSession } from './utils/historySync';
+import { serializeDay, dayFingerprint, migrateBaseline, reconcileHistory, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, stableStringify, mergeBackupIntoHistory, sessionsPendingSave, compactDayBioData, compactYearHistory, compactExerciseSnapshot, compactWorkout, buildBioDataWirePayload, buildServerCompactionPatch, buildEmergencyYearCompactPatch, estimateFirestoreBytes, isDocSizeLimitError, formatCloudErrorToast, sessionContentFingerprint, isSessionAlreadyCompleted, shouldRestoreRemoteSession, canTakeMainServerField } from './utils/historySync';
 import { useBleManager } from './hooks/useBleManager';
+import { countCustomPrograms, shouldSuppressAchievementPopup } from './utils/achievementGuard';
 import { bolehSync, gabungAntrean } from './utils/hcSchedule';
 import { Loader2, Download, X, RotateCcw } from 'lucide-react';
 
@@ -88,6 +88,18 @@ import { Loader2, Download, X, RotateCcw } from 'lucide-react';
 import { readCache, writeCache, freeLocalStorageSpace, pruneHistoryForLocalCache } from './utils/storageCache.js';
 import { buildHexaPrefsPatch, resolveLangForApp, resolveThemeForApp, shouldApplyRemotePref } from './utils/hexaPrefs';
 
+const compareSemver = (a, b) => {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const dbv = pb[i] || 0;
+    if (da !== dbv) return da - dbv;
+  }
+  return 0;
+};
+
 // Jalankan pembersihan awal saat boot untuk memastikan tersisa ruang lega untuk Firestore
 freeLocalStorageSpace();
 
@@ -104,6 +116,8 @@ export default function App() {
   const [isDataLoaded, setIsDataLoaded] = useState(!!__previewUser || !!__cachedUser);
   const [isHistoryLoaded, setIsHistoryLoaded] = useState(!!__previewUser || !!__cachedUser);
   const [hasSyncedHistory, setHasSyncedHistory] = useState(false);
+  const [hasSyncedMain, setHasSyncedMain] = useState(false);
+  const achievementsHydratedUidRef = useRef(null);
   const [isInitialSplash, setIsInitialSplash] = useState(true);
   useEffect(() => {
     const splashTimer = setTimeout(() => {
@@ -120,7 +134,7 @@ export default function App() {
     if (!user?.uid) { setLomealToday(null); setLomealTargets(null); }
   }, [user?.uid]);
 
-  const [otaState, setOtaState] = useState({ open: false, force: false, url: '', version: '', notes: '' });
+  const [otaState, setOtaState] = useState({ open: false, force: false, url: '', version: '', notes: '', isApk: false });
   const [currentVer, setCurrentVer] = useState(__APP_VERSION__);
   const [downloadProgress, setDownloadProgress] = useState(null);
   // Izin "Install unknown apps" belum diberikan / pemasangan gagal — dua-duanya butuh penjelasan
@@ -140,15 +154,16 @@ export default function App() {
         const res = await fetch(`${otaUrl}?t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          if (data.ota_version && data.ota_version !== installedVer) {
+          if (data.ota_version && compareSemver(data.ota_version, installedVer) > 0) {
             if (data.is_apk && !isNative) {
               return; 
             }
             const dismissed = localStorage.getItem('logym_dismissed_ota');
+            const isApk = Boolean(data.is_apk);
             if (!data.is_forced && dismissed === data.ota_version) {
-              setOtaState(prev => ({ ...prev, open: false, force: data.is_forced, url: data.ota_url, version: data.ota_version, notes: data.release_notes }));
+              setOtaState(prev => ({ ...prev, open: false, force: data.is_forced, url: data.ota_url, version: data.ota_version, notes: data.release_notes, isApk }));
             } else {
-              setOtaState({ open: true, force: data.is_forced, url: data.ota_url, version: data.ota_version, notes: data.release_notes });
+              setOtaState({ open: true, force: data.is_forced, url: data.ota_url, version: data.ota_version, notes: data.release_notes, isApk });
             }
           } else {
             setOtaState(prev => ({ ...prev, open: false }));
@@ -328,12 +343,6 @@ export default function App() {
     ApkInstallerPlugin.openInstallSettings().catch(() => {});
   }, [apkPermissionAsk, showOtaAlert]);
 
-  useEffect(() => {
-    if (!apkError) return;
-    const pesan = apkError;
-    setApkError(null);
-    showOtaAlert(pesan, { title: 'Pembaruan gagal', type: 'error' });
-  }, [apkError, showOtaAlert]);
   const [language, setLanguage] = useState(() => readCache('__CACHED_LANGUAGE', 'ID'));
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -1037,7 +1046,6 @@ export default function App() {
   }, []);
 
   const [focusRoutineId, setFocusRoutineId] = useState(null);
-  const [isEditingMode, setIsEditingMode] = useState(false);
 
 
   const [isWorkoutActive, setIsWorkoutActive] = useState(false);
@@ -1190,6 +1198,12 @@ export default function App() {
 
     const handleUrlParams = async () => {
       const params = new URLSearchParams(window.location.search);
+      const p = params.get('p');
+      if (p) {
+        setHighlightPostId(p);
+        setProfileForceTab('beranda');
+        setShowProfileModal(true);
+      }
       const u = params.get('u');
       if (u) {
         if (u.length > 20) {
@@ -1369,66 +1383,105 @@ export default function App() {
   }, [plateauInsights, reminderEnabled, logyPersona, defaultReminderTime, user?.uid]);
 
   const handleAcceptAiProgram = React.useCallback(async (programData) => {
-    const isUpdate = programData.action === 'update' && programData.targetPlanId;
-    const planId = isUpdate ? programData.targetPlanId : `plan_ai_${Date.now()}`;
+    try {
+      if (!programData || !Array.isArray(programData.routines) || programData.routines.length === 0) {
+        await showAiAlert('Format program AI tidak lengkap (tidak ada rutinitas).', { type: 'error' });
+        return false;
+      }
 
-    // Nama plan yang SUDAH ADA selalu menang saat mengedit — user boleh rename, Logy tidak boleh
-    // menimpanya balik. Nama baru dari AI dirapikan dulu ("Program Full Body 3 Hari Logym" ->
-    // "Full Body"); lihat programNaming.js.
-    const rutinLama = isUpdate ? programs.filter(p => p.planId === planId) : [];
-    const existingPlanName = isUpdate
-      ? rutinLama[0]?.planName || rapikanNamaProgram(programData.planName, 'Program AI')
-      : rapikanNamaProgram(programData.planName, 'Program AI');
+      const isUpdate = programData.action === 'update' && programData.targetPlanId;
+      const planId = isUpdate ? programData.targetPlanId : `plan_ai_${Date.now()}`;
 
-    const ts = Date.now();
-    const routines = (programData.routines || []).map((r, i) => {
-      const exercises = (r.exercises || []).map((ex, j) => {
-        const matchedEx = exerciseLibrary.find(
-          e => e.name.toLowerCase() === ex.name.toLowerCase()
-        ) || exerciseLibrary[0];
+      const rutinLama = isUpdate ? programs.filter(p => p.planId === planId) : [];
+      const existingPlanName = isUpdate
+        ? rutinLama[0]?.planName || rapikanNamaProgram(programData.planName, 'Program AI')
+        : rapikanNamaProgram(programData.planName, 'Program AI');
+
+      const cachedOnline = getCachedExercises() || [];
+      const newLibraryItems = [];
+      const ts = Date.now();
+      const routines = programData.routines.map((r, i) => {
+        const exercises = (r.exercises || []).filter(ex => ex && ex.name).map((ex, j) => {
+          const canon = canonicalizeExercise(ex);
+          let matchedEx = findMatchingMasterExercise(canon, exerciseLibrary || []);
+          if (!matchedEx) {
+            const masterMatch = findMatchingMasterExercise(canon, defaultMasterExercises || []);
+            const onlineMatch = masterMatch ? null : findMatchingMasterExercise(canon, cachedOnline);
+            const foundExternal = masterMatch || onlineMatch;
+            if (foundExternal) {
+              const newLibId = foundExternal.id || `edb_${ts}_${i}_${j}`;
+              matchedEx = { ...foundExternal, id: newLibId };
+              if (!newLibraryItems.some(n => n.name?.toLowerCase() === matchedEx.name?.toLowerCase())) {
+                newLibraryItems.push(matchedEx);
+              }
+            }
+          }
+          if (!matchedEx) {
+            matchedEx = {
+              id: `custom_ai_${ts}_${i}_${j}`,
+              name: ex.name,
+              target: Array.isArray(ex.target) ? ex.target : (ex.target ? [ex.target] : ['Full Body']),
+              type: ex.type || 'weight',
+              defaultWeight: 0,
+              equipment: ex.equipment || 'Body Weight',
+              ytVideo: ''
+            };
+          }
+          const resolvedId = matchedEx.id || `ex_${ts}_${i}_${j}`;
+          return {
+            id: `${resolvedId}_r${i}_e${j}_${ts}`,
+            originalId: resolvedId,
+            ...(matchedEx.exerciseId ? { exerciseId: matchedEx.exerciseId } : {}),
+            name: matchedEx.name || ex.name,
+            sets: parseInt(ex.sets, 10) || 3,
+            reps: parseInt(ex.reps, 10) || 10,
+            target: matchedEx.target || [],
+            type: matchedEx.type || 'weight',
+            defaultWeight: matchedEx.defaultWeight || 0,
+            equipment: matchedEx.equipment || 'Body Weight',
+            ytVideo: matchedEx.ytVideo || ''
+          };
+        });
+        const assignedDays = Array.isArray(r.assignedDays)
+          ? r.assignedDays
+          : (typeof r.assignedDays === 'string' && r.assignedDays.trim() ? [r.assignedDays.trim()] : []);
         return {
-          id: `${matchedEx.id}_r${i}_e${j}_${ts}`,
-          name: matchedEx.name,
-          sets: parseInt(ex.sets) || 3,
-          reps: parseInt(ex.reps) || 10,
-          target: matchedEx.target || [],
-          type: matchedEx.type || 'weight',
-          defaultWeight: matchedEx.defaultWeight || 0,
-          equipment: matchedEx.equipment || 'Body Weight',
-          ytVideo: matchedEx.ytVideo || ''
+          id: `routine_ai_${ts}_${i}`,
+          planId,
+          planName: existingPlanName,
+          assignedDays,
+          name: rapikanNamaSesi(r.name, `Sesi ${i + 1}`),
+          exercises,
+          restTime: r.restTime || 120,
+          source: 'ai'
         };
       });
-      return {
-        id: `routine_ai_${ts}_${i}`,
-        planId,
-        planName: existingPlanName,
-        assignedDays: Array.isArray(r.assignedDays) ? r.assignedDays : [],
-        // Nama hari dibuang dari nama sesi ("Rabu: Full Body A" -> "Full Body A"); harinya
-        // ditampilkan sebagai badge terpisah di kartu program.
-        name: rapikanNamaSesi(r.name, `Sesi ${i + 1}`),
-        exercises,
-        restTime: r.restTime || 120,
-        source: 'ai'
-      };
-    });
 
-    // Sesi yang sudah di-rename user tidak boleh balik ke nama karangan AI saat program diedit.
-    const routinesFinal = isUpdate ? pertahankanNamaSesi(routines, rutinLama) : routines;
+      if (newLibraryItems.length > 0) {
+        setExerciseLibrary(prev => {
+          const existingNames = new Set((prev || []).map(e => (e.name || '').toLowerCase()));
+          const additions = newLibraryItems.filter(n => n.name && !existingNames.has(n.name.toLowerCase()));
+          return additions.length > 0 ? [...(prev || []), ...additions] : prev;
+        });
+      }
 
-    try {
+      const routinesFinal = isUpdate ? pertahankanNamaSesi(routines, rutinLama) : routines;
       if (isUpdate) {
         setPrograms(prev => [...routinesFinal, ...prev.filter(p => p.planId !== planId)]);
+        setActivePlanIds(prev => (prev.includes(planId) ? prev : [...prev.filter(id => id !== 'custom'), planId]));
         await showAiAlert('Program berhasil diperbarui sesuai saran Coach Logy!', { type: 'success' });
       } else {
         setPrograms(prev => [...routinesFinal, ...prev]);
         setActivePlanIds(prev => [...prev.filter(id => id !== 'custom'), planId]);
-        await showAiAlert('Program AI berhasil disimpan dan diaktifkan! 🧠', { type: 'success' });
+        await showAiAlert('Program AI berhasil disimpan dan diaktifkan!', { type: 'success' });
       }
+      return true;
     } catch (e) {
       console.error(e);
       await showAiAlert('Terjadi kesalahan saat memproses program AI.', { type: 'error' });
+      return false;
     }
-  }, [exerciseLibrary, programs, showAiAlert, setPrograms, setActivePlanIds]);
+  }, [exerciseLibrary, programs, showAiAlert, setPrograms, setActivePlanIds, setExerciseLibrary]);
   const [connectedApps, setConnectedApps] = useState(() => {
       const saved = localStorage.getItem('lyfit_connectedApps');
       return saved ? JSON.parse(saved) : { healthconnect: false, applehealth: false };
@@ -1518,18 +1571,25 @@ export default function App() {
       Notification.requestPermission();
     }
 
+    let notifHandle = null;
     if (Capacitor.isNativePlatform()) {
       LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
-        if (notification.notification.id === 9999) {
+        const extraType = notification?.notification?.extra?.type;
+        if (notification?.notification?.id === 9999) {
           setMountedTabs(prev => (prev.has('workout') ? prev : new Set([...prev, 'workout'])));
           _setActiveTab('workout');
           if (sessionToRunRef.current) {
             setFocusWorkoutId(sessionToRunRef.current);
             setIsImmersiveMode(true);
           }
+        } else if (extraType === 'logy_chat' || extraType === 'insight') {
+          setShowAiChat(true);
         }
-      });
+      }).then((h) => { notifHandle = h; }).catch(() => {});
     }
+    return () => {
+      if (notifHandle) notifHandle.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -1972,6 +2032,10 @@ export default function App() {
           setIsDataLoaded(false);
           setIsHistoryLoaded(false);
           setHasSyncedHistory(false);
+          setHasSyncedMain(false);
+          hasSyncedMainRef.current = false;
+          achievementsHydratedUidRef.current = null;
+          setUnlockedAchievementsPopup([]);
           setHistoryBaseline(null);
           setMainBaseline(null);
           localStorage.removeItem('__CACHED_HISTORY');
@@ -1991,12 +2055,18 @@ export default function App() {
         localStorage.removeItem('__CACHED_UID');
         localStorage.removeItem('__CACHED_USER_NAME');
         localStorage.removeItem('__CACHED_USER_PHOTO');
+        localStorage.removeItem('__CACHED_ACHIEVEMENTS');
         setHistoryBaseline(null);
         setMainBaseline(null);
         setUser(null);
         setIsDataLoaded(true);
         setIsHistoryLoaded(true);
         setHasSyncedHistory(false);
+        setHasSyncedMain(false);
+        hasSyncedMainRef.current = false;
+        achievementsHydratedUidRef.current = null;
+        setUserAchievements([]);
+        setUnlockedAchievementsPopup([]);
         setHistory({});
         setPrograms(defaultPrograms);
         setExerciseLibrary(defaultMasterExercises);
@@ -2059,11 +2129,6 @@ export default function App() {
   }, [cloudSaveError, cloudErrorToast]);
 
   const mainBaselineRef = useRef(null);
-  const takeServer = (key, prev) => {
-     const base = mainBaselineRef.current?.[key];
-     if (base === undefined) return true; 
-     return stableStringify(prev) === base;
-  };
   const setMainBaseline = (next) => { mainBaselineRef.current = next; };
   const markMainBaseline = (key, val) => {
     if (val === undefined) return;
@@ -2088,11 +2153,12 @@ export default function App() {
     let unsubscribeHistory = null;
 
     hasSyncedMainRef.current = false;
+    setHasSyncedMain(false);
     hasSyncedHistoryRef.current = false;
     setHasSyncedHistory(false);
     lastLogymSyncRef.current = '';
 
-    if (localStorage.getItem('__PREVIEW_USER')) { setIsDataLoaded(true); setIsHistoryLoaded(true); setHasSyncedHistory(true); return; }
+    if (localStorage.getItem('__PREVIEW_USER')) { setIsDataLoaded(true); setIsHistoryLoaded(true); setHasSyncedHistory(true); setHasSyncedMain(true); return; }
 
     const activeUid = user?.uid;
 
@@ -2111,6 +2177,17 @@ export default function App() {
           isUpdatingMainFromServerRef.current = true;
           try {
             const data = docSnap.data();
+            const isLiveMainSnap = !docSnap.metadata.fromCache;
+            const prevBaselineSnapshot = { ...(mainBaselineRef.current || {}) };
+            const applyServerField = (key, setter, serverVal, { skipIfEqual = false } = {}) => {
+              const serverStr = stableStringify(cleanFirestoreData(serverVal));
+              setter(prev => {
+                if (!canTakeMainServerField(prev, prevBaselineSnapshot[key])) return prev;
+                if (isLiveMainSnap) markMainBaseline(key, serverVal);
+                if (skipIfEqual && stableStringify(cleanFirestoreData(prev)) === serverStr) return prev;
+                return serverVal;
+              });
+            };
 
             if (data?.logymSync?.today && !lastLogymSyncRef.current) {
               lastLogymSyncRef.current = getLogymSyncKey(data);
@@ -2185,8 +2262,10 @@ export default function App() {
               console.log("Migrasi sukses! History dipindahkan ke history_years.");
             }
 
-            if (data.programs && Array.isArray(data.programs) && data.programs.length > 0) {
-              const parsedPrograms = typeof data.programs === 'string' ? JSON.parse(data.programs) : data.programs;
+            const parsedPrograms = data.programs
+              ? (typeof data.programs === 'string' ? JSON.parse(data.programs) : data.programs)
+              : null;
+            if (Array.isArray(parsedPrograms) && parsedPrograms.length > 0) {
               const DEFAULT_DAYS = { 'prog-1': ['Sel'], 'prog-2': ['Rab'], 'prog-3': ['Jum'], 'prog-4': ['Min'] };
               const migratedPrograms = parsedPrograms.map(p => ({
                 ...p,
@@ -2205,10 +2284,7 @@ export default function App() {
                   return canonicalizeExercise(ex);
                 }) : []
               }));
-              setPrograms(prev => (!takeServer('programs', prev) || JSON.stringify(prev) === JSON.stringify(migratedPrograms)) ? prev : migratedPrograms);
-              if (!docSnap.metadata.fromCache && mainBaselineRef.current?.programs === undefined) {
-                markMainBaseline('programs', migratedPrograms);
-              }
+              applyServerField('programs', setPrograms, migratedPrograms, { skipIfEqual: true });
             }
             if (data.exerciseLibrary) {
               const parsedLib = typeof data.exerciseLibrary === 'string' ? JSON.parse(data.exerciseLibrary) : data.exerciseLibrary;
@@ -2229,23 +2305,16 @@ export default function App() {
                   }
               });
 
-              setExerciseLibrary(prev => (!takeServer('exerciseLibrary', prev) || JSON.stringify(prev) === JSON.stringify(migratedLib)) ? prev : migratedLib);
-              if (!docSnap.metadata.fromCache && mainBaselineRef.current?.exerciseLibrary === undefined) {
-                markMainBaseline('exerciseLibrary', migratedLib);
-              }
+              applyServerField('exerciseLibrary', setExerciseLibrary, migratedLib, { skipIfEqual: true });
             }
             if (data.settings) {
               const parsedSettings = typeof data.settings === 'string' ? JSON.parse(data.settings) : data.settings;
-              const isLiveMainSnap = !docSnap.metadata.fromCache;
-              const seedMainIfUnset = (k, v) => {
-                if (isLiveMainSnap && mainBaselineRef.current?.[k] === undefined) markMainBaseline(k, v);
-              };
 
-              if (parsedSettings.theme) {
+              if (parsedSettings.theme && hexaPrefsAppliedRef.current.themeAt === 0) {
                 setTheme(parsedSettings.theme);
                 if (isLiveMainSnap) markMainBaseline('theme', parsedSettings.theme);
               }
-              if (parsedSettings.language) {
+              if (parsedSettings.language && hexaPrefsAppliedRef.current.langAt === 0) {
                 const normLang = parsedSettings.language.toUpperCase();
                 setLanguage(normLang);
                 if (isLiveMainSnap) markMainBaseline('language', normLang);
@@ -2262,13 +2331,11 @@ export default function App() {
                 setDefaultRestTime(parsedSettings.defaultRestTime);
                 if (isLiveMainSnap) markMainBaseline('defaultRestTime', parsedSettings.defaultRestTime);
               }
-              if (parsedSettings.warmupVideos) {
-                setWarmupVideos(prev => takeServer('warmupVideos', prev) ? parsedSettings.warmupVideos : prev);
-                seedMainIfUnset('warmupVideos', parsedSettings.warmupVideos);
+              if (parsedSettings.warmupVideos !== undefined) {
+                applyServerField('warmupVideos', setWarmupVideos, parsedSettings.warmupVideos);
               }
-              if (parsedSettings.cooldownVideos) {
-                setCooldownVideos(prev => takeServer('cooldownVideos', prev) ? parsedSettings.cooldownVideos : prev);
-                seedMainIfUnset('cooldownVideos', parsedSettings.cooldownVideos);
+              if (parsedSettings.cooldownVideos !== undefined) {
+                applyServerField('cooldownVideos', setCooldownVideos, parsedSettings.cooldownVideos);
               }
               if (parsedSettings.weekStartDay !== undefined) {
                 setWeekStartDay(parsedSettings.weekStartDay);
@@ -2306,29 +2373,36 @@ export default function App() {
                       }
                       return g;
                   });
-                  setGymProfiles(prev => takeServer('gymProfiles', prev) ? migratedProfiles : prev);
-                  seedMainIfUnset('gymProfiles', migratedProfiles);
+                  applyServerField('gymProfiles', setGymProfiles, migratedProfiles);
               }
               if (parsedSettings.activeGymId) {
-                setActiveGymId(prev => takeServer('activeGymId', prev) ? parsedSettings.activeGymId : prev);
-                seedMainIfUnset('activeGymId', parsedSettings.activeGymId);
+                applyServerField('activeGymId', setActiveGymId, parsedSettings.activeGymId);
               }
               if (parsedSettings.activityTargets) {
-                setActivityTargets(prev => takeServer('activityTargets', prev) ? parsedSettings.activityTargets : prev);
-                seedMainIfUnset('activityTargets', parsedSettings.activityTargets);
+                applyServerField('activityTargets', setActivityTargets, parsedSettings.activityTargets);
               }
 
               const resolvedPlanIds = parsedSettings.activePlanIds
                 ? parsedSettings.activePlanIds
                 : (parsedSettings.activePlanId ? [parsedSettings.activePlanId] : ['custom']);
-              setActivePlanIds(prev => takeServer('activePlanIds', prev) ? resolvedPlanIds : prev);
-              seedMainIfUnset('activePlanIds', resolvedPlanIds);
+              applyServerField('activePlanIds', setActivePlanIds, resolvedPlanIds);
 
-              setUserProfile(prev => {
-                 if (!takeServer('userProfile', prev)) return prev;
-                 return parsedSettings.userProfile || null;
-              });
-              seedMainIfUnset('userProfile', parsedSettings.userProfile || null);
+              const rootFallbackProfile = (data.name || data.gender || data.dob || data.username || data.physical)
+                ? cleanFirestoreData({
+                    name: data.name || data.physical?.name,
+                    username: data.username,
+                    gender: data.gender || data.physical?.gender,
+                    dob: data.dob || data.physical?.dob,
+                    weight: data.weight ?? data.physical?.weight,
+                    height: data.height ?? data.physical?.height,
+                    targetWeight: data.targetWeight ?? data.physical?.targetWeight,
+                    activityLevel: data.activityLevel,
+                    medicalCondition: data.medicalCondition,
+                    hasCompletedOnboarding: Boolean(data.onboardingCompleted),
+                  })
+                : null;
+              const resolvedProfile = parsedSettings.userProfile || rootFallbackProfile || null;
+              applyServerField('userProfile', setUserProfile, resolvedProfile);
               
               let migratedKeys = parsedSettings.userApiKeys || [];
               if (migratedKeys.length === 0) {
@@ -2336,31 +2410,31 @@ export default function App() {
                   if (parsedSettings.userGeminiApiKey && parsedSettings.userGeminiApiKey !== parsedSettings.userApiKey) migratedKeys.push(parsedSettings.userGeminiApiKey);
               }
               migratedKeys = migratedKeys.filter(k => k && k.trim());
-              setUserApiKeys(prev => takeServer('userApiKeys', prev) ? migratedKeys : prev);
-              seedMainIfUnset('userApiKeys', migratedKeys);
+              applyServerField('userApiKeys', setUserApiKeys, migratedKeys);
 
               const resolvedPersona = parsedSettings.logyPersona || 'santai';
               const resolvedCustomInstr = parsedSettings.logyCustomInstruction || '';
               const resolvedMemory = Array.isArray(parsedSettings.logyMemory) ? parsedSettings.logyMemory : [];
               setLogyPersona(resolvedPersona);
               setLogyCustomInstruction(resolvedCustomInstr);
-              setLogyMemory(prev => takeServer('logyMemory', prev) ? resolvedMemory : prev);
+              applyServerField('logyMemory', setLogyMemory, resolvedMemory);
               if (isLiveMainSnap) {
                 markMainBaseline('logyPersona', resolvedPersona);
                 markMainBaseline('logyCustomInstruction', resolvedCustomInstr);
               }
-              seedMainIfUnset('logyMemory', resolvedMemory);
             }
             if (Array.isArray(data.userAchievements)) {
               setUserAchievements(prev => Array.from(new Set([...(prev || []), ...data.userAchievements])));
-              if (!docSnap.metadata.fromCache && mainBaselineRef.current?.userAchievements === undefined) {
-                markMainBaseline('userAchievements', data.userAchievements);
-              }
+            }
+            if (!docSnap.metadata.fromCache && mainBaselineRef.current?.userAchievements === undefined) {
+              markMainBaseline('userAchievements', Array.isArray(data.userAchievements) ? data.userAchievements : []);
             }
             setUser(prev => {
                 if (!prev) return prev;
                 const next = {
                     ...prev,
+                    ...(data.photoURL ? { photoURL: data.photoURL } : {}),
+                    ...(data.name && !prev.name ? { name: data.name } : {}),
                     ...(data.lastPhotoUpdate !== undefined && { lastPhotoUpdate: data.lastPhotoUpdate }),
                     ...(data.customCardBg !== undefined && { customCardBg: data.customCardBg }),
                     ...(data.customCardSettings !== undefined && { customCardSettings: data.customCardSettings }),
@@ -2370,6 +2444,9 @@ export default function App() {
                 };
                 return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
             });
+            if (data.photoURL) {
+              localStorage.setItem('__CACHED_USER_PHOTO', data.photoURL);
+            }
             if (data.onboardingCompleted && user.uid) {
               localStorage.setItem(`lyfit_onboarding_completed_${user.uid}`, 'true');
             }
@@ -2379,7 +2456,10 @@ export default function App() {
           }
 
           setIsDataLoaded(true);
-          if (!docSnap.metadata.fromCache) hasSyncedMainRef.current = true;
+          if (!docSnap.metadata.fromCache) {
+            hasSyncedMainRef.current = true;
+            setHasSyncedMain(true);
+          }
           releaseMainServerUpdateGuard();
         } else {
           const alreadyDone = user?.uid ? localStorage.getItem(`lyfit_onboarding_completed_${user.uid}`) === 'true' : false;
@@ -2387,7 +2467,10 @@ export default function App() {
             setIsFreshAccount(true);
           }
           setIsDataLoaded(true);
-          if (!docSnap.metadata.fromCache) hasSyncedMainRef.current = true;
+          if (!docSnap.metadata.fromCache) {
+            hasSyncedMainRef.current = true;
+            setHasSyncedMain(true);
+          }
         }
       }, (error) => {
         console.error("Gagal menarik data utama (transport):", error);
@@ -2400,6 +2483,17 @@ export default function App() {
            isUpdatingHistoryFromServerRef.current = true;
            try {
              const data = docSnap.data();
+            const isLiveMainSnap = !docSnap.metadata.fromCache;
+            const prevBaselineSnapshot = { ...(mainBaselineRef.current || {}) };
+            const applyServerField = (key, setter, serverVal, { skipIfEqual = false } = {}) => {
+              const serverStr = stableStringify(cleanFirestoreData(serverVal));
+              setter(prev => {
+                if (!canTakeMainServerField(prev, prevBaselineSnapshot[key])) return prev;
+                if (isLiveMainSnap) markMainBaseline(key, serverVal);
+                if (skipIfEqual && stableStringify(cleanFirestoreData(prev)) === serverStr) return prev;
+                return serverVal;
+              });
+            };
 
              // Self-healing server compaction: pindai snapshot MENTAH dari server SEBELUM
              // reconcileHistory merampingkannya di memori. Tanpa ini, log intraday >14 hari
@@ -2471,12 +2565,14 @@ export default function App() {
       getDoc(doc(db, "logym_users", activeUid, "history_years", prevYear))
         .then(snap => {
           if (!snap.exists()) return;
+          isUpdatingHistoryFromServerRef.current = true;
           setHistory(prev => {
             const { next, baseline, kept } = reconcileHistory(prev, snap.data(), lastSavedHistoryJson.current, prevYear);
             setHistoryBaseline(baseline);
             if (kept.length > 0) console.log(`[Sync] ${prevYear}: perubahan lokal dipertahankan:`, kept);
             return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
           });
+          releaseHistoryServerUpdateGuard();
         })
         .catch(e => console.warn(`Gagal menarik history ${prevYear}:`, e));
 
@@ -2516,7 +2612,7 @@ export default function App() {
         }
       }
       if (shouldApplyRemotePref(prefs.langUpdatedAt, hexaPrefsAppliedRef.current.langAt)) {
-        const nextLang = resolveLangForApp(prefs.lang);
+        const nextLang = resolveLangForApp(prefs.lang, WORLD_LANGUAGES.map(l => l.code));
         if (nextLang) {
           hexaPrefsAppliedRef.current.langAt = prefs.langUpdatedAt;
           if (nextLang !== languageRef.current) setLanguage(nextLang);
@@ -2538,12 +2634,14 @@ export default function App() {
       const snap = await getDoc(doc(db, "logym_users", user.uid, "history_years", yr));
       if (snap.exists()) {
         const yearData = snap.data();
+        isUpdatingHistoryFromServerRef.current = true;
         setHistory(prev => {
           const { next, baseline, kept } = reconcileHistory(prev, yearData, lastSavedHistoryJson.current, yr);
           setHistoryBaseline(baseline);
           if (kept.length > 0) console.log(`[Sync] ${yr}: riwayat lampau dimuat:`, kept);
           return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
         });
+        releaseHistoryServerUpdateGuard();
       }
     } catch (e) {
       console.warn(`Gagal memuat arsip riwayat tahun ${yr}:`, e);
@@ -2580,7 +2678,7 @@ export default function App() {
         // untuk pekerjaan yang tidak ada adalah alarm palsu, dan alarm palsu membuat alarm yang
         // sungguhan berhenti dipercaya. Sekarang berputar hanya kalau ada yang benar-benar
         // menunggu dikirim.
-        if (!hasSyncedMainRef.current) {
+        if (!hasSyncedMainRef.current || !mainBaselineRef.current) {
           retryTimer = setTimeout(attemptSave, 2000);
           setSyncStatus('syncing');
           return;
@@ -3047,13 +3145,19 @@ export default function App() {
   }, [userAchievements, user?.uid]);
 
   useEffect(() => {
-    if (history === historyRef.current || !isDataLoaded) return;
+    if (!user?.uid || !isDataLoaded || !isHistoryLoaded || !hasSyncedMain || !hasSyncedHistory) return;
+    const isInitialHydration = achievementsHydratedUidRef.current !== user.uid;
+    if (!isInitialHydration && history === historyRef.current) return;
+
     const timer = setTimeout(() => {
-      const extraData = {
-        customProgramCount: programs?.length || 0
-      };
-      const newBadges = checkAchievements(history, userAchievements, userProfile, extraData);
-      const isRetroactiveSpam = userAchievements.length === 0 && Object.keys(history).length > 1;
+      const customProgramCount = countCustomPrograms(programs, defaultPrograms.map(p => p.id));
+      const suppressPopup = shouldSuppressAchievementPopup({
+        isInitialHydration,
+        isServerSync: isUpdatingHistoryFromServerRef.current,
+        existingCount: userAchievements.length,
+        historyDayCount: Object.keys(history).length,
+      });
+      const newBadges = checkAchievements(history, userAchievements, userProfile, { customProgramCount });
       
       const newlyEarned = [];
       newBadges.forEach(b => {
@@ -3071,7 +3175,7 @@ export default function App() {
           console.warn('Gagal simpan popped badges ke localStorage:', e);
         }
 
-        if (!isRetroactiveSpam) {
+        if (!suppressPopup) {
           if (soundEnabled) {
             playSoundEffect('cheer', true);
           }
@@ -3082,10 +3186,11 @@ export default function App() {
           return Array.from(newSet);
         });
       }
+      achievementsHydratedUidRef.current = user.uid;
       historyRef.current = history;
     }, 800);
     return () => clearTimeout(timer);
-  }, [history, isDataLoaded, userAchievements, userProfile, programs, soundEnabled, user?.uid]);
+  }, [history, isDataLoaded, isHistoryLoaded, hasSyncedMain, hasSyncedHistory, userAchievements, userProfile, programs, soundEnabled, user?.uid]);
 
   useEffect(() => {
     const handleShowAchievement = (e) => {
@@ -3830,15 +3935,15 @@ export default function App() {
       try { return (await getDocs(q)).docs; } catch { return []; }
     };
 
-    refsToDelete.push(...(await safeGetDocs(collection(db, 'logym_users', uid, 'history_years'))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(collection(db, 'logym_users', uid, 'history_backups'))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(collection(db, 'logym_users', uid, 'active_sessions'))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_community_posts'), where('userId', '==', uid)))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_notifications'), where('toUserId', '==', uid)))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_follows'), where('followerId', '==', uid)))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_follows'), where('followingId', '==', uid)))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_blocks'), where('blockerId', '==', uid)))).map(d => d.ref));
-    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_blocks'), where('blockedId', '==', uid)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_users', uid, 'history_years'), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_users', uid, 'history_backups'), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_users', uid, 'active_sessions'), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_users', uid, 'ai_sessions'), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_community_posts'), where('userId', '==', uid), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_notifications'), where('toUserId', '==', uid), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_follows'), where('followerId', '==', uid), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_follows'), where('followingId', '==', uid), limit(500)))).map(d => d.ref));
+    refsToDelete.push(...(await safeGetDocs(query(collection(db, 'logym_blocks'), where('blockerId', '==', uid), limit(500)))).map(d => d.ref));
     refsToDelete.push(doc(db, 'logym_community_users', uid));
     refsToDelete.push(doc(db, 'logym_users', uid));
     refsToDelete.push(doc(db, 'logym_userData', uid));
@@ -3857,9 +3962,15 @@ export default function App() {
     playSoundEffect('click', soundEnabled);
     if (!user) return;
     try {
+      const currentAuthUser = auth.currentUser;
+      const lastSignInMs = currentAuthUser?.metadata?.lastSignInTime ? Date.parse(currentAuthUser.metadata.lastSignInTime) : 0;
+      if (!lastSignInMs || (Date.now() - lastSignInMs) > 5 * 60 * 1000) {
+        showOtaAlert("Demi keamanan, silakan logout lalu login kembali terlebih dahulu sebelum menghapus akun.");
+        return;
+      }
       await deleteAllUserData(user.uid);
       localStorage.clear();
-      await deleteUser(auth.currentUser);
+      await deleteUser(currentAuthUser);
       setActiveAddModalTarget(null);
       setShowProfileModal(false);
       setShowSettings(false);
@@ -3923,7 +4034,7 @@ export default function App() {
           setSessionToRun(progId === 'adhoc' ? 'extra' : progId);
        }
        setResumeDurationSecs(0);
-       setActiveTab('workout'); setIsEditingMode(false); 
+       setActiveTab('workout'); 
     };
 
     const isJustSwitchingDate = !progId;
@@ -4803,22 +4914,30 @@ export default function App() {
 
       let progAdded = 0;
       if (incomingPrograms.length > 0) {
-        setPrograms(prev => {
-          const existingIds = new Set(prev.map(p => String(p.id)));
-          const extras = incomingPrograms.filter(p => p && p.id && !existingIds.has(String(p.id)));
-          progAdded = extras.length;
-          return extras.length > 0 ? [...prev, ...extras] : prev;
-        });
+        const existingIds = new Set((programs || []).map(p => String(p.id)));
+        const extras = incomingPrograms.filter(p => p && p.id && !existingIds.has(String(p.id)));
+        progAdded = extras.length;
+        if (extras.length > 0) {
+          setPrograms(prev => {
+            const curIds = new Set(prev.map(p => String(p.id)));
+            const uniqueExtras = extras.filter(p => !curIds.has(String(p.id)));
+            return uniqueExtras.length > 0 ? [...prev, ...uniqueExtras] : prev;
+          });
+        }
       }
 
       let exAdded = 0;
       if (incomingLib.length > 0) {
-        setExerciseLibrary(prev => {
-          const existingIds = new Set(prev.map(item => String(item.id)));
-          const extras = incomingLib.filter(item => item && item.id && !existingIds.has(String(item.id)));
-          exAdded = extras.length;
-          return extras.length > 0 ? [...prev, ...extras] : prev;
-        });
+        const existingIds = new Set((exerciseLibrary || []).map(item => String(item.id)));
+        const extras = incomingLib.filter(item => item && item.id && !existingIds.has(String(item.id)));
+        exAdded = extras.length;
+        if (extras.length > 0) {
+          setExerciseLibrary(prev => {
+            const curIds = new Set(prev.map(item => String(item.id)));
+            const uniqueExtras = extras.filter(item => !curIds.has(String(item.id)));
+            return uniqueExtras.length > 0 ? [...prev, ...uniqueExtras] : prev;
+          });
+        }
       }
 
       const parts = [];
@@ -5402,7 +5521,7 @@ export default function App() {
       
       // Buang properti sementara indeks pencarian & teks instruksi besar agar tidak menggemukkan program/histori
       const {
-        _nameNorm, _nameColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
+        _nameNorm, _nameColl, _nameEnNorm, _nameEnColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
         instructions, instructions_id, instructions_en, rm10, rm10Best, lastWeight,
         ...cleanEx
       } = ex || {};
@@ -5505,7 +5624,16 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthPage t={t} theme={theme} soundEnabled={soundEnabled} onLogin={() => {}} />;
+    return (
+      <AuthPage
+        t={t}
+        theme={theme}
+        soundEnabled={soundEnabled}
+        onLogin={(loggedUser) => {
+          if (loggedUser?.name) localStorage.setItem('__CACHED_USER_NAME', loggedUser.name);
+        }}
+      />
+    );
   }
 
   const isOnboarded = !!(
@@ -5528,6 +5656,7 @@ export default function App() {
             dob: answers?.dob ?? prev?.dob,
             weight: answers?.weight ?? prev?.weight,
             height: answers?.height ?? prev?.height,
+            targetWeight: answers?.targetWeight ?? prev?.targetWeight,
             activityLevel: prev?.activityLevel || 'moderate',
           }));
         }}
@@ -5882,8 +6011,8 @@ export default function App() {
         />
       )}
 
-      {/* === GLOBAL GYMCHAT (accessible from any tab) === */}
-      {showAiChat && (
+      {/* === GLOBAL GYMCHAT (keep mounted for background reply, plateau delivery & unread badge) === */}
+      {user && (
         <React.Suspense fallback={null}>
           <GymAIChat
             isOpen={showAiChat}
@@ -5970,6 +6099,7 @@ export default function App() {
         errorMsg={apkError}
         onUpdate={handleUpdateApp}
         onClose={() => {
+          setApkError(null);
           localStorage.setItem('logym_dismissed_ota', otaState.version);
           setOtaState(prev => ({ ...prev, open: false }));
         }}
@@ -5997,7 +6127,7 @@ export default function App() {
       {/* PWA Install Prompt */}
       <PwaInstallPrompt />
 
-      <BottomNav t={t} lang={lang} activeTab={activeTab} setActiveTab={setActiveTab} setIsEditingMode={setIsEditingMode} />
+      <BottomNav t={t} lang={lang} activeTab={activeTab} setActiveTab={setActiveTab} />
     </div>
     </>
   );

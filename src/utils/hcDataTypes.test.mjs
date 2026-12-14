@@ -64,4 +64,8 @@ for (const banned of ['nutrition', 'boneMass', 'leanBodyMass', 'bodyWaterMass'])
   assert.ok(!read.includes(banned) && !write.includes(banned), `'${banned}' kembali muncul di daftar tipe`);
 }
 
+// Regresi SSOT: HC_FIELDS tidak boleh lagi menyertakan 'activityCalories' milik Logym.
+const hcFields = listOf('HC_FIELDS');
+assert.ok(!hcFields.includes('activityCalories'), "HC_FIELDS tidak boleh berisi 'activityCalories'");
+
 console.log(`hcDataTypes OK (${read.length} baca, ${write.length} tulis, ${known.size} dikenal plugin)`);

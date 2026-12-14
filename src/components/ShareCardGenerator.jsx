@@ -172,7 +172,7 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
             }
         }
         return { workoutsList: [], workoutDate: null };
-    }, [history, selectedDate]);
+    }, [history, selectedDate, programs, activePlanIds]);
 
     const templates = useMemo(() => {
         const arr = ['bodycomp', 'activity', 'calendar', 'progress'];
@@ -185,10 +185,11 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
     const [templateIndex, setTemplateIndex] = useState(() => Math.min(globalTemplateIndex, templates.length - 1));
     const activeTemplate = templates[templateIndex] || templates[0];
     
-    // Safety check in case templates shrink
-    if (templateIndex >= templates.length) {
-        setTemplateIndex(templates.length - 1);
-    }
+    useEffect(() => {
+        if (templateIndex >= templates.length) {
+            setTemplateIndex(Math.max(0, templates.length - 1));
+        }
+    }, [templateIndex, templates.length]);
 
     const nextTemplate = () => {
         setTemplateIndex((prev) => {
@@ -682,12 +683,8 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                     alt="Background"
                                     crossOrigin="anonymous"
                                     onError={() => {
-                                        console.warn("Custom background image unavailable (404), resetting");
+                                        console.warn("Custom background image failed to load in preview; keeping saved Firestore reference intact");
                                         setBgImage(null);
-                                        if (user?.uid) {
-                                            updateDoc(doc(db, 'logym_users', user.uid), { customCardBg: null }).catch(() => {});
-                                            if (setUser) setUser(prev => ({ ...prev, customCardBg: null }));
-                                        }
                                     }}
                                     className="max-w-full max-h-full opacity-70 origin-center transition-transform"
                                     style={{
@@ -977,15 +974,15 @@ export default function ShareCardGenerator({ user, setUser, t, theme, history, a
                                                     // `dayData.bioData` dan `workouts` (dideklarasikan beberapa baris di atas).
                                                     // Sebelumnya, membuat kartu bagikan selalu melempar ReferenceError.
                                                     const dailyActive = dailyActiveMinutes(dayData.bioData, workouts).total;
-                                                    const targetDuration = activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 7) : 45);
-                                                    const targetCalories = activityTargets?.calories || 400;
+                                                    const targetDuration = activityTargets?.dailyActiveMinutes || (activityTargets?.weeklyActiveMinutes ? Math.round(activityTargets.weeklyActiveMinutes / 7) : activityTargets?.weeklyDuration ? Math.round(activityTargets.weeklyDuration / 7) : 45);
+                                                    const targetCalories = activityTargets?.calories || activityTargets?.burnCalories || 400;
                                                     const targetSteps = activityTargets?.steps || 10000;
 
                                                     ringRender = (
                                                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
                                                             <ActivityRings 
                                                                 calories={totalCalories} calorieTarget={targetCalories}
-                                                                duration={totalDuration} durationTarget={targetDuration}
+                                                                duration={dailyActive} durationTarget={targetDuration}
                                                                 steps={totalSteps} stepTarget={targetSteps}
                                                                 size={40} strokeWidth={3.5} gap={1} 
                                                             />

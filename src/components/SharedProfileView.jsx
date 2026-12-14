@@ -38,7 +38,10 @@ export default function SharedProfileView({
   programs = [],
   userAchievements = [],
   onAchievementShareComplete,
-  onBadgeActionClick
+  onBadgeActionClick,
+  onFollowersClick,
+  onFollowingClick,
+  onOpenModPanel
 }) {
   const { dialog, showAlert, showConfirm } = useDialog(isDark);
   const activeLocale = (typeof document !== 'undefined' && document.documentElement.lang) || 'id-ID';
@@ -69,6 +72,8 @@ export default function SharedProfileView({
   const profileContainerRef = useRef(null);
 
   const isAdmin = currentUser?.email === 'untheryan@gmail.com';
+  const resolvedName = profileUserName || userProfileData?.name || 'Pengguna';
+  const resolvedPhoto = profileUserPhoto || userProfileData?.photoURL || userProfileData?.photoUrl || null;
 
   useEffect(() => {
     const load = async () => {
@@ -118,11 +123,11 @@ export default function SharedProfileView({
 
   const handleShareProfile = async () => {
     const shareUrl = `${window.location.origin}/?u=${userProfileData?.username || profileUserId}`;
-    const text = `Lihat profil ${profileUserName} di Logym! ${shareUrl}`;
+    const text = `Lihat profil ${resolvedName} di Logym! ${shareUrl}`;
     
     if (navigator.share) {
       try {
-        await navigator.share({ title: profileUserName, text, url: shareUrl });
+        await navigator.share({ title: resolvedName, text, url: shareUrl });
       } catch (err) {
         console.error(err);
       }
@@ -134,7 +139,7 @@ export default function SharedProfileView({
 
   const handleBlockUser = async () => {
     const confirm = await showConfirm(
-      `Anda tidak akan melihat postingan dari ${profileUserName} lagi.`,
+      `Anda tidak akan melihat postingan dari ${resolvedName} lagi.`,
       { title: "Blokir Pengguna?", confirmText: "Blokir", cancelText: "Batal", danger: true }
     );
     if (!confirm) return;
@@ -194,12 +199,11 @@ export default function SharedProfileView({
     <div ref={profileContainerRef} className={`w-full h-full relative overflow-y-auto overflow-x-hidden hide-scrollbar bg-slate-100 dark:bg-slate-900`}>
       {/* HERO SECTION */}
       <div className="relative w-full h-[45vh] min-h-[350px] bg-slate-900">
-        {profileUserPhoto ? (
+        {resolvedPhoto ? (
           <img
-            src={profileUserPhoto}
-            alt={profileUserName || ''}
+            src={resolvedPhoto}
+            alt={resolvedName}
             referrerPolicy="no-referrer"
-            crossOrigin="anonymous"
             decoding="async"
             loading="lazy"
             className="absolute inset-0 w-full h-full object-cover"
@@ -211,8 +215,8 @@ export default function SharedProfileView({
             }}
           />
         ) : null}
-        <div className={`absolute inset-0 w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center ${profileUserPhoto ? 'hidden' : ''}`}>
-          <span className="text-6xl font-black text-white/10 uppercase">{profileUserName?.substring(0,2)}</span>
+        <div className={`absolute inset-0 w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center ${resolvedPhoto ? 'hidden' : ''}`}>
+          <span className="text-6xl font-black text-white/10 uppercase">{resolvedName?.substring(0,2)}</span>
         </div>
         
         {/* Gradient Overlay for Text Readability */}
@@ -235,7 +239,7 @@ export default function SharedProfileView({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-3xl md:text-4xl font-black text-white leading-tight drop-shadow-md truncate">
-                  {profileUserName || 'Pengguna'}
+                  {resolvedName}
                 </h1>
               </div>
               {userProfileData?.username && (
@@ -269,6 +273,17 @@ export default function SharedProfileView({
         
         {/* Floating Action Button (Overlapping the curve) */}
         <div className="absolute -top-7 right-8 flex items-center gap-3">
+          {isOwnProfile && isAdmin && onOpenModPanel && (
+            <button
+              onClick={onOpenModPanel}
+              title="Panel Moderasi"
+              aria-label="Panel Moderasi"
+              className="w-14 h-14 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/40 hover:bg-amber-600 transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
+            >
+              <ShieldAlert size={24} />
+            </button>
+          )}
+
           {/* Share Button */}
           <button 
             onClick={handleShareProfile} 
@@ -286,9 +301,6 @@ export default function SharedProfileView({
               >
                 <Edit2 size={24} />
               </button>
-              {onFileChange && (
-                <input type="file" ref={fileInputRef} onChange={onFileChange} accept="image/*" className="hidden" />
-              )}
             </div>
           ) : (
             <button 
@@ -319,7 +331,12 @@ export default function SharedProfileView({
               </span>
               <span className={`text-xs font-bold mt-0.5 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Postingan</span>
             </div>
-            <div className="flex flex-col items-center flex-1">
+            <button
+              type="button"
+              onClick={onFollowersClick}
+              disabled={!onFollowersClick}
+              className={`flex flex-col items-center flex-1 ${onFollowersClick ? 'cursor-pointer active:scale-95 transition-transform' : 'cursor-default'}`}
+            >
               <UserCheck size={22} className={`mb-2 ${isDark ? 'text-white/70' : 'text-slate-700'}`} />
               <span className={`text-lg font-black min-h-[28px] flex items-center justify-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {isLoading ? (
@@ -329,8 +346,13 @@ export default function SharedProfileView({
                 )}
               </span>
               <span className={`text-xs font-bold mt-0.5 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Pengikut</span>
-            </div>
-            <div className="flex flex-col items-center flex-1">
+            </button>
+            <button
+              type="button"
+              onClick={onFollowingClick}
+              disabled={!onFollowingClick}
+              className={`flex flex-col items-center flex-1 ${onFollowingClick ? 'cursor-pointer active:scale-95 transition-transform' : 'cursor-default'}`}
+            >
               <UserPlus size={22} className={`mb-2 ${isDark ? 'text-white/70' : 'text-slate-700'}`} />
               <span className={`text-lg font-black min-h-[28px] flex items-center justify-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {isLoading ? (
@@ -340,7 +362,7 @@ export default function SharedProfileView({
                 )}
               </span>
               <span className={`text-xs font-bold mt-0.5 ${isDark ? 'text-white/50' : 'text-slate-500'}`}>Mengikuti</span>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -740,7 +762,6 @@ export default function SharedProfileView({
                           src={images[0]}
                           alt=""
                           referrerPolicy="no-referrer"
-                          crossOrigin="anonymous"
                           decoding="async"
                           loading="lazy"
                           className="w-full h-full object-cover rounded-2xl"
@@ -779,11 +800,11 @@ export default function SharedProfileView({
                       <div className={`flex items-center gap-4 mt-3 pt-3 border-t ${isDark ? 'border-white/5' : 'border-slate-200'}`}>
                          <div className="flex items-center gap-1.5">
                             <Heart size={14} className={isDark ? 'text-white/40' : 'text-slate-400'} />
-                            <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>{post.likes?.length || 0}</span>
+                            <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>{Array.isArray(post.likes) ? post.likes.length : (post.likes ?? 0)}</span>
                          </div>
                          <div className="flex items-center gap-1.5">
                             <MessageSquare size={14} className={isDark ? 'text-white/40' : 'text-slate-400'} />
-                            <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>{post.comments?.length || 0}</span>
+                            <span className={`text-xs font-bold ${isDark ? 'text-white/40' : 'text-slate-400'}`}>{post.commentCount ?? post.comments?.length ?? 0}</span>
                          </div>
                       </div>
                     </div>
@@ -799,9 +820,11 @@ export default function SharedProfileView({
           )}
         </div>
 
-        <div className="px-6 mt-4">
-           <DeveloperTools user={currentUser} setHistory={setHistory} t={t} theme={isDark ? 'dark' : 'light'} />
-        </div>
+        {isOwnProfile && typeof setHistory === 'function' && (
+          <div className="px-6 mt-4">
+             <DeveloperTools user={currentUser} setHistory={setHistory} t={t} theme={isDark ? 'dark' : 'light'} />
+          </div>
+        )}
 
         {/* Moderation actions (for other users) */}
         {!isOwnProfile && currentUser && (
@@ -852,10 +875,14 @@ export default function SharedProfileView({
                    Tutup
                  </button>
                  
-                 {selectedBadgeInfo.isUnlocked ? (
+                 {isOwnProfile && selectedBadgeInfo.isUnlocked ? (
                    <button onClick={async () => {
                       try {
                         const postId = await shareAchievementToFeed(currentUser.uid, currentUser.name || currentUser.email?.split('@')[0], currentUser.photoURL, selectedBadgeInfo.ach);
+                        if (!postId) {
+                          await showAlert('Gagal membagikan ke Feed.', { type: 'error' });
+                          return;
+                        }
                         setSelectedBadgeInfo(null);
                         await showAlert('Pencapaian berhasil dibagikan ke Feed Komunitas!', { type: 'success' });
                         if (onAchievementShareComplete) onAchievementShareComplete(postId);
@@ -865,7 +892,7 @@ export default function SharedProfileView({
                    }} className="flex-1 py-3.5 rounded-2xl font-black text-sm bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2">
                       <Share2 size={18} /> Bagikan
                    </button>
-                 ) : selectedBadgeInfo.ach.action && (
+                 ) : isOwnProfile && selectedBadgeInfo.ach.action && (
                    <button onClick={() => {
                       if (onBadgeActionClick) onBadgeActionClick(selectedBadgeInfo.ach.action.tab);
                       setSelectedBadgeInfo(null);

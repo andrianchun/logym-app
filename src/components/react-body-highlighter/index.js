@@ -293,6 +293,7 @@ var fillMuscleData = function fillMuscleData(data) {
   return data.reduce(function (acc, exercise) {
     for (var _iterator = _createForOfIteratorHelperLoose(exercise.muscles), _step; !(_step = _iterator()).done;) {
       var muscle = _step.value;
+      if (!acc[muscle]) continue;
       acc[muscle].exercises = [].concat(acc[muscle].exercises, [exercise.name]);
       acc[muscle].frequency += exercise.frequency || 1;
     }

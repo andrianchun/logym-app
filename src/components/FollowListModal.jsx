@@ -57,11 +57,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
           const chunks = [];
           for (let i = 0; i < allUids.length; i += 30) chunks.push(allUids.slice(i, i + 30));
           for (const chunk of chunks) {
-            const [uSnap, cSnap] = await Promise.all([
-              getDocs(query(collection(db, 'logym_users'), where(documentId(), 'in', chunk))),
-              getDocs(query(collection(db, 'logym_community_users'), where(documentId(), 'in', chunk)))
-            ]);
-            uSnap.docs.forEach(d => { profiles[d.id] = { ...profiles[d.id], ...d.data() }; });
+            const cSnap = await getDocs(query(collection(db, 'logym_community_users'), where(documentId(), 'in', chunk)));
             cSnap.docs.forEach(d => { profiles[d.id] = { ...profiles[d.id], ...d.data() }; });
           }
         }
@@ -141,7 +137,6 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose,
               src={u.photo}
               alt={u.name}
               referrerPolicy="no-referrer"
-              crossOrigin="anonymous"
               decoding="async"
               loading="lazy"
               className="w-10 h-10 rounded-full object-cover shrink-0 group-hover:opacity-80 transition-opacity"

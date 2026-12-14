@@ -59,7 +59,7 @@ export default function useDialog(isDark = false, customBgClass = null) {
 
   const dialog = state ? createPortal(
     <div
-      className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center px-6 animate-in fade-in duration-150 overscroll-contain no-swipe"
+      className="fixed inset-0 z-[100000] bg-black/70 backdrop-blur-sm flex items-center justify-center px-6 animate-in fade-in duration-150 overscroll-contain no-swipe"
       onClick={() => state.mode === 'alert' && close()}
     >
       <div

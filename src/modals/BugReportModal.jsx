@@ -45,6 +45,7 @@ export default function BugReportModal({ showModal, setShowModal, user, t, theme
         }
 
         setSelectedFile(file);
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
         setPreviewUrl(URL.createObjectURL(file));
     };
 
@@ -58,7 +59,12 @@ export default function BugReportModal({ showModal, setShowModal, user, t, theme
         try {
             let imageUrl = null;
             if (selectedFile) {
-                const path = `bug_reports/${user?.uid || 'guest'}/${Date.now()}_${selectedFile.name}`;
+                if (!user?.uid) {
+                    showAlert("Masuk terlebih dahulu untuk melampirkan gambar.", { type: 'error' });
+                    setIsSubmitting(false);
+                    return;
+                }
+                const path = `lyfit_users/${user.uid}/bug_reports/${Date.now()}_${selectedFile.name}`;
                 imageUrl = await uploadImageToFirebase(selectedFile, path);
             }
 
@@ -77,6 +83,7 @@ export default function BugReportModal({ showModal, setShowModal, user, t, theme
             // Reset & close
             setDescription('');
             setSelectedFile(null);
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
             setPreviewUrl(null);
             setShowModal(false);
         } catch (error) {

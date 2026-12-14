@@ -46,7 +46,7 @@ export default function AdminDashboardModal({ showModal, setShowModal, user, t, 
                 setInboxItems(snap.docs.map(d => ({ id: d.id, ...d.data() })));
             } else if (tab === 'banned') {
                 const users = await getBannedUsers();
-                setBannedUsers(users);
+                setBannedUsers(users.filter(u => u.isBanned === true));
             } else if (tab === 'bugs') {
                 const q = query(collection(db, 'logym_bug_reports'), orderBy('timestamp', 'desc'), limit(100));
                 const snap = await getDocs(q);
@@ -64,22 +64,15 @@ export default function AdminDashboardModal({ showModal, setShowModal, user, t, 
         const ok = await showConfirm("Buka blokir user ini?", { title: 'Unban User' });
         if (!ok) return;
         try {
-            await unbanUserGlobal(userId);
-            setBannedUsers(prev => prev.filter(u => u.id !== userId));
-            showAlert("User berhasil di-unban!", { type: 'success' });
+            const success = await unbanUserGlobal(userId);
+            if (success) {
+                setBannedUsers(prev => prev.filter(u => u.id !== userId));
+                showAlert("User berhasil di-unban!", { type: 'success' });
+            } else {
+                showAlert("Gagal unban user.", { type: 'error' });
+            }
         } catch (e) {
             showAlert("Gagal unban user.", { type: 'error' });
-        }
-    };
-
-    const handleMarkProcessed = async (id, currentStatus) => {
-        try {
-            await updateDoc(doc(db, 'logym_ai_inbox', id), {
-                processed: !currentStatus
-            });
-            setInboxItems(prev => prev.map(item => item.id === id ? { ...item, processed: !currentStatus } : item));
-        } catch (e) {
-            showAlert("Gagal update status.", { type: 'error' });
         }
     };
 

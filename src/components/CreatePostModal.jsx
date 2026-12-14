@@ -12,7 +12,20 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
   const [postData, setPostData] = useState(postDataOverrides);
   const [isUploading, setIsUploading] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState(null);
+  const [imagePreviews, setImagePreviews] = useState([]);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (images.length === 0) {
+      setImagePreviews([]);
+      return;
+    }
+    const urls = images.map(f => URL.createObjectURL(f));
+    setImagePreviews(urls);
+    return () => {
+      urls.forEach(u => URL.revokeObjectURL(u));
+    };
+  }, [images]);
 
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
@@ -192,7 +205,7 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
                   onDrop={(e) => handleDrop(e, i)}
                   className={`relative w-32 h-44 shrink-0 snap-center rounded-2xl overflow-hidden bg-black/5 border border-white/10 cursor-grab active:cursor-grabbing shadow-md transition-transform ${draggedIndex === i ? 'opacity-50 scale-95' : ''}`}
                 >
-                  <img src={URL.createObjectURL(file)} alt="preview" className="w-full h-full object-cover pointer-events-none select-none" />
+                  {imagePreviews[i] && <img src={imagePreviews[i]} alt="preview" className="w-full h-full object-cover pointer-events-none select-none" />}
                   <button 
                     onClick={() => removeImage(i)}
                     className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-rose-500 backdrop-blur-md transition-colors"

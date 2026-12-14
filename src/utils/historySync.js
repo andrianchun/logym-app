@@ -1174,3 +1174,8 @@ export const writeCelebrated10RM = (exId, val, dateStr) => {
     localStorage.setItem(CELEBRATED_10RM_STORAGE_KEY, JSON.stringify({ date: dateStr, map }));
   } catch { /* diabaikan */ }
 };
+
+export function canTakeMainServerField(prev, prevBaselineStr) {
+  if (prevBaselineStr === undefined) return true;
+  return stableStringify(cleanFirestoreData(prev)) === prevBaselineStr;
+}

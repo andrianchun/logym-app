@@ -99,6 +99,22 @@ export default defineConfig({
               expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
+          {
+            urlPattern: /\/exercise-assets\/.*\.hxdat$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'logym-hxdat-media',
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/(cdn\.jsdelivr\.net\/npm\/@mediapipe\/|storage\.googleapis\.com\/mediapipe-models\/)/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'logym-mediapipe',
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
         ],
       },
     }),

@@ -101,7 +101,6 @@ const Header = ({ t, theme, user, showSettings, setShowSettings, setShowProfileM
                 src={user.photoURL} 
                 alt="" 
                 referrerPolicy="no-referrer"
-                crossOrigin="anonymous"
                 decoding="async"
                 loading="lazy"
                 onError={() => setImgError(true)}

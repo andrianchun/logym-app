@@ -1,7 +1,7 @@
 // Cek rekonsiliasi history. Jalankan: node src/utils/historySync.test.mjs
 // Ini jalur yang kalau salah, sesi latihan hilang permanen antar device.
 import assert from 'node:assert/strict';
-import { reconcileHistory, serializeDay, dayFingerprint, migrateBaseline, workoutsToArray, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData } from './historySync.js';
+import { reconcileHistory, serializeDay, dayFingerprint, migrateBaseline, workoutsToArray, workoutsToMap, workoutIdsFromBaseline, diffFields, cleanFirestoreData, canTakeMainServerField } from './historySync.js';
 
 const day = (...names) => ({ workouts: names.map(n => ({ id: n, status: 'completed' })) });
 
@@ -659,6 +659,25 @@ console.log('historySync OK');
   assert.equal(recentWire.sleepLog.length, 1, 'tanggal baru tetap mempertahankan sleepLog');
   assert.notEqual(recentWire.heartRateLog, DEL, 'tanggal baru tidak boleh menghapus heartRateLog');
 
+  // 2b. buildBioDataWirePayload meneruskan deleteField() untuk null eksplisit & _manualFlags null
+  const nullFieldWire = buildBioDataWirePayload(
+    { weight: null, steps: 5000, _manualFlags: null },
+    '2026-11-24',
+    DEL,
+    { referenceDate: refDate }
+  );
+  assert.equal(nullFieldWire.weight, DEL, 'field null eksplisit wajib diubah ke deleteSentinel');
+  assert.equal(nullFieldWire._manualFlags, DEL, '_manualFlags null wajib diubah ke deleteSentinel');
+
+  const partialManualNullWire = buildBioDataWirePayload(
+    { weight: 70, _manualFlags: { steps: null, sleep: true } },
+    '2026-11-24',
+    DEL,
+    { referenceDate: refDate }
+  );
+  assert.equal(partialManualNullWire._manualFlags.steps, DEL, '_manualFlags[k] === null wajib jadi deleteSentinel');
+  assert.equal(partialManualNullWire._manualFlags.sleep, true);
+
   // 3. buildServerCompactionPatch mendeteksi bloat mentah di Firestore & aman terhadap field Lomeal
   const rawServerDoc = {
     '2026-09-10': {
@@ -960,4 +979,37 @@ console.log('historySync OK');
   assert.equal(mergedSteps.next['2026-12-13'].bioData.steps, 8500, 'steps HC non-manual harus upgrade ke nilai APK yang lebih tinggi');
 
   console.log('reconcileHistory bioDirty workout merge OK');
+}
+
+// Regresi Insiden 19: React 18 automatic batching × seedMainIfUnset
+{
+  const baselineRef = { current: null };
+  const defaultPrograms = [{ id: 'prog-1', name: 'Upper 1' }];
+  const serverPrograms = [{ id: 'custom-1', name: 'Push Pull Legs', _undef: undefined }];
+
+  // Tangkap snapshot baseline sebelum updater state ter-flush
+  const prevBaselineSnapshot = { ...(baselineRef.current || {}) };
+  // Simulasikan kode lama yang sempat mengubah baselineRef.current sebelum React menjalankan updater
+  baselineRef.current = { programs: JSON.stringify(cleanFirestoreData(serverPrograms)) };
+
+  assert.equal(
+    canTakeMainServerField(defaultPrograms, prevBaselineSnapshot.programs),
+    true,
+    'Fresh login dengan baseline sebelumnya undefined wajib menerima data server meski baselineRef telah dimutasi'
+  );
+
+  const serverV1Str = JSON.stringify(cleanFirestoreData(serverPrograms));
+  assert.equal(
+    canTakeMainServerField(serverPrograms, serverV1Str),
+    true,
+    'Snapshot berikutnya wajib menerima server jika state lokal masih sama dengan baseline sebelumnya (termasuk field undefined)'
+  );
+
+  const localEdited = [{ id: 'custom-1', name: 'Edited Locally' }];
+  assert.equal(
+    canTakeMainServerField(localEdited, serverV1Str),
+    false,
+    'State lokal yang benar-benar diedit user tidak boleh ditimpa snapshot server'
+  );
+  console.log('canTakeMainServerField React 18 batching OK');
 }

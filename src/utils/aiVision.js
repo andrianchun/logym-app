@@ -1,5 +1,14 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
+import { detectKeyProvider } from './aiAgent';
+
+const extractJsonObject = (rawText) => {
+    const cleaned = String(rawText || '{}').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    const candidate = start !== -1 && end > start ? cleaned.slice(start, end + 1) : cleaned;
+    return JSON.parse(candidate);
+};
 
 // Shared API keys sekarang hidup di backend (functions/.env), bukan di bundle client.
 // Alur: key pribadi user dipanggil langsung dari browser; tanpa key -> proxy Cloud Functions.
@@ -57,11 +66,9 @@ For sleep, use "Hh Mm" format (e.g., "7h 30m").
 
         for (let i = 0; i < validKeys.length; i++) {
             const key = validKeys[i].trim();
-            let aiProvider = 'google';
-            if (key.startsWith('sk-ant')) aiProvider = 'anthropic';
-            else if (key.startsWith('sk-')) aiProvider = 'openai';
+            const aiProvider = detectKeyProvider(key);
 
-            if (!providers.includes(aiProvider)) continue;
+            if (!aiProvider || !providers.includes(aiProvider)) continue;
 
             try {
                 let res = null;
@@ -157,8 +164,7 @@ For sleep, use "Hh Mm" format (e.g., "7h 30m").
                 else if (aiProvider === 'openai') extractedText = data.choices?.[0]?.message?.content || '{}';
                 else if (aiProvider === 'anthropic') extractedText = data.content?.[0]?.text || '{}';
                 
-                extractedText = extractedText.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-                return JSON.parse(extractedText);
+                return extractJsonObject(extractedText);
 
             } catch (err) {
                 console.error(`AI Vision Error (Key ${i + 1}/${validKeys.length}):`, err);
@@ -168,7 +174,8 @@ For sleep, use "Hh Mm" format (e.g., "7h 30m").
                 const statusMatch = errMsg.match(/\((\d{3})\)/);
                 const statusCode = statusMatch ? parseInt(statusMatch[1], 10) : null;
                 const isFallbackable =
-                    (statusCode !== null && (statusCode === 401 || statusCode === 403 || statusCode === 429 || statusCode >= 500)) ||
+                    err instanceof SyntaxError ||
+                    (statusCode !== null && (statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode >= 500)) ||
                     errMsg.includes('RATE_LIMIT_EXCEEDED') || errMsg.includes('Failed to fetch') ||
                     errMsg.includes('All Gemini models failed');
 
@@ -192,9 +199,8 @@ For sleep, use "Hh Mm" format (e.g., "7h 30m").
             mimeType: mimeType || 'image/jpeg',
             prompt
         });
-        let extractedText = res.data?.text || '{}';
-        extractedText = extractedText.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-        return JSON.parse(extractedText);
+        const extractedText = res.data?.text || '{}';
+        return extractJsonObject(extractedText);
     } catch (backendErr) {
         console.error('AI Vision backend proxy error:', backendErr);
         throw new Error(backendErr.message || 'Ekstraksi AI gagal. Coba lagi nanti.');

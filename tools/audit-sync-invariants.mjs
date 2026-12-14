@@ -125,6 +125,16 @@ check(
   'pruneConflictingExternalWorkouts wajib diekspor dan dipanggil di App.jsx.'
 );
 
+// 7. Insiden 19: main snapshot uses immutable prevBaselineSnapshot / applyServerField without seedMainIfUnset
+check(
+  appSrc.includes('prevBaselineSnapshot') &&
+    appSrc.includes('applyServerField(') &&
+    !appSrc.includes('seedMainIfUnset') &&
+    appSrc.includes('!hasSyncedMainRef.current || !mainBaselineRef.current'),
+  'Insiden 19: main snapshot uses immutable prevBaselineSnapshot / applyServerField without seedMainIfUnset',
+  'unsubscribeMain wajib membaca snapshot baseline immutabel (prevBaselineSnapshot) via applyServerField dan attemptSave wajib mengecek !mainBaselineRef.current.'
+);
+
 passes.forEach((p) => console.log(p));
 if (failures.length > 0) {
   console.error('\nSync Invariant Audit GAGAL:');

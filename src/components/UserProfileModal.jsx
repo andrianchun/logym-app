@@ -48,8 +48,8 @@ export default function UserProfileModal({ profileUserId, profileUserName, profi
         </button>
         <SharedProfileView
           profileUserId={profileUserId}
-          profileUserName={profileUserName}
-          profileUserPhoto={profileUserPhoto}
+          profileUserName={profileUserName || userProfileData?.name}
+          profileUserPhoto={profileUserPhoto || userProfileData?.photoURL || userProfileData?.photoUrl}
           currentUser={currentUser}
           isOwnProfile={isOwnProfile}
           isDark={isDark}

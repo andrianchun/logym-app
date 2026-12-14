@@ -1,6 +1,7 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase.js';
 import { enrichBioWithImpedance } from './xiaomiScaleCalc.js';
+import { parseSleepHours } from './numberFormat.js';
 
 // Shared API keys sekarang hidup di backend (functions/.env), bukan di bundle client.
 // Alur: key pribadi user dipanggil langsung dari browser; tanpa key -> proxy Cloud Functions.
@@ -334,10 +335,11 @@ export const summarizeHealthAndRecovery = (historyObj, userProfile, lomealToday 
 
     // 2. SLEEP & RECOVERY
     const recent7Days = dates.slice(-7);
-    const sleepVals = recent7Days.map(d => Number(history[d]?.bioData?.sleep)).filter(v => v > 0);
+    const sleepVals = recent7Days.map(d => parseSleepHours(history[d]?.bioData?.sleep)).filter(v => v !== null && v > 0);
     const avgSleep = sleepVals.length > 0 ? (sleepVals.reduce((a, b) => a + b, 0) / sleepVals.length).toFixed(1) : null;
     const targetSleep = activityTargets?.sleep || todayBio.targetSleep || 8;
-    const currentSleep = Number(todayBio.sleep) > 0 ? Number(todayBio.sleep) : (sleepVals.length > 0 ? sleepVals[sleepVals.length - 1] : null);
+    const parsedTodaySleep = parseSleepHours(todayBio.sleep);
+    const currentSleep = (parsedTodaySleep !== null && parsedTodaySleep > 0) ? parsedTodaySleep : (sleepVals.length > 0 ? sleepVals[sleepVals.length - 1] : null);
 
     const sleepParts = [];
     if (currentSleep) {
@@ -365,16 +367,17 @@ export const summarizeHealthAndRecovery = (historyObj, userProfile, lomealToday 
     }
 
     // 3. NUTRITION & ENERGY BALANCE
-    const eatenCal = lomealToday?.calories || lomealToday?.totalCalories || Number(todayBio.nutritionCalories) || 0;
+    const lomealFresh = (lomealToday && (!lomealToday.ymd || lomealToday.ymd === todayStr)) ? lomealToday : null;
+    const eatenCal = lomealFresh?.kcal || lomealFresh?.calories || lomealFresh?.totalCalories || Number(todayBio.nutritionCalories) || 0;
     const activeBurn = Number(todayBio.activityCalories) || 0;
     const totalBurn = (bmrVal || 1600) + activeBurn;
     const nutParts = [];
 
     if (eatenCal > 0) {
         let eatenStr = `Eaten: ${eatenCal} kcal`;
-        const p = lomealToday?.protein || todayBio.protein;
-        const c = lomealToday?.carbs || todayBio.carbs;
-        const f = lomealToday?.fat || todayBio.fat;
+        const p = lomealFresh?.protein || todayBio.protein;
+        const c = lomealFresh?.carbs || todayBio.carbs;
+        const f = lomealFresh?.fat || todayBio.fat;
         const macroParts = [];
         if (p) macroParts.push(`P: ${p}g`);
         if (c) macroParts.push(`C: ${c}g`);
@@ -571,14 +574,17 @@ export const detectPlateaus = (historyObj, minWeeks = 3, maxResults = 3) => {
 
     const plateaus = [];
     Object.entries(weeklyMax).forEach(([name, wkMap]) => {
-        const weeks = Object.keys(wkMap).map(Number).sort((a, b) => a - b); // ascending (0=current)
+        // Urutkan kronologis dari terlama -> terbaru (weekIdx lebih besar = lebih lama, 0 = minggu ini)
+        const weeks = Object.keys(wkMap).map(Number).sort((a, b) => b - a);
         if (weeks.length < minWeeks) return;
+        // Hanya laporkan jika minggu terakhir masih aktif (0 atau 1 minggu lalu)
+        if (weeks[weeks.length - 1] > 1) return;
 
-        // Check N most recent consecutive weeks
+        // Hitung streak terbaru tanpa kenaikan beban (newer <= older)
         let flatStreak = 1;
         for (let i = 1; i < weeks.length; i++) {
-            // Only count consecutive weeks (gap <= 1)
-            if (weeks[i] - weeks[i - 1] > 1) { flatStreak = 1; continue; }
+            // Hanya hitung minggu berurutan (selisih weekIdx === 1)
+            if (weeks[i - 1] - weeks[i] > 1) { flatStreak = 1; continue; }
             if (wkMap[weeks[i]] <= wkMap[weeks[i - 1]]) {
                 flatStreak++;
             } else {
@@ -743,7 +749,43 @@ export const checkOverallAIStatus = (userApiKeys, keyStatuses) => {
     return 'ready';
 };
 
-export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = null, onChunk = null) {
+const normalizeChatTurns = (nonSystemMsgs, assistantRole = 'model') => {
+    const out = [];
+    for (const m of nonSystemMsgs) {
+        if (!m || !m.content) continue;
+        const role = m.role === 'user' ? 'user' : assistantRole;
+        const text = String(m.content);
+        if (out.length === 0 && role !== 'user') {
+            out.push({ role: 'user', content: '(Lanjutkan konteks percakapan sebelumnya)' });
+        }
+        if (out.length > 0 && out[out.length - 1].role === role) {
+            out[out.length - 1] = { role, content: `${out[out.length - 1].content}\n\n${text}` };
+        } else {
+            out.push({ role, content: text });
+        }
+    }
+    return out;
+};
+
+const readSseLines = async (res, onLine) => {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) onLine(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+        for (const line of buffer.split('\n')) onLine(line);
+    }
+};
+
+export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = null, onChunk = null, keyStatuses = null, abortSignal = null) {
     const keys = Array.isArray(userApiKeys) ? userApiKeys : [userApiKeys];
     
     // Inject local environment variables if available
@@ -753,7 +795,11 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
         import.meta.env.VITE_ANTHROPIC_API_KEY
     ].filter(k => k && typeof k === 'string' && k.trim() !== '');
 
-    const validKeys = [...keys, ...envKeys].filter(k => k && typeof k === 'string' && k.trim() !== '');
+    const allValidKeys = [...keys, ...envKeys].filter(k => k && typeof k === 'string' && k.trim() !== '');
+    const activeKeys = keyStatuses
+        ? allValidKeys.filter(k => !isKeyCoolingDown(keyStatuses[k.trim()]))
+        : allValidKeys;
+    const validKeys = activeKeys.length > 0 ? activeKeys : allValidKeys;
     
     const providers = ['google', 'openai', 'anthropic'];
     let lastError = null;
@@ -767,8 +813,8 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
         try {
             if (aiProvider === 'google') {
                 const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
-                const history = messages.filter(m => m.role !== 'system').map(m => ({
-                    role: m.role === 'user' ? 'user' : 'model',
+                const history = normalizeChatTurns(messages.filter(m => m.role !== 'system'), 'model').map(m => ({
+                    role: m.role,
                     parts: [{ text: m.content }]
                 }));
 
@@ -785,7 +831,8 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${onChunk ? 'streamGenerateContent?alt=sse&' : 'generateContent?'}key=${key}`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
+                        body: JSON.stringify(payload),
+                        signal: abortSignal || undefined
                     });
 
                     const isLastModel = mIdx === modelFallbackChain.length - 1;
@@ -799,29 +846,21 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                     }
 
                     if (onChunk) {
-                        const reader = res.body.getReader();
-                        const decoder = new TextDecoder();
                         let fullText = '';
-                        while (true) {
-                            const { value, done } = await reader.read();
-                            if (done) break;
-                            const chunkStr = decoder.decode(value);
-                            const lines = chunkStr.split('\n');
-                            for (const line of lines) {
-                                if (line.startsWith('data: ')) {
-                                    const dataStr = line.substring(6).trim();
-                                    if (dataStr === '[DONE]' || !dataStr) continue;
-                                    try {
-                                        const data = JSON.parse(dataStr);
-                                        const textDelta = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                                        if (textDelta) {
-                                            fullText += textDelta;
-                                            onChunk(textDelta);
-                                        }
-                                    } catch (e) {}
-                                }
+                        await readSseLines(res, (line) => {
+                            if (line.startsWith('data: ')) {
+                                const dataStr = line.substring(6).trim();
+                                if (dataStr === '[DONE]' || !dataStr) return;
+                                try {
+                                    const data = JSON.parse(dataStr);
+                                    const textDelta = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                                    if (textDelta) {
+                                        fullText += textDelta;
+                                        onChunk(textDelta);
+                                    }
+                                } catch (e) {}
                             }
-                        }
+                        });
                         return fullText;
                     } else {
                         const data = await res.json();
@@ -848,7 +887,8 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${key}`
                     },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    signal: abortSignal || undefined
                 });
 
                 if (!res.ok) {
@@ -857,29 +897,21 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                 }
 
                 if (onChunk) {
-                    const reader = res.body.getReader();
-                    const decoder = new TextDecoder();
                     let fullText = '';
-                    while (true) {
-                        const { value, done } = await reader.read();
-                        if (done) break;
-                        const chunkStr = decoder.decode(value);
-                        const lines = chunkStr.split('\n');
-                        for (const line of lines) {
-                            if (line.startsWith('data: ')) {
-                                const dataStr = line.substring(6).trim();
-                                if (dataStr === '[DONE]' || !dataStr) continue;
-                                try {
-                                    const data = JSON.parse(dataStr);
-                                    const textDelta = data.choices?.[0]?.delta?.content || '';
-                                    if (textDelta) {
-                                        fullText += textDelta;
-                                        onChunk(textDelta);
-                                    }
-                                } catch (e) {}
-                            }
+                    await readSseLines(res, (line) => {
+                        if (line.startsWith('data: ')) {
+                            const dataStr = line.substring(6).trim();
+                            if (dataStr === '[DONE]' || !dataStr) return;
+                            try {
+                                const data = JSON.parse(dataStr);
+                                const textDelta = data.choices?.[0]?.delta?.content || '';
+                                if (textDelta) {
+                                    fullText += textDelta;
+                                    onChunk(textDelta);
+                                }
+                            } catch (e) {}
                         }
-                    }
+                    });
                     return fullText;
                 } else {
                     const data = await res.json();
@@ -891,10 +923,7 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                 const model = 'claude-sonnet-4-5';
 
                 const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
-                const history = messages.filter(m => m.role !== 'system').map(m => ({
-                    role: m.role === 'user' ? 'user' : 'assistant',
-                    content: m.content
-                }));
+                const history = normalizeChatTurns(messages.filter(m => m.role !== 'system'), 'assistant');
 
                 const payload = { model, max_tokens: 4096, system: systemPrompt, messages: history };
                 if (onChunk) payload.stream = true;
@@ -907,7 +936,8 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                         'anthropic-version': '2023-06-01',
                         'anthropic-dangerous-direct-browser-access': 'true'
                     },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    signal: abortSignal || undefined
                 });
 
                 if (!res.ok) {
@@ -916,29 +946,21 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                 }
 
                 if (onChunk) {
-                    const reader = res.body.getReader();
-                    const decoder = new TextDecoder();
                     let fullText = '';
-                    while (true) {
-                        const { value, done } = await reader.read();
-                        if (done) break;
-                        const chunkStr = decoder.decode(value);
-                        const lines = chunkStr.split('\n');
-                        for (const line of lines) {
-                            if (line.startsWith('data: ')) {
-                                const dataStr = line.substring(6).trim();
-                                if (!dataStr) continue;
-                                try {
-                                    const data = JSON.parse(dataStr);
-                                    if (data.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
-                                        const textDelta = data.delta.text || '';
-                                        fullText += textDelta;
-                                        onChunk(textDelta);
-                                    }
-                                } catch (e) {}
-                            }
+                    await readSseLines(res, (line) => {
+                        if (line.startsWith('data: ')) {
+                            const dataStr = line.substring(6).trim();
+                            if (!dataStr) return;
+                            try {
+                                const data = JSON.parse(dataStr);
+                                if (data.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
+                                    const textDelta = data.delta.text || '';
+                                    fullText += textDelta;
+                                    onChunk(textDelta);
+                                }
+                            } catch (e) {}
                         }
-                    }
+                    });
                     return fullText;
                 } else {
                     const data = await res.json();
@@ -946,6 +968,7 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                 }
             }
         } catch (err) {
+            if (err?.name === 'AbortError') throw err;
             console.error(`AI Chat Error (Key ${i + 1}/${validKeys.length}):`, err);
             lastError = err;
             

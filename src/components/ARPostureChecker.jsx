@@ -89,10 +89,15 @@ const ARPostureChecker = ({
   );
   const calibSamplesRef = useRef([]);
   const repStateRef = useRef(createRepCounter());
+  const isMountedRef = useRef(true);
+  const bootTokenRef = useRef(0);
+  const lastLandmarksRef = useRef(null);
+  const lastJointStatusRef = useRef({});
   const sessionStatsRef = useRef({
     scores: [],
     cueCounts: {},
     lastHudSyncMs: 0,
+    lastTempoCueUntilMs: 0,
     lastScore: null,
     lastReps: 0,
   });
@@ -178,6 +183,7 @@ const ARPostureChecker = ({
 
   const startCameraStream = useCallback(
     async (mode) => {
+      const token = bootTokenRef.current;
       stopCameraStream();
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error(
@@ -194,6 +200,10 @@ const ARPostureChecker = ({
         },
         audio: false,
       });
+      if (!isMountedRef.current || bootTokenRef.current !== token) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
       streamRef.current = stream;
 
       if (!videoRef.current) {
@@ -206,23 +216,30 @@ const ARPostureChecker = ({
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
       lastVideoTimeRef.current = -1;
+      lastLandmarksRef.current = null;
+      lastJointStatusRef.current = {};
     },
     [isEn, stopCameraStream]
   );
 
   const bootResources = useCallback(async () => {
+    const token = ++bootTokenRef.current;
     setStage('loading');
     setErrorMsg('');
     try {
       await startCameraStream(facingModeRef.current);
+      if (!isMountedRef.current || bootTokenRef.current !== token) return;
 
       if (!landmarkerRef.current) {
         const { FilesetResolver, PoseLandmarker } = await import(
           '@mediapipe/tasks-vision'
         );
+        if (!isMountedRef.current || bootTokenRef.current !== token) return;
         const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
+        if (!isMountedRef.current || bootTokenRef.current !== token) return;
+        let created;
         try {
-          landmarkerRef.current = await PoseLandmarker.createFromOptions(
+          created = await PoseLandmarker.createFromOptions(
             vision,
             {
               baseOptions: {
@@ -234,7 +251,7 @@ const ARPostureChecker = ({
             }
           );
         } catch (gpuErr) {
-          landmarkerRef.current = await PoseLandmarker.createFromOptions(
+          created = await PoseLandmarker.createFromOptions(
             vision,
             {
               baseOptions: {
@@ -246,10 +263,18 @@ const ARPostureChecker = ({
             }
           );
         }
+        if (!isMountedRef.current || bootTokenRef.current !== token) {
+          try { created?.close(); } catch (e) {}
+          return;
+        }
+        landmarkerRef.current = created;
       }
 
-      setStage('setup');
+      if (isMountedRef.current && bootTokenRef.current === token) {
+        setStage('setup');
+      }
     } catch (err) {
+      if (!isMountedRef.current || bootTokenRef.current !== token) return;
       const msg =
         err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError'
           ? isEn
@@ -290,8 +315,11 @@ const ARPostureChecker = ({
   }, [config, isMirrorMode]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     bootResources();
     return () => {
+      isMountedRef.current = false;
+      bootTokenRef.current += 1;
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       stopCameraStream();
@@ -359,26 +387,30 @@ const ARPostureChecker = ({
         return;
       }
 
-      let landmarks = null;
+      let landmarks = lastLandmarksRef.current;
+      let isNewFrame = false;
       if (vid.currentTime !== lastVideoTimeRef.current) {
         lastVideoTimeRef.current = vid.currentTime;
+        isNewFrame = true;
         try {
           const res = landmarker.detectForVideo(vid, performance.now());
           landmarks = res?.landmarks?.[0] || null;
+          lastLandmarksRef.current = landmarks;
         } catch (e) {
           landmarks = null;
+          lastLandmarksRef.current = null;
         }
       }
       if (!landmarks) return;
 
       // Sample calibration during final 2 seconds of countdown
-      if (activeStage === 'countdown' && countdownSecRef.current <= 2) {
+      if (isNewFrame && activeStage === 'countdown' && countdownSecRef.current <= 2) {
         const sample = sampleCalibrationFromLandmarks(landmarks);
         if (sample) calibSamplesRef.current.push(sample);
       }
 
-      let jointStatus = {};
-      if (activeStage === 'active' && !isMirrorMode && config && engineRef.current) {
+      let jointStatus = lastJointStatusRef.current || {};
+      if (isNewFrame && activeStage === 'active' && !isMirrorMode && config && engineRef.current) {
         const viewMode = orientationRef.current === 'front' ? 'front' : 'side';
         const userAngles = extractUserJointAngles(landmarks, viewMode);
         const ghostAngles = engineRef.current.getCurrentGhostJointAngles();
@@ -406,6 +438,7 @@ const ARPostureChecker = ({
         });
 
         jointStatus = evaluation.jointStatus;
+        lastJointStatusRef.current = jointStatus;
 
         if (evaluation.score !== null) {
           sessionStatsRef.current.scores.push(evaluation.score);
@@ -418,18 +451,27 @@ const ARPostureChecker = ({
         }
 
         const nowMs = performance.now();
+        const isTempoFast = evaluation.cue?.key === 'tempo_fast';
+        if (isTempoFast) {
+          sessionStatsRef.current.lastTempoCueUntilMs = nowMs + 1500;
+        }
+        const holdTempoCue = nowMs < (sessionStatsRef.current.lastTempoCueUntilMs || 0);
         if (
+          isTempoFast ||
           nowMs - sessionStatsRef.current.lastHudSyncMs > 180 ||
           repStateRef.current.repCount !== sessionStatsRef.current.lastReps
         ) {
           sessionStatsRef.current.lastHudSyncMs = nowMs;
           sessionStatsRef.current.lastReps = repStateRef.current.repCount;
-          setHud({
+          setHud(prev => ({
             score: evaluation.score,
             reps: repStateRef.current.repCount,
-            cue: evaluation.cue?.text || '',
-          });
+            cue: isTempoFast ? (evaluation.cue?.text || '') : (holdTempoCue ? prev.cue : (evaluation.cue?.text || '')),
+          }));
         }
+      } else if (activeStage !== 'active') {
+        lastJointStatusRef.current = {};
+        jointStatus = {};
       }
 
       // Draw skeleton lines (green = aligned / mirror mode, red = needs correction)
@@ -479,16 +521,27 @@ const ARPostureChecker = ({
   }, [config, isEn, isMirrorMode]);
 
   const handleFlipCamera = async () => {
-    const nextMode = facingMode === 'user' ? 'environment' : 'user';
+    const prevMode = facingModeRef.current;
+    const nextMode = prevMode === 'user' ? 'environment' : 'user';
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
     setFacingMode(nextMode);
     facingModeRef.current = nextMode;
     try {
       await startCameraStream(nextMode);
     } catch (err) {
-      setErrorMsg(
-        isEn ? 'Failed to switch camera.' : 'Gagal mengganti kamera.'
-      );
-      setStage('error');
+      setFacingMode(prevMode);
+      facingModeRef.current = prevMode;
+      try {
+        await startCameraStream(prevMode);
+      } catch (restoreErr) {
+        setErrorMsg(
+          isEn ? 'Failed to switch camera.' : 'Gagal mengganti kamera.'
+        );
+        setStage('error');
+      }
     }
   };
 

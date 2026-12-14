@@ -48,7 +48,21 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
   const [loadingComments, setLoadingComments] = useState({});
   const [menuOpen, setMenuOpen] = useState(null); // postId
   const [editingPost, setEditingPost] = useState(null); // {id, text, imageUrls, newFiles, type, programData}
+  const [editPreviewUrls, setEditPreviewUrls] = useState([]);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  useEffect(() => {
+    const files = editingPost?.newFiles || [];
+    if (files.length === 0) {
+      setEditPreviewUrls([]);
+      return;
+    }
+    const urls = files.map(f => URL.createObjectURL(f));
+    setEditPreviewUrls(urls);
+    return () => {
+      urls.forEach(u => URL.revokeObjectURL(u));
+    };
+  }, [editingPost?.newFiles]);
   const editFileInputRef = useRef(null);
   const [createPostOverrides, setCreatePostOverrides] = useState({});
   const [reportTarget, setReportTarget] = useState(null);
@@ -420,7 +434,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
               src={userPhoto}
               alt={userName || ''}
               referrerPolicy="no-referrer"
-              crossOrigin="anonymous"
               decoding="async"
               loading="lazy"
               className={`w-full h-full rounded-full object-cover ${!isTopTen ? `ring-2 ${t.ringAccent} ring-opacity-20 hover:ring-opacity-50` : ''} transition-all`}
@@ -605,7 +618,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
               >
                 {post.originalImageUrls?.[0] ? (
                   <>
-                    <img src={post.originalImageUrls[0]} alt="" referrerPolicy="no-referrer" crossOrigin="anonymous" decoding="async" loading="lazy" className="w-full aspect-[4/3] sm:aspect-video object-cover object-top block" />
+                    <img src={post.originalImageUrls[0]} alt="" referrerPolicy="no-referrer" decoding="async" loading="lazy" className="w-full aspect-[4/3] sm:aspect-video object-cover object-top block" />
                     <div className="absolute inset-x-0 bottom-0 p-3 bg-[#061626]/60 backdrop-blur-md border-t border-white/10">
                       <div className="flex items-center gap-2 mb-1.5">
                         {renderAvatar(post.originalUserName, post.originalUserPhoto, post.originalUserId)}
@@ -697,7 +710,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                       src={url}
                       alt=""
                       referrerPolicy="no-referrer"
-                      crossOrigin="anonymous"
                       decoding="async"
                       loading="lazy"
                       className="w-full h-full object-cover object-center block"
@@ -893,7 +905,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                     src={c.userPhoto}
                     alt=""
                     referrerPolicy="no-referrer"
-                    crossOrigin="anonymous"
                     decoding="async"
                     loading="lazy"
                     className="w-6 h-6 rounded-full object-cover shrink-0 mt-0.5"
@@ -924,7 +935,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                   src={user.photoURL}
                   alt=""
                   referrerPolicy="no-referrer"
-                  crossOrigin="anonymous"
                   decoding="async"
                   loading="lazy"
                   className="w-6 h-6 rounded-full object-cover shrink-0"
@@ -1008,7 +1018,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                         src={u.photoUrl}
                         alt=""
                         referrerPolicy="no-referrer"
-                        crossOrigin="anonymous"
                         decoding="async"
                         loading="lazy"
                         className="w-8 h-8 rounded-full object-cover"
@@ -1035,6 +1044,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
         </div>
 
         {/* Leaderboard Podium Mini */}
+        {activeFilter === 'Semua' && (
         <div className="px-4 pb-4 relative z-10">
           <div className={`p-4 rounded-3xl ${isDark ? 'bg-gradient-to-b from-blue-950/20 to-slate-900/30' : 'bg-gradient-to-b from-blue-50/50 to-white'} border ${isDark ? 'border-blue-500/10' : 'border-blue-100'} shadow-sm`}>
             <div className="flex items-center justify-between mb-3">
@@ -1066,7 +1076,6 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
                           src={lbUser.photoUrl}
                           alt=""
                           referrerPolicy="no-referrer"
-                          crossOrigin="anonymous"
                           decoding="async"
                           loading="lazy"
                           className={`w-[72px] h-[72px] rounded-[24px] object-cover border-[3px] ${idx === 0 ? 'border-amber-400' : idx === 1 ? 'border-slate-300' : idx === 2 ? 'border-amber-600' : 'border-blue-400'} shadow-md`}
@@ -1094,6 +1103,7 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
             </div>
           </div>
         </div>
+        )}
 
         {/* Feed */}
         <div className="px-4 pt-2 relative z-10">
@@ -1261,7 +1271,8 @@ const CommunityTab = ({ t, theme, user, programs, setPrograms, soundEnabled, pla
 
                     {/* Newly added File previews */}
                     {(editingPost.newFiles || []).map((file, i) => {
-                      const previewUrl = URL.createObjectURL(file);
+                      const previewUrl = editPreviewUrls[i];
+                      if (!previewUrl) return null;
                       return (
                         <div key={`file-${i}`} className="relative aspect-square rounded-2xl overflow-hidden border border-sky-500/40 group">
                           <img src={previewUrl} alt={`new-${i}`} className="w-full h-full object-cover" />

@@ -310,7 +310,7 @@ const ProgramTab = ({
 
     // Buang properti sementara pencarian, scoring, & instruksi besar sebelum masuk ke state program
     const {
-      _nameNorm, _nameColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
+      _nameNorm, _nameColl, _nameEnNorm, _nameEnColl, _targetNorm, _allText, _allColl, _slug, score, _searchScore,
       instructions, instructions_id, instructions_en, rm10, rm10Best, lastWeight,
       ...cleanEx
     } = newEx;

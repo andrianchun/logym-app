@@ -45,18 +45,29 @@ const GeneralVideosModal = ({
     };
   }, [isOpen]);
 
+  const wasOpenRef = React.useRef(false);
+  const closeTimerRef = React.useRef(null);
+
   useEffect(() => {
-    if (isOpen) {
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (justOpened) {
       const wList = parseVideoList(warmupVideos);
       const cList = parseVideoList(cooldownVideos);
       setWarmupList(wList);
       setCooldownList(cList);
-      setSelectedVideoUrl(wList[0] || cList[0] || '');
+      setSelectedVideoUrl(activeTab === 'warmup' ? (wList[0] || '') : (cList[0] || ''));
       setIsAutoPlay(false);
       setItemToDelete(null);
       setHasSaved(false);
     }
-  }, [isOpen, warmupVideos, cooldownVideos]);
+  }, [isOpen, warmupVideos, cooldownVideos, activeTab]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   const currentList = activeTab === 'warmup' ? warmupList : cooldownList;
   const setCurrentList = activeTab === 'warmup' ? setWarmupList : setCooldownList;
@@ -131,7 +142,8 @@ const GeneralVideosModal = ({
     setWarmupVideos(warmupList.filter(Boolean).join('\n'));
     setCooldownVideos(cooldownList.filter(Boolean).join('\n'));
     setHasSaved(true);
-    setTimeout(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
       onClose();
     }, 400);
   };
@@ -164,7 +176,7 @@ const GeneralVideosModal = ({
               setActiveTab('warmup');
               playSoundEffect('click', soundEnabled);
               setIsAutoPlay(false);
-              if (warmupList.length > 0) setSelectedVideoUrl(warmupList[0]);
+              setSelectedVideoUrl(warmupList[0] || '');
             }}
             className={`flex-1 py-3 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               activeTab === 'warmup'
@@ -184,7 +196,7 @@ const GeneralVideosModal = ({
               setActiveTab('cooldown');
               playSoundEffect('click', soundEnabled);
               setIsAutoPlay(false);
-              if (cooldownList.length > 0) setSelectedVideoUrl(cooldownList[0]);
+              setSelectedVideoUrl(cooldownList[0] || '');
             }}
             className={`flex-1 py-3 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               activeTab === 'cooldown'

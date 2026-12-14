@@ -53,6 +53,7 @@ const Exercise3DViewer = ({ exercise, t, lang }) => {
   const [phase, setPhase] = useState('eccentric');
   const [tempo, setTempo] = useState(() => config?.defaultTempo || [3, 1, 1, 0]);
   const [showCustomTempo, setShowCustomTempo] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [activeCamera, setActiveCamera] = useState(
     () => config?.recommendedView || 'side'
   );
@@ -103,7 +104,7 @@ const Exercise3DViewer = ({ exercise, t, lang }) => {
         engineRef.current = null;
       }
     };
-  }, [config, isEn]);
+  }, [config, isEn, retryKey]);
 
   useEffect(() => {
     if (engineRef.current) {
@@ -236,7 +237,10 @@ const Exercise3DViewer = ({ exercise, t, lang }) => {
           <p className="text-sm font-semibold text-slate-200">{status.error}</p>
           <button
             type="button"
-            onClick={() => engineRef.current?.load(config)}
+            onClick={() => {
+              if (engineRef.current) engineRef.current.load(config);
+              else setRetryKey((k) => k + 1);
+            }}
             className="min-h-[44px] px-4 rounded-2xl bg-blue-600 text-white text-sm font-bold flex items-center gap-2"
           >
             <RotateCcw size={16} />

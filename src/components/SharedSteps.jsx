@@ -18,7 +18,7 @@ export const getSharedSteps = (t) => [
 
 export const isValidAge = (dob) => {
   if (!dob) return false;
-  return computeAge(dob) > 9;
+  return computeAge(dob) >= 13;
 };
 
 // useAI/setUseAI/handleNext/onSyncDomus (dipakai versi Lomeal buat step 'diet'/'kulkas')

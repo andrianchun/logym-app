@@ -1,10 +1,20 @@
 # LOGYM — Progress Log (`PROGRESS.md`)
 
-- **Versi Berjalan (Live):** `1.2.28` (dirilis 14 Desember 2026)
-- **Status Lokal:** Sinkronisasi preferensi tema/bahasa lintas-app (`hexaPrefs`), `SCHEMA.md`, dan `docs/`
+- **Versi Berjalan (Live):** `1.2.29` (dirilis 14 Desember 2026)
+- **Status Lokal:** Sinkron penuh dengan versi `v1.2.29` live (tidak ada perubahan tertunda).
 
 ## Active Context
 - **Repo:** `e:\CODING\logym.app` (branch `main`, target Firebase `logym` / `logymassets` / Functions `codebase: "logym"`). Master Firestore & Storage rules berada eksklusif di `E:\CODING\hexa-life\`.
+
+## Rilis v1.2.29 (14 Desember 2026)
+- **Sync Anti-Wipeout (Insiden 19):** Fix React 18 batching × `mainBaselineRef` (`canTakeMainServerField` di `src/utils/historySync.js`, `prevBaselineSnapshot`/`applyServerField` & guard `attemptSave` di `src/App.jsx`, plus regression test & invariant di `tools/audit-sync-invariants.mjs`).
+- **Login Achievement Guard:** Cegah popup pencapaian (`Architect of Fate`, `Enduring Soul`) muncul otomatis saat login awal / hidrasi server (`src/utils/achievementGuard.js` + test).
+- **Foto Profil & Komunitas:** Hidrasi `data.photoURL` dari Firestore di `App.jsx`, hapus `crossOrigin="anonymous"` pada `<img>` tampilan biasa (6 komponen) agar gambar `hexa-life.firebasestorage.app` tampil di semua origin, dan cegah `ShareCardGenerator` menghapus `customCardBg` saat `onError`.
+- **Scroll-Lock & Navigasi:** Fix `EmptyWorkoutState` & `index.css` `:not([data-no-scroll-lock="true"])` + hapus duplikat lock di `DashboardModals`, `ExerciseDetailModal`, `ProgramTab` agar Dasbor selalu bisa di-scroll & Back button tidak terhijack.
+- **Latihan, SSOT & Program:** Fix `ConfirmModal`, `useWakeLock` re-acquire, per-exercise timer di `ImmersiveWorkout`, celebration save sync di `WorkoutTab`, filter `warmup`/`done===false` di `workoutCalc`, Step 8 & imperial di `ProgramQuestionnaireModal`/`aiAgent`.
+- **Dashboard, Biometrik, Kalender & Sync:** Tambah `parseSleepHours` & `deleteSentinel` untuk `null`/`_manualFlags` di `buildBioDataWirePayload`, hapus `activityCalories` dari `HC_FIELDS`, perbaiki imperial & target keys di `DashboardTab`/`CalendarTab`, fix BLE cleanup & `achievements`.
+- **Database, 3D, Media & AR:** Cache & fallback `ExerciseDbApi`, shared GLB protection di `exercise3dEngine`, MediaPipe/HXDAT Vite runtime cache, AR camera cleanup & `postureScorer` descent reset.
+- **AI Coach, Komunitas, Sistem & Functions:** Abort/Stop, `orderBy`, safe cache & `lomealToday.kcal` di `GymAIChat`/`aiAgent`; klik followers/admin panel/upload path di `ProfileModal`/`SharedProfileView`/`BugReportModal`; semver OTA, permission reminder, onboarding DOB step, cleanup `EditModeTab`, serta `functions/index.js` (`checkRateLimit` ordering + `SERVER_DOMAIN_GUARD` untuk OpenAI).
 
 ## Rilis v1.2.28 (14 Desember 2026)
 - Menambahkan sinkronisasi preferensi tema & bahasa lintas-app (`src/utils/hexaPrefs.js` + integrasi `App.jsx`), pembaruan kontrak `SCHEMA.md`, serta `docs/`.

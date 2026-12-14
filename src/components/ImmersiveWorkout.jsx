@@ -1236,6 +1236,7 @@ const ImmersiveWorkout = ({
                   <TwoFrameMotionLoop 
                     exerciseId={media.exerciseId} 
                     gifUrl={media.gifUrl} 
+                    fallbackUrl={resolvedEx?.thumbnailUrl || resolvedEx?.gifUrl || ''}
                     name={resolvedEx?.name || ex.name} 
                     className="w-full h-full" 
                   />

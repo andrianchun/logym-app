@@ -2,7 +2,7 @@ import React from 'react';
 import { Dumbbell, Calendar, ClipboardList, Database, LayoutDashboard } from 'lucide-react';
 
 // Pindah tab menggunakan transisi CSS melebar/menggeser ala Lomeal, tanpa suara klik dan tanpa delay perpindahan tab.
-const BottomNav = ({ t, lang, activeTab, setActiveTab, setIsEditingMode }) => {
+const BottomNav = ({ t, lang, activeTab, setActiveTab }) => {
   const tr = (key, fallback) => (lang?.tr ? lang.tr(key, fallback) : fallback);
   const tabs = [
     { id: 'dashboard', icon: LayoutDashboard, label: tr('home', 'Dasbor') },
@@ -13,13 +13,8 @@ const BottomNav = ({ t, lang, activeTab, setActiveTab, setIsEditingMode }) => {
   ];
 
   const handleTabClick = (id) => {
-    if (activeTab === id && id === 'calendar') {
-      setIsEditingMode(prev => !prev);
-    } else if (activeTab !== id) {
+    if (activeTab !== id) {
       setActiveTab(id);
-      setIsEditingMode(false);
-    } else {
-      setIsEditingMode(false);
     }
   };
 

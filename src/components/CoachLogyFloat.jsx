@@ -98,6 +98,7 @@ function CoachLogyFloat({
     const hasMoved = useRef(false);
     const dragOffset = useRef({ x: 0, y: 0 });
     const dragStartTime = useRef(0);
+    const dragStartPos = useRef({ x: 0, y: 0 });
 
     const notify = useCallback((p) => {
         onPositionChange?.({ x: p.x + SIZE / 2, y: p.y + SIZE / 2 });
@@ -134,6 +135,7 @@ function CoachLogyFloat({
         isDragging.current = true;
         hasMoved.current = false;
         dragStartTime.current = Date.now();
+        dragStartPos.current = { x: e.clientX, y: e.clientY };
         dragOffset.current = {
             x: e.clientX - visualPos.x,
             y: e.clientY - visualPos.y,
@@ -149,8 +151,8 @@ function CoachLogyFloat({
         if (!isDragging.current) return;
         const newX = clamp(e.clientX - dragOffset.current.x, 0, window.innerWidth - SIZE);
         const newY = clampY(e.clientY - dragOffset.current.y);
-        const moved = Math.abs(newX - visualPos.x) + Math.abs(newY - visualPos.y);
-        if (moved > 4) hasMoved.current = true;
+        const moved = Math.abs(e.clientX - dragStartPos.current.x) + Math.abs(e.clientY - dragStartPos.current.y);
+        if (moved > 6) hasMoved.current = true;
 
         const dist = Math.hypot((newX - dropTarget.x), (newY - dropTarget.y));
         
@@ -193,6 +195,16 @@ function CoachLogyFloat({
         }
     }, [pos, snapTo, isHoveringDrop]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const onPointerCancel = useCallback(() => {
+        if (!isDragging.current) return;
+        isDragging.current = false;
+        hasMoved.current = false;
+        setShowDragDrop(false);
+        setIsHoveringDrop(false);
+        setIsSnapping(true);
+        setVisualPos(pos);
+    }, [pos]);
+
     // ── INSIGHT ─────────────────────────────────────────────────────────────
     const [showInsight, setShowInsight] = useState(false);
     const [dismissedKey, setDismissedKey] = useState(null);
@@ -206,13 +218,16 @@ function CoachLogyFloat({
 
     useEffect(() => {
         clearTimeout(timerRef.current);
-        if ((!topInsight && !hasReadiness) || isDismissed || isWorkoutActive) return;
+        if ((!topInsight && !hasReadiness) || isDismissed || isWorkoutActive) {
+            setShowInsight(false);
+            return;
+        }
         timerRef.current = setTimeout(() => {
             setIsBouncingIn(true);
             setShowInsight(true);
         }, 3000);
         return () => clearTimeout(timerRef.current);
-    }, [insightKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [insightKey, isWorkoutActive, isDismissed]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleDismiss = (e) => {
         e.stopPropagation();
@@ -322,7 +337,7 @@ function CoachLogyFloat({
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
+                onPointerCancel={onPointerCancel}
                 title="Tahan untuk geser · Ketuk untuk chat"
                 aria-label="Coach Logy — ketuk untuk chat"
             />
