@@ -1,10 +1,13 @@
 # LOGYM — Progress Log (`PROGRESS.md`)
 
-- **Versi Berjalan (Live):** `1.2.29` (dirilis 14 Desember 2026)
-- **Status Lokal:** Sinkron penuh dengan versi `v1.2.29` live (tidak ada perubahan tertunda).
+- **Versi Berjalan (Live):** `1.2.30` (dirilis 15 Desember 2026)
+- **Status Lokal:** Sinkron penuh dengan versi `v1.2.30` live.
 
 ## Active Context
 - **Repo:** `e:\CODING\logym.app` (branch `main`, target Firebase `logym` / `logymassets` / Functions `codebase: "logym"`). Master Firestore & Storage rules berada eksklusif di `E:\CODING\hexa-life\`.
+
+## Rilis v1.2.30 (15 Desember 2026)
+- **Penyelarasan ke `_shared/aiCore`:** Menyelaraskan [functions/index.js](functions/index.js) (`logymAiChat`, `logymAiVision`), [src/utils/aiVision.js](src/utils/aiVision.js), dan [src/utils/aiAgent.js](src/utils/aiAgent.js) dengan [src/utils/aiCore.js](src/utils/aiCore.js) serta [functions/aiCore.cjs](functions/aiCore.cjs) (rolling model-first, `thinkingConfig`, `skipModel`, cooldown `429`, filter `!p.thought`, batas waktu `14–45` detik, serta pesan galat tanpa istilah teknis penyedia), sekaligus menyinkronkan 9 kunci Google sehat di `functions/.env`.
 
 ## Rilis v1.2.29 (14 Desember 2026)
 - **Sync Anti-Wipeout (Insiden 19):** Fix React 18 batching × `mainBaselineRef` (`canTakeMainServerField` di `src/utils/historySync.js`, `prevBaselineSnapshot`/`applyServerField` & guard `attemptSave` di `src/App.jsx`, plus regression test & invariant di `tools/audit-sync-invariants.mjs`).

@@ -2,6 +2,7 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase.js';
 import { enrichBioWithImpedance } from './xiaomiScaleCalc.js';
 import { parseSleepHours } from './numberFormat.js';
+import { GEMINI_MODEL_CHAINS, callGeminiSmart, classifyAiError, humanizeAiError } from './aiCore.js';
 
 // Shared API keys sekarang hidup di backend (functions/.env), bukan di bundle client.
 // Alur: key pribadi user dipanggil langsung dari browser; tanpa key -> proxy Cloud Functions.
@@ -101,10 +102,9 @@ export const AI_MODELS = [
     // Google Gemini - IDs verified against the live v1beta ListModels endpoint.
     // Free-tier (AQ./AIza no-billing) keys only have quota on the flash/flash-lite tiers.
     { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash ✦', provider: 'google' },
+    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', provider: 'google' },
+    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', provider: 'google' },
     { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', provider: 'google' },
-    { id: 'gemini-flash-latest', name: 'Gemini Flash (Latest)', provider: 'google' },
-    { id: 'gemini-flash-lite-latest', name: 'Gemini Flash Lite (Latest)', provider: 'google' },
-    { id: 'gemini-pro-latest', name: 'Gemini Pro (Latest)', provider: 'google' },
     // OpenAI GPT
     { id: 'gpt-4o', name: 'GPT-4o ✦', provider: 'openai' },
     { id: 'gpt-4o-mini', name: 'GPT-4o Mini', provider: 'openai' },
@@ -785,6 +785,28 @@ const readSseLines = async (res, onLine) => {
     }
 };
 
+const createTimedSignal = (timeoutMs, externalSignal = null) => {
+    const controller = new AbortController();
+    let timedOut = false;
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, timeoutMs);
+    return {
+        signal: controller.signal,
+        didTimeout: () => timedOut,
+        cleanup: () => {
+            clearTimeout(timer);
+            if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+        },
+    };
+};
+
 export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = null, onChunk = null, keyStatuses = null, abortSignal = null) {
     const keys = Array.isArray(userApiKeys) ? userApiKeys : [userApiKeys];
     
@@ -800,52 +822,93 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
         ? allValidKeys.filter(k => !isKeyCoolingDown(keyStatuses[k.trim()]))
         : allValidKeys;
     const validKeys = activeKeys.length > 0 ? activeKeys : allValidKeys;
-    
-    const providers = ['google', 'openai', 'anthropic'];
+
+    const googleKeys = validKeys.map(k => k.trim()).filter(k => detectKeyProvider(k) === 'google');
+    const nonGoogleKeys = validKeys.map(k => k.trim()).filter(k => {
+        const p = detectKeyProvider(k);
+        return p === 'openai' || p === 'anthropic';
+    });
+
     let lastError = null;
 
-    // Try each valid key in order
-    for (let i = 0; i < validKeys.length; i++) {
-        const key = validKeys[i].trim();
-        const aiProvider = detectKeyProvider(key);
-        if (!aiProvider || !providers.includes(aiProvider)) continue;
+    if (googleKeys.length > 0) {
+        const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
+        const history = normalizeChatTurns(messages.filter(m => m.role !== 'system'), 'model').map(m => ({
+            role: m.role,
+            parts: [{ text: m.content }]
+        }));
 
-        try {
-            if (aiProvider === 'google') {
-                const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
-                const history = normalizeChatTurns(messages.filter(m => m.role !== 'system'), 'model').map(m => ({
-                    role: m.role,
-                    parts: [{ text: m.content }]
-                }));
-
-                const payload = {
-                    system_instruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-                    contents: history
-                };
-
-                const googleModels = AI_MODELS.filter(m => m.provider === 'google').map(m => m.id);
-                const preferredModel = 'gemini-3.5-flash';
-                const modelFallbackChain = [preferredModel, ...googleModels.filter(m => m !== preferredModel)];
-                for (let mIdx = 0; mIdx < modelFallbackChain.length; mIdx++) {
-                    const model = modelFallbackChain[mIdx];
-                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${onChunk ? 'streamGenerateContent?alt=sse&' : 'generateContent?'}key=${key}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload),
-                        signal: abortSignal || undefined
+        if (!onChunk) {
+            try {
+                const res = await callGeminiSmart({
+                    keys: googleKeys,
+                    contents: history,
+                    systemInstruction: systemPrompt,
+                    chain: GEMINI_MODEL_CHAINS.chat,
+                    perAttemptTimeoutMs: 14000,
+                    totalBudgetMs: 38000,
+                    signal: abortSignal || null,
+                });
+                return res.text;
+            } catch (err) {
+                if (err?.name === 'AbortError' && abortSignal?.aborted) throw err;
+                console.error('Chat primary failed:', err);
+                lastError = err;
+                if (setKeyStatuses && (err?.code === 'QUOTA_EXHAUSTED' || err?.code === 'AUTH_INVALID')) {
+                    const now = Date.now();
+                    setKeyStatuses(prev => {
+                        const next = { ...prev };
+                        for (const k of googleKeys) next[k] = now;
+                        return next;
                     });
+                }
+            }
+        } else {
+            // Streaming: model-first across verified GEMINI_MODEL_CHAINS.chat
+            const skipModel = new Set();
+            for (const entry of GEMINI_MODEL_CHAINS.chat) {
+                if (skipModel.has(entry.model)) continue;
 
-                    const isLastModel = mIdx === modelFallbackChain.length - 1;
-                    if ((res.status === 404 || res.status === 403 || res.status === 400 || res.status === 429 || res.status === 503) && !isLastModel) {
-                        continue;
-                    }
-                    if (!res.ok) {
-                        if (res.status === 429) throw new Error('RATE_LIMIT_EXCEEDED');
-                        const errText = await res.text();
-                        throw new Error(`Google API Error (${res.status}): ${errText.substring(0, 100)}`);
+                for (let kIdx = 0; kIdx < googleKeys.length; kIdx++) {
+                    if (skipModel.has(entry.model)) break;
+                    if (abortSignal?.aborted) {
+                        const abortErr = new Error('Aborted');
+                        abortErr.name = 'AbortError';
+                        throw abortErr;
                     }
 
-                    if (onChunk) {
+                    const key = googleKeys[kIdx];
+                    const payload = {
+                        system_instruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+                        contents: history,
+                        ...(entry.thinkingLevel ? { generationConfig: { thinkingConfig: { thinkingLevel: entry.thinkingLevel } } } : {}),
+                    };
+                    const timed = createTimedSignal(35000, abortSignal);
+                    try {
+                        const res = await fetch(
+                            `https://generativelanguage.googleapis.com/v1beta/models/${entry.model}:streamGenerateContent?alt=sse&key=${key}`,
+                            {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload),
+                                signal: timed.signal,
+                            }
+                        );
+
+                        if (!res.ok) {
+                            const errText = await res.text().catch(() => '');
+                            const errInfo = classifyAiError(res.status, errText);
+                            lastError = new Error(`Google API Error (${res.status}): ${errText.substring(0, 100)}`);
+                            if (errInfo.cooldownKeyMs > 0 && setKeyStatuses) {
+                                setKeyStatuses(prev => ({ ...prev, [key]: Date.now() }));
+                            }
+                            if (errInfo.skipModel) {
+                                skipModel.add(entry.model);
+                                break;
+                            }
+                            continue;
+                        }
+
                         let fullText = '';
                         await readSseLines(res, (line) => {
                             if (line.startsWith('data: ')) {
@@ -853,7 +916,11 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                                 if (dataStr === '[DONE]' || !dataStr) return;
                                 try {
                                     const data = JSON.parse(dataStr);
-                                    const textDelta = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                                    const partsArr = data.candidates?.[0]?.content?.parts || [];
+                                    const textDelta = partsArr
+                                        .filter(p => !p.thought && typeof p.text === 'string' && p.text.length > 0)
+                                        .map(p => p.text)
+                                        .join('');
                                     if (textDelta) {
                                         fullText += textDelta;
                                         onChunk(textDelta);
@@ -861,19 +928,37 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                                 } catch (e) {}
                             }
                         });
-                        return fullText;
-                    } else {
-                        const data = await res.json();
-                        return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                        if (fullText) return fullText;
+                    } catch (err) {
+                        if (abortSignal?.aborted && !timed.didTimeout()) throw err;
+                        const errInfo = classifyAiError(timed.didTimeout() ? 504 : null, err?.message || '');
+                        lastError = err;
+                        if (errInfo.cooldownKeyMs > 0 && setKeyStatuses) {
+                            setKeyStatuses(prev => ({ ...prev, [key]: Date.now() }));
+                        }
+                        if (errInfo.skipModel) {
+                            skipModel.add(entry.model);
+                            break;
+                        }
+                    } finally {
+                        timed.cleanup();
                     }
                 }
-                throw new Error('All Gemini models failed for this key.');
             }
-            else if (aiProvider === 'openai') {
-                const openaiModels = AI_MODELS.filter(m => m.provider === 'openai').map(m => m.id);
+        }
+    }
+
+    // Try remaining non-Google personal keys (OpenAI / Anthropic)
+    for (let i = 0; i < nonGoogleKeys.length; i++) {
+        const key = nonGoogleKeys[i];
+        const aiProvider = detectKeyProvider(key);
+
+        const timed = createTimedSignal(35000, abortSignal);
+        try {
+            if (aiProvider === 'openai') {
                 const model = 'gpt-4o-mini';
 
-                // Stored AI replies use role 'model' (Gemini convention); OpenAI only accepts 'assistant'
+                // Stored replies use role 'model' (Gemini convention); OpenAI only accepts 'assistant'
                 const normalizedMessages = messages.map(m => ({
                     role: m.role === 'system' ? 'system' : m.role === 'user' ? 'user' : 'assistant',
                     content: m.content
@@ -888,7 +973,7 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                         'Authorization': `Bearer ${key}`
                     },
                     body: JSON.stringify(payload),
-                    signal: abortSignal || undefined
+                    signal: timed.signal
                 });
 
                 if (!res.ok) {
@@ -919,7 +1004,6 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                 }
             }
             else if (aiProvider === 'anthropic') {
-                const anthropicModels = AI_MODELS.filter(m => m.provider === 'anthropic').map(m => m.id);
                 const model = 'claude-sonnet-4-5';
 
                 const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
@@ -937,7 +1021,7 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                         'anthropic-dangerous-direct-browser-access': 'true'
                     },
                     body: JSON.stringify(payload),
-                    signal: abortSignal || undefined
+                    signal: timed.signal
                 });
 
                 if (!res.ok) {
@@ -968,34 +1052,38 @@ export async function chatWithAI(messages, userApiKeys = [], setKeyStatuses = nu
                 }
             }
         } catch (err) {
-            if (err?.name === 'AbortError') throw err;
-            console.error(`AI Chat Error (Key ${i + 1}/${validKeys.length}):`, err);
+            if (abortSignal?.aborted && !timed.didTimeout()) throw err;
+            console.error(`Chat key error (${i + 1}/${nonGoogleKeys.length}):`, err);
             lastError = err;
             
-            const errMsg = err.message || '';
+            const errMsg = err?.message || '';
             const statusMatch = errMsg.match(/\((\d{3})\)/);
             const statusCode = statusMatch ? parseInt(statusMatch[1], 10) : null;
             const isFallbackable =
+                timed.didTimeout() ||
+                err?.name === 'AbortError' ||
                 (statusCode !== null && (statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode >= 500)) ||
                 errMsg.includes('RATE_LIMIT_EXCEEDED') || errMsg.includes('overloaded') ||
-                errMsg.includes('Failed to fetch') || errMsg.includes('All Gemini models failed');
+                errMsg.includes('Failed to fetch');
 
             if (isFallbackable && setKeyStatuses) {
                 setKeyStatuses(prev => ({ ...prev, [key]: Date.now() }));
             }
 
-            if (!isFallbackable) throw err;
+            if (!isFallbackable) throw new Error(humanizeAiError(err, { context: 'text' }));
+        } finally {
+            timed.cleanup();
         }
     }
 
     // Tanpa key pribadi, atau semua key pribadi gagal: pakai backend proxy (shared keys di server)
     try {
-        const call = httpsCallable(functions, 'logymAiChat', { timeout: 120000 });
+        const call = httpsCallable(functions, 'logymAiChat', { timeout: 45000 });
         const res = await call({ messages });
         return res.data?.text || '';
     } catch (backendErr) {
-        console.error('AI backend proxy error:', backendErr);
-        throw new Error(backendErr.message || (lastError ? lastError.message : `Semua jalur AI gagal. Coba lagi nanti.`));
+        console.error('Chat backend proxy error:', backendErr);
+        throw new Error(humanizeAiError(backendErr || lastError, { context: 'text' }));
     }
 }
 

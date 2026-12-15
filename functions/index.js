@@ -1,13 +1,14 @@
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
+const { GEMINI_MODEL_CHAINS, callGeminiSmart, humanizeAiError } = require('./aiCore.cjs');
 
 setGlobalOptions({ maxInstances: 10 });
 admin.initializeApp();
 const db = admin.firestore();
 
 const REGION = 'asia-southeast2'; // Jakarta
-const DAILY_LIMIT = 100; // panggilan AI per user per hari
+const DAILY_LIMIT = 100; // panggilan per user per hari
 const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const SERVER_DOMAIN_GUARD = '[SERVER POLICY: You are Coach Logy in the LOGYM fitness app. Strictly answer ONLY gym, strength training, exercise form, recovery, biometrics, sports nutrition, and LOGYM app questions. Politely decline unrelated topics such as politics, coding, general homework, finance, legal, or adult/romantic content.]';
 
@@ -32,7 +33,6 @@ const detectKeyProvider = (key) => {
     return null;
 };
 
-const GOOGLE_MODELS = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-pro-latest'];
 const OPENAI_MODELS = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo'];
 const ANTHROPIC_MODELS = ['claude-opus-4-5', 'claude-sonnet-4-5', 'claude-haiku-4-5'];
 
@@ -45,7 +45,7 @@ async function checkRateLimit(uid) {
         const count = data.date === today ? (data.count || 0) : 0;
         if (count >= DAILY_LIMIT) {
             throw new HttpsError('resource-exhausted',
-                'Batas penggunaan AI harian tercapai. Coba lagi besok, atau pasang API key pribadimu di Pengaturan.');
+                'Batas penggunaan harian sudah tercapai. Silakan coba lagi besok atau gunakan kunci pribadi di Pengaturan.');
         }
         tx.set(ref, { date: today, count: count + 1 });
     });
@@ -53,41 +53,17 @@ async function checkRateLimit(uid) {
 
 // ---------- Provider callers (server-side: tanpa masalah CORS) ----------
 
-async function callGoogle(key, model, systemPrompt, contents) {
-    const preferred = GOOGLE_MODELS.includes(model) ? model : 'gemini-3.5-flash';
-    const chain = [preferred, ...GOOGLE_MODELS.filter(m => m !== preferred)];
-    const payload = {
-        system_instruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-        contents
-    };
-    for (let i = 0; i < chain.length; i++) {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${chain[i]}:generateContent?key=${key}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-        const isLast = i === chain.length - 1;
-        if ([400, 403, 404, 429, 503].includes(res.status) && !isLast) continue;
-        if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(`Google API Error (${res.status}): ${errText.substring(0, 150)}`);
-        }
-        const data = await res.json();
-        return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    }
-    throw new Error('All Gemini models failed (429) for this key.');
-}
-
 async function callOpenAI(key, model, messages) {
     const m = OPENAI_MODELS.includes(model) ? model : 'gpt-4o-mini';
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
-        body: JSON.stringify({ model: m, messages })
+        body: JSON.stringify({ model: m, messages }),
+        signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) {
         const errText = await res.text();
-        throw new Error(`OpenAI API Error (${res.status}): ${errText.substring(0, 150)}`);
+        throw new Error(`Upstream OpenAI Error (${res.status}): ${errText.substring(0, 150)}`);
     }
     const data = await res.json();
     return data.choices?.[0]?.message?.content || '';
@@ -98,27 +74,33 @@ async function callAnthropic(key, model, systemPrompt, messages) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: m, max_tokens: 4096, system: systemPrompt, messages })
+        body: JSON.stringify({ model: m, max_tokens: 4096, system: systemPrompt, messages }),
+        signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) {
         const errText = await res.text();
-        throw new Error(`Anthropic API Error (${res.status}): ${errText.substring(0, 150)}`);
+        throw new Error(`Upstream Anthropic Error (${res.status}): ${errText.substring(0, 150)}`);
     }
     const data = await res.json();
     return data.content?.find(b => b.type === 'text')?.text || '';
 }
 
-const isFallbackable = (errMsg) => {
-    const statusMatch = (errMsg || '').match(/\((\d{3})\)/);
-    const status = statusMatch ? parseInt(statusMatch[1], 10) : null;
-    return (status !== null && (status === 401 || status === 403 || status === 404 || status === 429 || status >= 500)) ||
-        (errMsg || '').includes('All Gemini models failed') || (errMsg || '').includes('fetch failed');
-};
+function toHttpsError(err, context) {
+    const code = err?.code;
+    const httpsCode = code === 'QUOTA_EXHAUSTED'
+        ? 'resource-exhausted'
+        : code === 'TIMEOUT'
+            ? 'deadline-exceeded'
+            : code === 'AUTH_INVALID'
+                ? 'failed-precondition'
+                : 'unavailable';
+    return new HttpsError(httpsCode, humanizeAiError(err, { context }));
+}
 
 // ---------- Endpoints ----------
 
-exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, memory: '256MiB' }, async (req) => {
-    if (!req.auth) throw new HttpsError('unauthenticated', 'Harus login untuk memakai AI.');
+exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 60, memory: '256MiB' }, async (req) => {
+    if (!req.auth) throw new HttpsError('unauthenticated', 'Silakan masuk terlebih dahulu.');
 
     const { messages, provider = 'google', model = '' } = req.data || {};
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 60) {
@@ -127,37 +109,66 @@ exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, 
     const totalChars = messages.reduce((n, m) => n + measureContentChars(m?.content), 0);
     if (totalChars > 200000) throw new HttpsError('invalid-argument', 'Pesan terlalu panjang.');
 
-    const keys = getSharedKeys().filter(k => detectKeyProvider(k) === provider);
-    if (keys.length === 0) {
-        throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}. Pakai API key pribadi di Pengaturan.`);
+    const allSharedKeys = getSharedKeys();
+    const googleKeys = allSharedKeys.filter(k => detectKeyProvider(k) === 'google');
+    const otherKeys = allSharedKeys.filter(k => {
+        const p = detectKeyProvider(k);
+        return p === 'openai' || p === 'anthropic';
+    });
+
+    if (googleKeys.length === 0 && otherKeys.length === 0) {
+        throw new HttpsError('failed-precondition', 'Layanan belum memiliki kunci akses di server. Gunakan kunci pribadi di Pengaturan.');
     }
 
     await checkRateLimit(req.auth.uid);
 
     const clientSystemPrompt = messages.find(m => m.role === 'system')?.content || '';
-    const systemPrompt = clientSystemPrompt
+    const guardedSystemPrompt = clientSystemPrompt
         ? `${SERVER_DOMAIN_GUARD}\n\n${clientSystemPrompt}`
         : SERVER_DOMAIN_GUARD;
     const nonSystem = messages.filter(m => m.role !== 'system');
+    const history = nonSystem.map(m => {
+        if (Array.isArray(m.content)) {
+            return { role: m.role === 'user' ? 'user' : 'model', parts: m.content };
+        }
+        return {
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: [{ text: m.content }]
+        };
+    });
 
     let lastError = null;
-    for (const key of keys) {
+
+    if (provider === 'google' && googleKeys.length > 0) {
         try {
-            if (provider === 'google') {
-                const contents = nonSystem.map(m => {
-                    if (Array.isArray(m.content)) {
-                        return { role: m.role === 'user' ? 'user' : 'model', parts: m.content };
-                    }
-                    return {
-                        role: m.role === 'user' ? 'user' : 'model',
-                        parts: [{ text: m.content }]
-                    };
-                });
-                return { text: await callGoogle(key, model, systemPrompt, contents) };
-            }
-            if (provider === 'openai') {
+            const result = await callGeminiSmart({
+                keys: googleKeys,
+                contents: history,
+                systemInstruction: guardedSystemPrompt,
+                chain: GEMINI_MODEL_CHAINS.chat,
+                perAttemptTimeoutMs: 14000,
+                totalBudgetMs: 38000,
+            });
+            return { text: result.text };
+        } catch (err) {
+            console.error('logymAiChat primary failed:', err.message);
+            lastError = err;
+        }
+    }
+
+    const fallbackKeys = provider !== 'google'
+        ? [
+            ...otherKeys.filter(k => detectKeyProvider(k) === provider),
+            ...otherKeys.filter(k => detectKeyProvider(k) !== provider),
+          ]
+        : otherKeys;
+
+    for (const key of fallbackKeys) {
+        const keyProvider = detectKeyProvider(key);
+        try {
+            if (keyProvider === 'openai') {
                 const oaMessages = [
-                    { role: 'system', content: systemPrompt },
+                    { role: 'system', content: guardedSystemPrompt },
                     ...nonSystem.map(m => ({
                         role: m.role === 'user' ? 'user' : 'assistant',
                         content: m.content
@@ -165,27 +176,24 @@ exports.logymAiChat = onCall({ region: REGION, cors: true, timeoutSeconds: 120, 
                 ];
                 return { text: await callOpenAI(key, model, oaMessages) };
             }
-            if (provider === 'anthropic') {
+            if (keyProvider === 'anthropic') {
                 const antMessages = nonSystem.map(m => ({
                     role: m.role === 'user' ? 'user' : 'assistant',
                     content: m.content
                 }));
-                return { text: await callAnthropic(key, model, systemPrompt, antMessages) };
+                return { text: await callAnthropic(key, model, guardedSystemPrompt, antMessages) };
             }
-            throw new HttpsError('invalid-argument', `Provider tidak dikenal: ${provider}`);
         } catch (err) {
-            if (err instanceof HttpsError) throw err;
-            console.error(`aiChat key failed:`, err.message);
+            console.error('logymAiChat fallback key failed:', err.message);
             lastError = err;
-            if (!isFallbackable(err.message)) break;
         }
     }
-    throw new HttpsError('resource-exhausted',
-        `Semua key server untuk ${provider} sedang limit. ${lastError ? lastError.message.substring(0, 100) : ''}`);
+
+    throw toHttpsError(lastError, 'text');
 });
 
-exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
-    if (!req.auth) throw new HttpsError('unauthenticated', 'Harus login untuk memakai AI.');
+exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 60, memory: '512MiB' }, async (req) => {
+    if (!req.auth) throw new HttpsError('unauthenticated', 'Silakan masuk terlebih dahulu.');
 
     const { imageBase64, mimeType = 'image/jpeg', prompt, provider = 'google', model = '' } = req.data || {};
     if (!imageBase64 || typeof imageBase64 !== 'string') {
@@ -199,26 +207,55 @@ exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 120
     }
     if (imageBase64.length > 8 * 1024 * 1024) throw new HttpsError('invalid-argument', 'Gambar terlalu besar (maks ~6MB).');
 
-    const keys = getSharedKeys().filter(k => detectKeyProvider(k) === provider);
-    if (keys.length === 0) {
-        throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}.`);
+    const allSharedKeys = getSharedKeys();
+    const googleKeys = allSharedKeys.filter(k => detectKeyProvider(k) === 'google');
+    const otherKeys = allSharedKeys.filter(k => {
+        const p = detectKeyProvider(k);
+        return p === 'openai' || p === 'anthropic';
+    });
+
+    if (googleKeys.length === 0 && otherKeys.length === 0) {
+        throw new HttpsError('failed-precondition', 'Layanan pemindai belum memiliki kunci akses di server.');
     }
 
     await checkRateLimit(req.auth.uid);
 
     let lastError = null;
-    for (const key of keys) {
+
+    if (provider === 'google' && googleKeys.length > 0) {
         try {
-            let rawText = '';
-            if (provider === 'google') {
-                const contents = [{
+            const result = await callGeminiSmart({
+                keys: googleKeys,
+                contents: [{
                     parts: [
                         { text: prompt },
-                        { inline_data: { mime_type: mimeType, data: imageBase64 } }
+                        { inline_data: { mime_type: mimeType || 'image/jpeg', data: imageBase64 } }
                     ]
-                }];
-                rawText = await callGoogle(key, model, '', contents);
-            } else if (provider === 'openai') {
+                }],
+                chain: GEMINI_MODEL_CHAINS.fast,
+                responseMimeType: 'application/json',
+                perAttemptTimeoutMs: 14000,
+                totalBudgetMs: 38000,
+            });
+            return { text: result.text };
+        } catch (err) {
+            console.error('logymAiVision primary failed:', err.message);
+            lastError = err;
+        }
+    }
+
+    const fallbackKeys = provider !== 'google'
+        ? [
+            ...otherKeys.filter(k => detectKeyProvider(k) === provider),
+            ...otherKeys.filter(k => detectKeyProvider(k) !== provider),
+          ]
+        : otherKeys;
+
+    for (const key of fallbackKeys) {
+        const keyProvider = detectKeyProvider(key);
+        try {
+            let rawText = '';
+            if (keyProvider === 'openai') {
                 rawText = await callOpenAI(key, model, [{
                     role: 'user',
                     content: [
@@ -226,7 +263,7 @@ exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 120
                         { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } }
                     ]
                 }]);
-            } else if (provider === 'anthropic') {
+            } else if (keyProvider === 'anthropic') {
                 rawText = await callAnthropic(key, model, '', [{
                     role: 'user',
                     content: [
@@ -235,18 +272,16 @@ exports.logymAiVision = onCall({ region: REGION, cors: true, timeoutSeconds: 120
                     ]
                 }]);
             } else {
-                throw new HttpsError('invalid-argument', `Provider tidak dikenal: ${provider}`);
+                continue;
             }
             return { text: rawText };
         } catch (err) {
-            if (err instanceof HttpsError) throw err;
-            console.error(`aiVision key failed:`, err.message);
+            console.error('logymAiVision fallback key failed:', err.message);
             lastError = err;
-            if (!isFallbackable(err.message)) break;
         }
     }
-    throw new HttpsError('resource-exhausted',
-        `Semua key server untuk ${provider} sedang limit. ${lastError ? lastError.message.substring(0, 100) : ''}`);
+
+    throw toHttpsError(lastError, 'photo');
 });
 
 // Jembatan identitas Lomeal → Logym (bridgeLomealAuth) DIHAPUS — Lomeal & Logym sekarang
