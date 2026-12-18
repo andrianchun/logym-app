@@ -153,11 +153,12 @@ export const calculateSleepScore = (bio, targetSleepHours = 8) => {
   const awake = Number(b.sleepAwake) || 0;
   const totalStage = deep + rem + light + awake;
 
-  // 1. Skor Durasi (maks 65 poin)
+  // 1. Skor Durasi (maks 65 poin) — kurva non-linear agar kurang tidur tidak dinilai terlalu longgar
+  const fullThreshold = Math.max(6.75, target * 0.94);
+  const durationRatio = Math.min(1, sleep / fullThreshold);
   let durationScore = 65;
-  if (sleep < target * 0.92 && sleep < 7.25) {
-    const denom = Math.max(6.5, target * 0.92);
-    durationScore = Math.max(10, Math.round(65 * Math.min(1, sleep / denom)));
+  if (sleep < fullThreshold) {
+    durationScore = Math.max(5, Math.round(65 * Math.pow(durationRatio, 2)));
   } else if (sleep > Math.max(9.5, target + 1.5)) {
     const excess = sleep - Math.max(9.5, target + 1.5);
     durationScore = Math.max(45, Math.round(65 - excess * 5));
@@ -167,21 +168,36 @@ export const calculateSleepScore = (bio, targetSleepHours = 8) => {
   let restorativePct = null;
   let score = 0;
 
-  // 2. Skor Kualitas Tahapan (maks 35 poin: 25 Deep+REM + 10 efisiensi terjaga)
+  // 2. Skor Kualitas Tahapan (maks 35 poin: 25 Deep+REM + 10 efisiensi terjaga),
+  //    diskalakan terhadap kecukupan durasi agar tidur singkat tidak mendapat poin kualitas penuh.
   if (totalStage > 0) {
     const restorativeRatio = (deep + rem) / totalStage;
     const awakeRatio = awake / totalStage;
     restorativePct = Math.round(restorativeRatio * 100);
 
-    const restorativePts = Math.round(25 * Math.min(1, restorativeRatio / 0.38));
+    const restorativePts = 25 * Math.min(1, restorativeRatio / 0.38);
     const efficiencyPts = awakeRatio <= 0.08
       ? 10
-      : Math.max(0, Math.round(10 * (1 - (awakeRatio - 0.08) / 0.22)));
-    qualityScore = restorativePts + efficiencyPts;
+      : Math.max(0, 10 * (1 - (awakeRatio - 0.08) / 0.22));
+    const qualityScale = Math.pow(durationRatio, 1.2);
+    qualityScore = Math.round((restorativePts + efficiencyPts) * qualityScale);
     score = Math.max(0, Math.min(100, durationScore + qualityScore));
   } else {
     // Tanpa rincian tahapan (input durasi saja): skala proporsional maks 95
     score = Math.max(0, Math.min(95, Math.round((durationScore / 65) * 95)));
+    qualityScore = Math.max(0, score - durationScore);
+  }
+
+  // 3. Batas atas (cap) berdasarkan durasi minimum absolut agar tidur singkat tidak melompati kategori
+  let durationCap = 100;
+  if (sleep < 4.5) durationCap = 48;
+  else if (sleep < 5) durationCap = 54;
+  else if (sleep < 5.5) durationCap = 62;
+  else if (sleep < 6) durationCap = 69;
+  else if (sleep < 6.5) durationCap = 82;
+
+  if (score > durationCap) {
+    score = durationCap;
     qualityScore = Math.max(0, score - durationScore);
   }
 

@@ -11,7 +11,7 @@ import VitalsChart, { VITALS_METRICS } from '../components/VitalsChart';
 import ProgressTab from './ProgressTab';
 import { MuscleProgress } from '../components/MuscleProgress';
 import SwipeInput from '../components/SwipeInput';
-import { formatNumber, sleepHoursToParts, parseSleepHours } from '../utils/numberFormat';
+import { formatNumber, parseSleepHours } from '../utils/numberFormat';
 import { dailyBurnCalories, dailyActiveMinutes, deduplicateWorkouts, calcDynamicTarget } from '../utils/workoutCalc';
 import { dayBmr } from '../utils/bmr';
 import { calculateBodyComposition, enrichBioWithImpedance } from '../utils/xiaomiScaleCalc';
@@ -1875,15 +1875,8 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      }
                      return (
                          <div>
-                             <div className="flex items-center justify-between gap-2 mb-1">
+                             <div className="mb-1">
                                  <span className={`text-sm font-bold ${t.textMuted}`}>Skor Energi</span>
-                                 {sleepReadiness.status !== 'unknown' && sleepReadiness.curve?.avgScore != null && (
-                                     <span className="text-xs font-bold text-slate-400 tabular-nums">
-                                         {sleepDate === todayStr
-                                             ? `Saat ini · Rata-rata ${sleepReadiness.curve.avgScore}`
-                                             : `Rata-rata harian`}
-                                     </span>
-                                 )}
                              </div>
                              <div className="flex flex-wrap items-baseline gap-2.5 mt-1">
                                  <div className="flex items-baseline space-x-1">
@@ -1922,10 +1915,6 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                      const targetSleepHours = Number(activityTargets?.sleep || 8);
                      const targetSleepH = Math.floor(targetSleepHours);
                      const targetSleepM = Math.round((targetSleepHours % 1) * 60);
-                     const targetSleepLabel = targetSleepM > 0 ? `${targetSleepH}j ${targetSleepM}m` : `${targetSleepH} jam`;
-                     const sleepHrs = parseSleepHours(sleepBio.sleep) || 0;
-                     const { jam, menit } = sleepHoursToParts(sleepBio.sleep) || { jam: 0, menit: 0 };
-                     const durasiRingkas = sleepHrs > 0 ? `${jam}j ${menit}m` : '-';
 
                      const sScore = sleepScoreObj.status === 'unknown' ? 0 : sleepScoreObj.score;
                      let sBadgeColor = 'bg-rose-500/90 text-white border-rose-500/20';
@@ -1944,11 +1933,8 @@ const DashboardTab = ({ isActive = true, t, lang, language, user, history, setHi
                              className="cursor-pointer group active:opacity-85 transition-opacity pt-3 border-t border-dashed border-slate-500/20 pb-1"
                              title="Klik untuk menentukan target durasi tidur"
                          >
-                             <div className="flex items-center justify-between gap-2 mb-1">
+                             <div className="mb-1">
                                  <span className={`text-sm font-bold ${t.textMuted} group-hover:text-indigo-400 transition-colors`}>Skor Tidur</span>
-                                 <span className="text-xs font-bold text-slate-400 tabular-nums">
-                                     {durasiRingkas} / {targetSleepLabel}
-                                 </span>
                              </div>
                              <div className="flex flex-wrap items-baseline gap-2.5 mt-1">
                                  <div className="flex items-baseline space-x-1">

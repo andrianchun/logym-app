@@ -162,6 +162,31 @@ const hari = (ymd, bio) => ({ [ymd]: { bioData: bio } });
 
   const kurang = calculateSleepScore({ sleep: 4, sleepDeep: 20, sleepRem: 20, sleepLight: 160, sleepAwake: 40 }, 8);
   assert.ok(kurang.score < 60, `skor tidur 4 jam harus rendah: ${kurang.score}`);
+
+  // Tidur singkat dengan proporsi Deep+REM bagus tidak boleh melonjak ke Sangat Baik
+  const limaJam = calculateSleepScore({ sleep: 5, sleepDeep: 60, sleepRem: 60, sleepLight: 170, sleepAwake: 10 }, 7);
+  assert.ok(limaJam.score >= 55 && limaJam.score <= 65, `skor tidur 5 jam kualitas bagus harus di kisaran 55-65: ${limaJam.score}`);
+  assert.equal(limaJam.status, 'warning');
+  assert.equal(limaJam.label, 'Cukup');
+
+  const limaSetengahJam = calculateSleepScore({ sleep: 5.5, sleepDeep: 70, sleepRem: 70, sleepLight: 180, sleepAwake: 10 }, 7);
+  assert.ok(limaSetengahJam.score <= 69, `skor tidur 5.5 jam tidak boleh melebihi cap 69: ${limaSetengahJam.score}`);
+  assert.equal(limaSetengahJam.label, 'Cukup');
+
+  const empatJamBagus = calculateSleepScore({ sleep: 4, sleepDeep: 50, sleepRem: 50, sleepLight: 130, sleepAwake: 10 }, 7);
+  assert.ok(empatJamBagus.score < 50, `skor tidur 4 jam kualitas bagus harus tetap Kurang: ${empatJamBagus.score}`);
+  assert.equal(empatJamBagus.status, 'critical');
+  assert.equal(empatJamBagus.label, 'Kurang');
+
+  const enamJam = calculateSleepScore({ sleep: 6, sleepDeep: 75, sleepRem: 75, sleepLight: 200, sleepAwake: 10 }, 7);
+  assert.ok(enamJam.score >= 70 && enamJam.score < 85, `skor tidur 6 jam target 7 jam harus Baik: ${enamJam.score}`);
+  assert.equal(enamJam.status, 'good');
+  assert.equal(enamJam.label, 'Baik');
+
+  const tujuhJam = calculateSleepScore({ sleep: 7, sleepDeep: 90, sleepRem: 90, sleepLight: 230, sleepAwake: 10 }, 7);
+  assert.ok(tujuhJam.score >= 90, `skor tidur 7 jam target 7 jam harus Sangat Baik: ${tujuhJam.score}`);
+  assert.equal(tujuhJam.status, 'optimal');
+  assert.equal(tujuhJam.label, 'Sangat Baik');
 }
 
 console.log('readiness OK');
